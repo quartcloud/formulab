@@ -50,7 +50,7 @@ def test_predictions_in_original_scale():
     # rescale targets by 100x: predictions must come back on that scale
     model = fit_response_models({"y1": (x, y * 100)})["y1"]
     mean, _ = model.predict(x[:3])
-    assert np.allclose(mean, y[:3] * 100, rtol=0.2)
+    assert np.allclose(mean, y[:3] * 100, atol=5.0)  # ~2% of the target range
 
 
 def test_fit_reports_cv_score_per_response():
