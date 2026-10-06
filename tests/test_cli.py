@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 
+import numpy as np
 import pandas as pd
 
 
@@ -13,6 +14,7 @@ def _run_cli(*args):
         capture_output=True,
         text=True,
         timeout=300,
+        check=False,
     )
 
 

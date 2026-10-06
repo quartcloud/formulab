@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from formulab.model import ResponseModel, fit_response_models
+from formulab.model import fit_response_models
 
 
 def _make_data(n=40, seed=7):
