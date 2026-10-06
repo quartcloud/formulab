@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# data & local state
+*.sqlite3
+*.db
+data/
+!tests/data/.gitkeep
+
+.DS_Store
