@@ -56,34 +56,37 @@ Workflow loop:
 | ID | Requirement |
 |----|-------------|
 | FR-1 | Study management: create / rename / archive studies; each study has isolated data, models, and iteration history. |
-| FR-2 | Predictor spec: continuous with [min, max] + units; optional simplex group (members sum to 100%). |
-| FR-3 | Response spec: direction ∈ {maximize, minimize, target}; target value ± acceptable band; importance weight 0–1; units. |
+| FR-2 | Predictor spec: continuous with [min, max] + units; optional **bounded-sum group** — members sum to at most a configured cap (e.g., 100% − fixed unmodeled portion of the formula); the remainder is a constant offset outside the model. |
+| FR-3 | Response spec: direction ∈ {maximize, minimize, target}; target value ± acceptable band; importance weight; role ∈ {optimize, monitor} — monitor responses are fit and reported (interaction tracking) but excluded from acquisition. |
 | FR-4 | Data entry: CSV import with validation report; manual row edit; run status (pending / completed / failed + reason). |
 | FR-5 | Modeling: GP per response (independent by default); input/output standardization; Matérn-5/2 kernel + noise model; cross-validation score reported per fit. |
 | FR-6 | Optimal candidates: multi-objective acquisition over user-weighted objectives; batch size K configurable (default 3–4). |
 | FR-7 | Exploratory candidates: uncertainty-driven selection (high-β UCB) with a minimum-distance penalty to existing runs so exploration doesn't cluster on known points; batch size M configurable (default 1–2). |
-| FR-8 | Candidate output: exact values rounded to configured increment, predicted response ± CI per response, acquisition score, type tag (optimal/exploratory); CSV export. |
-| FR-9 | Results ingestion: match candidates → results by run ID; failed runs excluded from training, retained in history. |
-| FR-10 | Convergence dashboard: best observed + predicted improvement per iteration, Pareto front snapshots, prediction-interval width at the current optimum, stability flag when the front is unchanged for N consecutive iterations. |
-| FR-11 | Reproducibility: global seed control; every model fit and candidate batch stored with version number + config hash. |
+| FR-8 | Hard constraint profiles: named sets of optional constraints applied per candidate request — input-side (predictor or group ≤/≥ x%) and output-side (predicted response ≥/≤ x%, e.g., environmental KPI floor); inactive by default; infeasible candidates rejected during search; active set recorded with each batch. |
+| FR-9 | Candidate output: exact values rounded to configured increment, predicted response ± CI per response, acquisition score, type tag (optimal/exploratory), constraint-satisfaction check; CSV export. |
+| FR-10 | Results ingestion: match candidates → results by run ID; failed runs excluded from training, retained in history. |
+| FR-11 | Convergence dashboard: best observed + predicted improvement per iteration, Pareto front snapshots, prediction-interval width at the current optimum, stability flag when the front is unchanged for N consecutive iterations. |
+| FR-12 | Reproducibility: global seed control; every model fit and candidate batch stored with version number + config hash. |
 
 ## 5. Technical Approach
 
-**Stack:** Python 3.11+ · FastAPI backend · SQLite storage · server-rendered UI (Jinja2)
-with lightweight JS charts — no Node build chain for v1.
+**Stack:** Python 3.11+ · CLI-first for M1–M2, FastAPI + Jinja2 web UI at M3 · file-based study
+store (JSON/CSV, human-readable; SQLite when the web UI lands).
 
-- **Surrogate model.** BoTorch/GPyTorch GPs on CPU (trivial compute at this scale).
-  Independent GP per response in v1 — robust with n ≈ 30 and 10 outputs; multi-task
-  variant later if responses prove strongly correlated.
+- **Surrogate model.** scikit-learn `GaussianProcessRegressor` per response on CPU —
+  deterministic, no heavy dependencies at this scale (n < 200, d ≤ ~25). Independent GP per
+  response in v1; multi-task variant later if responses prove strongly correlated. BoTorch is
+  kept as an optional extra for qNEHVI experiments.
 - **Acquisition functions.**
   - Optimal batches: qNEHVI (Monte Carlo) over normalized, weighted objectives;
     scalarized weighted-EI as the v1 default with qNEHVI available as an option
     (reference-point sensitivity on tiny data is a known risk — see R2).
   - Exploratory batches: UCB with high β + minimum-distance penalty to observed runs.
   - Fallback: greedy Kriging-believer batch construction if MC sampling misbehaves at very small n.
-- **Simplex handling.** Simplex groups reparameterized (Dirichlet transform / projection)
-  so candidates satisfy sum = 100% exactly before rounding; a post-rounding correction
-  keeps the sum exact at lab precision.
+- **Bounded-sum groups.** Group members sampled by splitting a random total S ∈ [0, cap]
+  with Dirichlet(1) proportions (rejection on per-predictor bounds), so candidates satisfy
+  Σ ≤ cap exactly before rounding; post-rounding correction keeps the sum within cap at lab
+  precision.
 - **Rounding.** Configurable increment per predictor (default 0.1). Candidates are rounded,
   projected back onto constraints, re-evaluated under the model, and reported with both
   raw and rounded predictions. Duplicate-of-existing-run check warns before export.
@@ -104,21 +107,26 @@ with lightweight JS charts — no Node build chain for v1.
 | Milestone | Scope | Status |
 |-----------|-------|--------|
 | M0 | Repo scaffold, packaging, PRD, CI stub | ✅ this commit |
-| M1 | Core engine + CLI: data schema, CSV import/validation, GP fit, single-objective EI batch generation (TDD) | next |
-| M2 | Multi-response: weighted multi-objective optimal batches + exploratory batches, targets/bands/directions, simplex constraint, rounding, candidate export | — |
+| M1 | Core engine + CLI: study spec (predictors, bounded-sum groups, responses with direction/role), CSV import/validation, GP fit with CV report, single-objective EI candidate batches respecting box + sum constraints (TDD) | in progress |
+| M2 | Multi-response: weighted objectives, target-band desirability, monitor role, hard constraint profiles (input + predicted output), exploratory UCB batches, rounding to lab increments with post-rounding re-evaluation, candidate CSV export | — |
 | M3 | Web UI: study setup wizard, data table with validation, "request candidates" panel, results entry, convergence dashboard | — |
-| M4 | Polish: Pareto visualization, iteration history view, full CSV/JSON export, docs | — |
+| M4 | Polish: Pareto visualization, interaction/sensitivity views for monitor responses, iteration history view, full CSV/JSON export, docs | — |
 
-## 8. Open Questions (need input)
+## 8. Decisions & Open Questions
 
-- **Q1.** Do the ~15 predictors include formulation components that must sum to 100%?
-  (Assumed yes for v1 design; if not, the constraint machinery simplifies.)
+**Resolved (Chris, 2026-10-06):**
+
+- Predictors sum to **less than** 100% — there is a fixed portion of the formula that is not
+  modeled → bounded-sum groups with cap = 100% − fixed portion (not strict simplex).
+- All three response directions supported per-response; responses can also be **monitor-only**
+  (fit + reported for interaction tracking, excluded from acquisition).
+- Hard constraints: yes — optional per-request constraint profiles on inputs and predicted
+  outputs (e.g., group ≤ x%, environmental KPI ≥ x%); not active on every optimization.
+- UI deferred to M3; CLI covers M1–M2.
+
+**Still open:**
+
 - **Q2.** Any categorical predictors (supplier, equipment, operator)? v1 assumes all continuous.
-- **Q3.** Response mix: how many maximize vs minimize vs target-with-band? Any hard
-  pass/fail constraints on responses (e.g., "must be ≥ X to ship")? Hard constraints
-  change the acquisition design.
-- **Q4.** UI preference: server-rendered web app from M1 (recommended) vs CLI-only for
-  M1–M2 with the web UI arriving at M3?
 - **Q5.** Deployment target: local laptop only, or a small shared server for the team?
 
 ## 9. Risks
