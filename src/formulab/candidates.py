@@ -115,6 +115,8 @@ def generate_candidates(
     else:
         dists = np.full(len(pool), np.inf)
 
+    used = np.zeros(len(pool), dtype=bool)
+
     # Adaptive minimum distance to observed runs (standardized space): a fraction
     # of the median nearest-neighbor spacing between observations. Halve until
     # some eligible points remain, so dense data never forces duplicates.
@@ -131,7 +133,6 @@ def generate_candidates(
                 min_dist = candidate
                 break
 
-    used = np.zeros(len(pool), dtype=bool)
     candidates: list[Candidate] = []
     for i in range(n):
         ei = expected_improvement(means, stds, f_best)
