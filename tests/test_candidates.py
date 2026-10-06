@@ -37,11 +37,11 @@ def test_sample_feasible_respects_bounds_and_sum_cap():
     )
     pts = sample_feasible_points(spec, n=500, seed=1)
     assert len(pts) == 500
-    a = pts[:, spec.predictor_names.index("a")]
-    b = pts[:, spec.predictor_names.index("b")]
-    assert np.all(a >= 2.0 - 1e-9) and np.all(a <= 5.0 + 1e-9)
-    assert np.all(b >= 1.0 - 1e-9) and np.all(b <= 4.0 + 1e-9)
-    assert np.all(a + b <= 6.0 + 1e-9)
+    for p in pts:
+        a, b = p["a"], p["b"]
+        assert 2.0 - 1e-9 <= a <= 5.0 + 1e-9
+        assert 1.0 - 1e-9 <= b <= 4.0 + 1e-9
+        assert a + b <= 6.0 + 1e-9
 
 
 def test_sample_feasible_deterministic_under_seed():
@@ -52,7 +52,7 @@ def test_sample_feasible_deterministic_under_seed():
     )
     p1 = sample_feasible_points(spec, n=50, seed=42)
     p2 = sample_feasible_points(spec, n=50, seed=42)
-    assert np.array_equal(p1, p2)
+    assert p1 == p2
 
 
 def test_expected_improvement_zero_when_at_best():

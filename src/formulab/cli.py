@@ -11,6 +11,7 @@ import pandas as pd
 
 from formulab.candidates import generate_candidates
 from formulab.dataset import Dataset
+from formulab.encoding import Encoding
 from formulab.io import load_runs
 from formulab.model import fit_response_models
 from formulab.spec import CategoricalSpec, PredictorSpec, ResponseSpec, StudySpec, SumGroup
@@ -51,18 +52,20 @@ def cmd_optimize(args: argparse.Namespace) -> int:
     for run in load_runs(spec, args.data):
         ds.add_run(run)
 
+    enc = Encoding(spec)
     train = ds.training_frame()
     data = {}
     for rname in spec.response_names:
         y = train[rname]
         keep = y.notna()
-        X = train.loc[keep, list(spec.predictor_names)].to_numpy(dtype=float)
+        rows = train.loc[keep, spec.predictor_names].to_dict("records")
+        X = enc.encode_batch(rows)
         if len(X):
             data[rname] = (X, y[keep].to_numpy(dtype=float))
     models = fit_response_models(data)
 
     cands = generate_candidates(
-        spec, ds, models, n=args.n, seed=args.seed, target=args.target
+        spec, ds, models, n=args.n, seed=args.seed, target=args.target, encoding=enc
     )
 
     rows = []

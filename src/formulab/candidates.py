@@ -8,6 +8,7 @@ import numpy as np
 from scipy.stats import norm
 
 from formulab.dataset import Dataset
+from formulab.encoding import Encoding
 from formulab.model import ResponseModel
 from formulab.spec import StudySpec
 
@@ -15,7 +16,7 @@ from formulab.spec import StudySpec
 @dataclass(frozen=True)
 class Candidate:
     run_id: str
-    values: dict[str, float]  # predictor name -> value (feasible)
+    values: dict[str, float | str]  # predictor name -> value (feasible; str for categoricals)
     predicted: dict[str, tuple[float, float]] = field(default_factory=dict)  # name -> (mean, std)
     score: float = 0.0
     kind: str = "optimal"
@@ -30,31 +31,33 @@ def expected_improvement(
     return mean - f_best + std * (norm.pdf(z) + z * norm.cdf(z))
 
 
-def sample_feasible_points(spec: StudySpec, n: int, seed: int) -> np.ndarray:
-    """Sample ``n`` points satisfying box bounds and bounded-sum groups.
+def sample_feasible_points(spec: StudySpec, n: int, seed: int) -> list[dict[str, float | str]]:
+    """Sample ``n`` feasible rows as dicts.
 
-    Predictors in a sum group are drawn by splitting a random total S ~ U(0, cap)
-    with Dirichlet(1) proportions; predictors outside any group are uniform on
-    their bounds. Rejection sampling enforces per-predictor bounds inside groups.
+    Continuous predictors in a sum group are drawn by splitting a random total
+    S ~ U(0, cap) with Dirichlet(1) proportions; free continuous predictors are
+    uniform on their bounds; categorical predictors draw uniformly from levels.
+    Rejection sampling enforces per-predictor bounds inside groups.
     """
-    names = spec.predictor_names
-    idx = {name: i for i, name in enumerate(names)}
-    lo = np.array([spec.predictor(nm).min for nm in names])
-    hi = np.array([spec.predictor(nm).max for nm in names])
+    cont = spec.continuous_names
+    idx = {name: i for i, name in enumerate(cont)}
+    lo = np.array([spec.predictor(nm).min for nm in cont])
+    hi = np.array([spec.predictor(nm).max for nm in cont])
 
     groups = [tuple(idx[m] for m in g.members) for g in spec.sum_groups]
     grouped: set[int] = {i for g in groups for i in g}
-    free = [i for i in range(len(names)) if i not in grouped]
+    free = [i for i in range(len(cont)) if i not in grouped]
+    cats = [(name, tuple(spec.predictor(name).levels)) for name in spec.categorical_names]
 
     rng = np.random.default_rng(seed)
-    pts: list[np.ndarray] = []
+    pts: list[dict[str, float | str]] = []
     attempts = 0
     max_attempts = n * 200 + 10_000
     while len(pts) < n and attempts < max_attempts:
         attempts += 1
-        p = np.empty(len(names))
+        p: dict[str, float | str] = {}
         for i in free:
-            p[i] = rng.uniform(lo[i], hi[i])
+            p[cont[i]] = float(rng.uniform(lo[i], hi[i]))
         ok = True
         for g, cap in zip(groups, [g.cap for g in spec.sum_groups]):
             total = rng.uniform(0.0, cap)
@@ -64,14 +67,17 @@ def sample_feasible_points(spec: StudySpec, n: int, seed: int) -> np.ndarray:
                 ok = False
                 break
             for j, gi in enumerate(g):
-                p[gi] = vals[j]
-        if ok:
-            pts.append(p)
+                p[cont[gi]] = float(vals[j])
+        if not ok:
+            continue
+        for name, levels in cats:
+            p[name] = str(rng.choice(levels))
+        pts.append(p)
     if len(pts) < n:
         raise RuntimeError(
             f"could not sample {n} feasible points (bounds/sum groups too tight?)"
         )
-    return np.array(pts[:n])
+    return pts
 
 
 def generate_candidates(
@@ -82,13 +88,18 @@ def generate_candidates(
     seed: int = 0,
     target: str | None = None,
     n_samples: int = 4000,
+    encoding: Encoding | None = None,
 ) -> list[Candidate]:
     """Generate ``n`` optimal candidates for one objective response.
 
     Greedy Kriging-believer selection over a feasible sample pool: each pick
     maximizes EI against the best of (observed values + previously picked
-    predicted means), which spreads picks across promising regions.
+    predicted means), which spreads picks across promising regions. Dedup and
+    distance filters operate in encoded standardized space, so categorical
+    level changes count as real movement.
     """
+    if encoding is None:
+        encoding = Encoding(spec)
     if target is None:
         optimize = [r.name for r in spec.responses if r.role == "optimize"]
         if not optimize:
@@ -97,30 +108,34 @@ def generate_candidates(
     model = models[target]
 
     train = dataset.training_frame()
-    X_obs = train[list(spec.predictor_names)].to_numpy(dtype=float)
-    y_obs = train[target].dropna().to_numpy(dtype=float)
+    keep = train[target].notna()
+    obs_rows = train.loc[keep, spec.predictor_names].to_dict("records")
+    y_obs = train.loc[keep, target].to_numpy(dtype=float)
     f_best = float(np.max(y_obs)) if len(y_obs) else 0.0
 
-    pool = sample_feasible_points(spec, n_samples, seed=seed)
-    means, stds = model.predict(pool)
+    pool_rows = sample_feasible_points(spec, n_samples, seed=seed)
+    X_pool = encoding.encode_batch(pool_rows)
+    X_obs_enc = encoding.encode_batch(obs_rows)
 
-    # Exclude points too close to observed runs (standardized space).
-    ranges = np.ptp(X_obs, axis=0) if len(X_obs) else 1.0
+    means, stds = model.predict(X_pool)
+
+    # Exclude points too close to observed runs (encoded standardized space).
+    ranges = np.ptp(X_obs_enc, axis=0) if len(X_obs_enc) else 1.0
     ranges = np.where(ranges < 1e-12, 1.0, ranges)
-    Xs_obs = (X_obs - X_obs.mean(axis=0)) / ranges
-    if len(X_obs):
-        diff = ((pool - X_obs.mean(axis=0)) / ranges)[:, None, :] - Xs_obs[None, :, :]
+    Xs_obs = (X_obs_enc - X_obs_enc.mean(axis=0)) / ranges
+    if len(X_obs_enc):
+        diff = ((X_pool - X_obs_enc.mean(axis=0)) / ranges)[:, None, :] - Xs_obs[None, :, :]
         dists = np.linalg.norm(diff, axis=2).min(axis=1)
     else:
-        dists = np.full(len(pool), np.inf)
+        dists = np.full(len(pool_rows), np.inf)
 
-    used = np.zeros(len(pool), dtype=bool)
+    used = np.zeros(len(pool_rows), dtype=bool)
 
     # Adaptive minimum distance to observed runs (standardized space): a fraction
     # of the median nearest-neighbor spacing between observations. Halve until
     # some eligible points remain, so dense data never forces duplicates.
     min_dist = 0.0
-    if len(X_obs) > 1:
+    if len(X_obs_enc) > 1:
         obs_dists = np.linalg.norm(
             Xs_obs[:, None, :] - Xs_obs[None, :, :], axis=2
         )
@@ -135,22 +150,21 @@ def generate_candidates(
     candidates: list[Candidate] = []
     for i in range(n):
         ei = expected_improvement(means, stds, f_best)
-        eligible = ~used & (dists > min_dist if len(X_obs) else True)
+        eligible = ~used & (dists > min_dist if len(X_obs_enc) else True)
         if not eligible.any():  # pool exhausted near data; relax distance filter
             eligible = ~used
         scores = np.where(eligible, ei, -np.inf)
         j = int(np.argmax(scores))
         used[j] = True
 
-        values = {name: float(pool[j, k]) for k, name in enumerate(spec.predictor_names)}
         predicted = {}
         for rname, m in models.items():
-            pm, ps = m.predict(pool[j : j + 1])
+            pm, ps = m.predict(X_pool[j : j + 1])
             predicted[rname] = (float(pm[0]), float(ps[0]))
         candidates.append(
             Candidate(
                 run_id=f"c{i + 1:03d}",
-                values=values,
+                values=dict(pool_rows[j]),
                 predicted=predicted,
                 score=float(ei[j]),
                 kind="optimal",
