@@ -24,9 +24,10 @@ class ResponseModel:
                 f"response {name!r}: X and y length mismatch ({len(X)} vs {len(y)})"
             )
         self.name = name
-        self.X = np.atleast_2d(np.asarray(X, dtype=float))
-        if self.X.ndim == 1:
-            self.X = self.X.reshape(-1, 1)
+        Xa = np.asarray(X, dtype=float)
+        if Xa.ndim == 1:
+            Xa = Xa.reshape(-1, 1)
+        self.X = Xa
         self.y = np.asarray(y, dtype=float).ravel()
 
         self._x_scaler = StandardScaler().fit(self.X)
@@ -46,7 +47,7 @@ class ResponseModel:
 
     def predict(self, Xq: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Return (mean, std) at query points, in the original target scale."""
-        Xs = np.atleast_2d(np.asarray(Xq, dtype=float))
+        Xs = np.asarray(Xq, dtype=float)
         if Xs.ndim == 1:
             Xs = Xs.reshape(-1, 1)
         mean_z, std_z = self._gp.predict(self._x_scaler.transform(Xs), return_std=True)
