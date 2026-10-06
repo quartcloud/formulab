@@ -1,0 +1,88 @@
+"""Experimental runs and validation against a StudySpec."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+import pandas as pd
+
+from formulab.spec import StudySpec
+
+
+@dataclass(frozen=True)
+class Run:
+    run_id: str
+    values: dict[str, float]  # predictor name -> value
+    responses: dict[str, float | None] = field(default_factory=dict)
+    status: str = "completed"  # completed | failed
+
+    def has_response_data(self) -> bool:
+        return any(v is not None and not (isinstance(v, float) and math.isnan(v))
+                   for v in self.responses.values())
+
+
+class Dataset:
+    """Ordered collection of runs validated against a study spec."""
+
+    def __init__(self, spec: StudySpec):
+        self.spec = spec
+        self._runs: list[Run] = []
+
+    @property
+    def runs(self) -> tuple[Run, ...]:
+        return tuple(self._runs)
+
+    def add_run(self, run: Run) -> None:
+        if any(r.run_id == run.run_id for r in self._runs):
+            raise ValueError(f"duplicate run id {run.run_id!r}")
+
+        pnames = set(self.spec.predictor_names)
+        unknown = [k for k in run.values if k not in pnames]
+        if unknown:
+            raise ValueError(f"unknown predictor(s) in run {run.run_id}: {unknown}")
+        missing = [n for n in self.spec.predictor_names if n not in run.values]
+        if missing:
+            raise ValueError(f"missing predictor value(s) in run {run.run_id}: {missing}")
+
+        for name, value in run.values.items():
+            p = self.spec.predictor(name)
+            if not (p.min <= value <= p.max):
+                raise ValueError(
+                    f"predictor {name!r} out of bounds in run {run.run_id}: "
+                    f"{value} not in [{p.min}, {p.max}]"
+                )
+
+        for g in self.spec.sum_groups:
+            total = sum(run.values[m] for m in g.members)
+            if total > g.cap + 1e-9:
+                raise ValueError(
+                    f"sum group {g.name!r} violated in run {run.run_id}: "
+                    f"{total:.6g} exceeds cap {g.cap}"
+                )
+
+        if run.status == "completed" and not run.has_response_data():
+            raise ValueError(
+                f"completed run {run.run_id} has no response data; "
+                f"use status='failed' for failed runs"
+            )
+
+        self._runs.append(run)
+
+    def to_frame(self) -> pd.DataFrame:
+        columns = [*self.spec.predictor_names, *self.spec.response_names]
+        rows = []
+        for run in self._runs:
+            row = {name: run.values[name] for name in self.spec.predictor_names}
+            for rname in self.spec.response_names:
+                v = run.responses.get(rname)
+                row[rname] = float("nan") if v is None else v
+            rows.append(row)
+        return pd.DataFrame(rows, index=[r.run_id for r in self._runs], columns=columns)
+
+    def training_frame(self) -> pd.DataFrame:
+        """Rows with at least one non-NaN response value (failed runs excluded)."""
+        frame = self.to_frame()
+        resp_cols = list(self.spec.response_names)
+        mask = frame[resp_cols].notna().any(axis=1)
+        return frame[mask]
