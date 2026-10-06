@@ -107,7 +107,7 @@ store (JSON/CSV, human-readable; SQLite when the web UI lands).
 | Milestone | Scope | Status |
 |-----------|-------|--------|
 | M0 | Repo scaffold, packaging, PRD, CI stub | ✅ this commit |
-| M1 | Core engine + CLI: study spec (predictors, bounded-sum groups, responses with direction/role), CSV import/validation, GP fit with CV report, single-objective EI candidate batches respecting box + sum constraints (TDD) | in progress |
+| M1 | Core engine + CLI: study spec (predictors, bounded-sum groups, responses with direction/role), CSV import/validation, GP fit with CV report, single-objective EI candidate batches respecting box + sum constraints (TDD) | ✅ done 2026-10-06 |
 | M2 | Multi-response: weighted objectives, target-band desirability, monitor role, hard constraint profiles (input + predicted output), exploratory UCB batches, rounding to lab increments with post-rounding re-evaluation, candidate CSV export | — |
 | M3 | Web UI: study setup wizard, data table with validation, "request candidates" panel, results entry, convergence dashboard | — |
 | M4 | Polish: Pareto visualization, interaction/sensitivity views for monitor responses, iteration history view, full CSV/JSON export, docs | — |
