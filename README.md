@@ -8,8 +8,20 @@ next batch of candidate formulas — **optimal** (exploitation) and **explorator
 
 ## Status
 
-M0 — scaffolded. See [PRD.md](PRD.md) for the full product requirements document,
-milestones, and open questions.
+M1 complete: study specs (predictors + bounded-sum groups), CSV import with validation,
+per-response GP surrogates with CV reporting, and EI-based optimal candidate batches via CLI.
+See [PRD.md](PRD.md) for the full product requirements document, milestones, and open questions.
+
+## Quick start
+
+```bash
+python -m formulab optimize \
+  --spec study.json --data runs.csv \
+  --n 3 --seed 0 --out candidates.csv
+```
+
+`study.json`: `{"name": ..., "predictors": [{"name", "min", "max"}], "responses": [{"name", "direction"?}], "sum_groups": [{"name", "members", "cap"}]?}`
+`runs.csv`: columns `run_id,<predictors...>,<responses...>` — missing response cells are allowed.
 
 ## Development
 
