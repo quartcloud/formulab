@@ -115,11 +115,27 @@ def generate_candidates(
     else:
         dists = np.full(len(pool), np.inf)
 
+    # Adaptive minimum distance to observed runs (standardized space): a fraction
+    # of the median nearest-neighbor spacing between observations. Halve until
+    # some eligible points remain, so dense data never forces duplicates.
+    min_dist = 0.0
+    if len(X_obs) > 1:
+        obs_dists = np.linalg.norm(
+            Xs_obs[:, None, :] - Xs_obs[None, :, :], axis=2
+        )
+        np.fill_diagonal(obs_dists, np.inf)
+        nn = float(np.median(obs_dists.min(axis=1)))
+        for frac in (0.25, 0.1, 0.025):
+            candidate = frac * nn
+            if ((dists > candidate) & ~used).any():
+                min_dist = candidate
+                break
+
     used = np.zeros(len(pool), dtype=bool)
     candidates: list[Candidate] = []
     for i in range(n):
         ei = expected_improvement(means, stds, f_best)
-        eligible = ~used & (dists > 0.05 if len(X_obs) else True)
+        eligible = ~used & (dists > min_dist if len(X_obs) else True)
         if not eligible.any():  # pool exhausted near data; relax distance filter
             eligible = ~used
         scores = np.where(eligible, ei, -np.inf)
