@@ -78,7 +78,9 @@ class Dataset:
                 v = run.responses.get(rname)
                 row[rname] = float("nan") if v is None else v
             rows.append(row)
-        return pd.DataFrame(rows, index=[r.run_id for r in self._runs], columns=columns)
+        return pd.DataFrame(
+            rows, index=pd.Index([r.run_id for r in self._runs], name="run_id"), columns=columns
+        )
 
     def training_frame(self) -> pd.DataFrame:
         """Rows with at least one non-NaN response value (failed runs excluded)."""
