@@ -109,10 +109,11 @@ def generate_candidates(
     ranges = np.ptp(X_obs, axis=0) if len(X_obs) else 1.0
     ranges = np.where(ranges < 1e-12, 1.0, ranges)
     Xs_obs = (X_obs - X_obs.mean(axis=0)) / ranges
-    dists = np.min(
-        np.linalg.norm((pool - X_obs.mean(axis=0)) / ranges - Xs_obs[:, None], axis=2),
-        axis=1,
-    ) if len(X_obs) else np.full(len(pool), np.inf)
+    if len(X_obs):
+        diff = ((pool - X_obs.mean(axis=0)) / ranges)[:, None, :] - Xs_obs[None, :, :]
+        dists = np.linalg.norm(diff, axis=2).min(axis=1)
+    else:
+        dists = np.full(len(pool), np.inf)
 
     used = np.zeros(len(pool), dtype=bool)
     candidates: list[Candidate] = []
