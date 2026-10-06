@@ -13,14 +13,18 @@ from formulab.candidates import generate_candidates
 from formulab.dataset import Dataset
 from formulab.io import load_runs
 from formulab.model import fit_response_models
-from formulab.spec import PredictorSpec, ResponseSpec, StudySpec, SumGroup
+from formulab.spec import CategoricalSpec, PredictorSpec, ResponseSpec, StudySpec, SumGroup
 
 
 def spec_from_dict(d: dict) -> StudySpec:
-    predictors = tuple(
-        PredictorSpec(name=p["name"], min=float(p.get("min", 0.0)), max=float(p["max"]), units=p.get("units", ""))
-        for p in d["predictors"]
-    )
+    predictors = []
+    for p in d["predictors"]:
+        if "levels" in p:
+            predictors.append(
+                CategoricalSpec(name=p["name"], levels=tuple(p["levels"]), ordered=bool(p.get("ordered", False)))
+            )
+        else:
+            predictors.append(PredictorSpec(name=p["name"], min=float(p.get("min", 0.0)), max=float(p["max"]), units=p.get("units", "")))
     responses = tuple(
         ResponseSpec(
             name=r["name"],
@@ -37,7 +41,7 @@ def spec_from_dict(d: dict) -> StudySpec:
         SumGroup(name=g["name"], members=tuple(g["members"]), cap=float(g["cap"]))
         for g in d.get("sum_groups", ())
     )
-    return StudySpec(name=d.get("name", "study"), predictors=predictors, responses=responses, sum_groups=groups)
+    return StudySpec(name=d.get("name", "study"), predictors=tuple(predictors), responses=responses, sum_groups=groups)
 
 
 def cmd_optimize(args: argparse.Namespace) -> int:

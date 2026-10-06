@@ -23,6 +23,24 @@ class PredictorSpec:
 
 
 @dataclass(frozen=True)
+class CategoricalSpec:
+    """Predictor taking one of a fixed set of levels (e.g., supplier, equipment)."""
+
+    name: str
+    levels: tuple[str, ...] = ()
+    ordered: bool = False  # True for ordinal levels (low/med/high -> 0..k-1)
+
+    def __post_init__(self):
+        if not self.levels:
+            raise ValueError(f"categorical predictor {self.name!r} requires at least one level in 'levels'")
+        dupes = {lv for lv in self.levels if self.levels.count(lv) > 1}
+        if dupes:
+            raise ValueError(
+                f"categorical predictor {self.name!r}: duplicate levels {sorted(dupes)}"
+            )
+
+
+@dataclass(frozen=True)
 class ResponseSpec:
     name: str
     direction: str = "maximize"  # maximize | minimize | target
@@ -56,7 +74,7 @@ class SumGroup:
 @dataclass(frozen=True)
 class StudySpec:
     name: str
-    predictors: tuple[PredictorSpec, ...]
+    predictors: tuple[PredictorSpec | CategoricalSpec, ...]
     responses: tuple[ResponseSpec, ...]
     sum_groups: tuple[SumGroup, ...] = field(default_factory=tuple)
 
@@ -77,6 +95,7 @@ class StudySpec:
             raise ValueError(f"duplicate response names: {sorted(dupes)}")
 
         pset = set(pnames)
+        catset = set(self.categorical_names)
         for g in self.sum_groups:
             if g.cap <= 0:
                 raise ValueError(
@@ -85,6 +104,12 @@ class StudySpec:
             unknown = [m for m in g.members if m not in pset]
             if unknown:
                 raise ValueError(f"sum group {g.name!r}: unknown member(s) {unknown}")
+            cat_members = [m for m in g.members if m in catset]
+            if cat_members:
+                raise ValueError(
+                    f"sum group {g.name!r}: categorical members not allowed "
+                    f"(got {cat_members}) — sum groups are continuous only"
+                )
             dupes = {m for m in g.members if g.members.count(m) > 1}
             if dupes:
                 raise ValueError(
@@ -96,10 +121,18 @@ class StudySpec:
         return [p.name for p in self.predictors]
 
     @property
+    def categorical_names(self) -> list[str]:
+        return [p.name for p in self.predictors if isinstance(p, CategoricalSpec)]
+
+    @property
+    def continuous_names(self) -> list[str]:
+        return [p.name for p in self.predictors if isinstance(p, PredictorSpec)]
+
+    @property
     def response_names(self) -> list[str]:
         return [r.name for r in self.responses]
 
-    def predictor(self, name: str) -> PredictorSpec:
+    def predictor(self, name: str) -> PredictorSpec | CategoricalSpec:
         for p in self.predictors:
             if p.name == name:
                 return p

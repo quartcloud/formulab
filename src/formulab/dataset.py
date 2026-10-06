@@ -7,13 +7,13 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from formulab.spec import StudySpec
+from formulab.spec import CategoricalSpec, StudySpec
 
 
 @dataclass(frozen=True)
 class Run:
     run_id: str
-    values: dict[str, float]  # predictor name -> value
+    values: dict[str, float | str]  # predictor name -> value (str for categoricals)
     responses: dict[str, float | None] = field(default_factory=dict)
     status: str = "completed"  # completed | failed
 
@@ -47,7 +47,13 @@ class Dataset:
 
         for name, value in run.values.items():
             p = self.spec.predictor(name)
-            if not (p.min <= value <= p.max):
+            if isinstance(p, CategoricalSpec):
+                if not (isinstance(value, str) and value in p.levels):
+                    raise ValueError(
+                        f"predictor {name!r} has invalid level in run {run.run_id}: "
+                        f"{value!r} not in {list(p.levels)}"
+                    )
+            elif not (p.min <= float(value) <= p.max):
                 raise ValueError(
                     f"predictor {name!r} out of bounds in run {run.run_id}: "
                     f"{value} not in [{p.min}, {p.max}]"

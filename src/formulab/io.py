@@ -30,9 +30,15 @@ def load_runs(spec, path: str | Path) -> list[Run]:
         raise ValueError(f"CSV is missing predictor column(s): {missing_cols}")
 
     runs: list[Run] = []
+    cat_names = set(spec.categorical_names)
     for _, row in frame.iterrows():
         run_id = str(row["run_id"])
-        values = {name: float(row[name]) for name in spec.predictor_names}
+        values: dict[str, float | str] = {}
+        for name in spec.predictor_names:
+            if name in cat_names:
+                values[name] = str(row[name])
+            else:
+                values[name] = float(row[name])
         responses: dict[str, float | None] = {}
         for rname in spec.response_names:
             v = row.get(rname)
