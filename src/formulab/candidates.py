@@ -127,7 +127,7 @@ def generate_candidates(
         )
         np.fill_diagonal(obs_dists, np.inf)
         nn = float(np.median(obs_dists.min(axis=1)))
-        for frac in (0.25, 0.1, 0.025):
+        for frac in (1.0, 0.5, 0.25):
             candidate = frac * nn
             if ((dists > candidate) & ~used).any():
                 min_dist = candidate
