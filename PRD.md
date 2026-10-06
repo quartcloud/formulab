@@ -35,7 +35,7 @@ the **next set of candidate formulas**, split into:
 - Real-time/online optimization or closed-loop lab control (LIMS integration).
 - Multi-user RBAC, SSO, team permissions.
 - High-dimensional (>30 predictors) or large-n regimes — the engine targets n < 200, d ≤ ~25.
-- Categorical predictors (v2 candidate; see Open Questions Q2).
+- Multi-user concurrent access — single computer at a time by design.
 
 ## 3. Users & Workflow
 
@@ -56,7 +56,7 @@ Workflow loop:
 | ID | Requirement |
 |----|-------------|
 | FR-1 | Study management: create / rename / archive studies; each study has isolated data, models, and iteration history. |
-| FR-2 | Predictor spec: continuous with [min, max] + units; optional **bounded-sum group** — members sum to at most a configured cap (e.g., 100% − fixed unmodeled portion of the formula); the remainder is a constant offset outside the model. |
+| FR-2 | Predictor spec: continuous with [min, max] + units; **categorical** with an explicit level list (optional `ordered` flag for ordinal levels, e.g., low/med/high); optional **bounded-sum group** — members sum to at most a configured cap (e.g., 100% − fixed unmodeled portion of the formula); the remainder is a constant offset outside the model. Sum groups contain continuous members only. |
 | FR-3 | Response spec: direction ∈ {maximize, minimize, target}; target value ± acceptable band; importance weight; role ∈ {optimize, monitor} — monitor responses are fit and reported (interaction tracking) but excluded from acquisition. |
 | FR-4 | Data entry: CSV import with validation report; manual row edit; run status (pending / completed / failed + reason). |
 | FR-5 | Modeling: GP per response (independent by default); input/output standardization; Matérn-5/2 kernel + noise model; cross-validation score reported per fit. |
@@ -83,6 +83,7 @@ store (JSON/CSV, human-readable; SQLite when the web UI lands).
     (reference-point sensitivity on tiny data is a known risk — see R2).
   - Exploratory batches: UCB with high β + minimum-distance penalty to observed runs.
   - Fallback: greedy Kriging-believer batch construction if MC sampling misbehaves at very small n.
+- **Categorical predictors.** Unordered levels one-hot encoded for the GP; `ordered` levels mapped to 0..k−1. Candidate generation draws categorical values from the level set (uniform in sampling pools); no rounding applies. Levels never observed in training are flagged as high-risk candidates rather than silently extrapolated.
 - **Bounded-sum groups.** Group members sampled by splitting a random total S ∈ [0, cap]
   with Dirichlet(1) proportions (rejection on per-predictor bounds), so candidates satisfy
   Σ ≤ cap exactly before rounding; post-rounding correction keeps the sum within cap at lab
@@ -108,7 +109,7 @@ store (JSON/CSV, human-readable; SQLite when the web UI lands).
 |-----------|-------|--------|
 | M0 | Repo scaffold, packaging, PRD, CI stub | ✅ this commit |
 | M1 | Core engine + CLI: study spec (predictors, bounded-sum groups, responses with direction/role), CSV import/validation, GP fit with CV report, single-objective EI candidate batches respecting box + sum constraints (TDD) | ✅ done 2026-10-06 |
-| M2 | Multi-response: weighted objectives, target-band desirability, monitor role, hard constraint profiles (input + predicted output), exploratory UCB batches, rounding to lab increments with post-rounding re-evaluation, candidate CSV export | — |
+| M2 | Multi-response: weighted objectives, target-band desirability, monitor role, categorical predictors (one-hot/ordinal encoding, level-set sampling), hard constraint profiles (input + predicted output), exploratory UCB batches, rounding to lab increments with post-rounding re-evaluation, candidate CSV export | — |
 | M3 | Web UI: study setup wizard, data table with validation, "request candidates" panel, results entry, convergence dashboard | — |
 | M4 | Polish: Pareto visualization, interaction/sensitivity views for monitor responses, iteration history view, full CSV/JSON export, docs | — |
 
@@ -123,11 +124,8 @@ store (JSON/CSV, human-readable; SQLite when the web UI lands).
 - Hard constraints: yes — optional per-request constraint profiles on inputs and predicted
   outputs (e.g., group ≤ x%, environmental KPI ≥ x%); not active on every optimization.
 - UI deferred to M3; CLI covers M1–M2.
-
-**Still open:**
-
-- **Q2.** Any categorical predictors (supplier, equipment, operator)? v1 assumes all continuous.
-- **Q5.** Deployment target: local laptop only, or a small shared server for the team?
+- Categorical predictors in scope (v1): supplier/equipment/operator-style factors with explicit level lists; one-hot encoding for unordered levels, ordinal mapping when flagged ordered.
+- Deployment: single computer at a time — local install only, no server or multi-user concerns; file-based study store is sufficient.
 
 ## 9. Risks
 
