@@ -89,35 +89,43 @@ def generate_candidates(
     target: str | None = None,
     n_samples: int = 4000,
     encoding: Encoding | None = None,
+    n_explore: int = 0,
 ) -> list[Candidate]:
-    """Generate ``n`` optimal candidates for one objective response.
+    """Generate ``n`` optimal + ``n_explore`` exploratory candidates.
 
-    Greedy Kriging-believer selection over a feasible sample pool: each pick
-    maximizes EI against the best of (observed values + previously picked
-    predicted means), which spreads picks across promising regions. Dedup and
-    distance filters operate in encoded standardized space, so categorical
+    Optimal picks maximize the acquisition score over a feasible sample pool:
+      - single objective (explicit ``target``, or exactly one optimize-role
+        response): M1 behavior — greedy Kriging-believer EI against the best of
+        observed values and previously picked predicted means;
+      - multiple objectives: weighted composite desirability over predicted
+        means (linear normalization for maximize/minimize, band desirability
+        for target responses) — ranks regions by trade-off quality;
+
+    Exploratory picks maximize normalized predictive uncertainty (UCB) so they
+    widen the search into regions where any objective's model is unsure. Dedup
+    and distance filters operate in encoded standardized space, so categorical
     level changes count as real movement.
     """
     if encoding is None:
         encoding = Encoding(spec)
+    # Lazy import: acquisition re-exports expected_improvement from this module,
+    # so a top-level import here would be circular.
+    from formulab.acquisition import composite_desirability, exploratory_score
+
+    optimize_responses = [r for r in spec.responses if r.role == "optimize"]
+    if not optimize_responses:
+        raise ValueError("study has no responses with role='optimize'")
+    single_objective = target is None and len(optimize_responses) == 1
     if target is None:
-        optimize = [r.name for r in spec.responses if r.role == "optimize"]
-        if not optimize:
-            raise ValueError("study has no responses with role='optimize'")
-        target = optimize[0]
-    model = models[target]
+        target = optimize_responses[0].name
 
     train = dataset.training_frame()
-    keep = train[target].notna()
-    obs_rows = train.loc[keep, spec.predictor_names].to_dict("records")
-    y_obs = train.loc[keep, target].to_numpy(dtype=float)
-    f_best = float(np.max(y_obs)) if len(y_obs) else 0.0
+    keep_any = train[list(models)].notna().any(axis=1)
+    obs_rows = train.loc[keep_any, spec.predictor_names].to_dict("records")
 
     pool_rows = sample_feasible_points(spec, n_samples, seed=seed)
     X_pool = encoding.encode_batch(pool_rows)
     X_obs_enc = encoding.encode_batch(obs_rows)
-
-    means, stds = model.predict(X_pool)
 
     # Exclude points too close to observed runs (encoded standardized space).
     ranges = np.ptp(X_obs_enc, axis=0) if len(X_obs_enc) else 1.0
@@ -147,28 +155,88 @@ def generate_candidates(
                 min_dist = candidate
                 break
 
-    candidates: list[Candidate] = []
-    for i in range(n):
-        ei = expected_improvement(means, stds, f_best)
-        eligible = ~used & (dists > min_dist if len(X_obs_enc) else True)
-        if not eligible.any():  # pool exhausted near data; relax distance filter
-            eligible = ~used
-        scores = np.where(eligible, ei, -np.inf)
-        j = int(np.argmax(scores))
-        used[j] = True
-
+    def _predict_all(j: int) -> dict[str, tuple[float, float]]:
         predicted = {}
         for rname, m in models.items():
             pm, ps = m.predict(X_pool[j : j + 1])
             predicted[rname] = (float(pm[0]), float(ps[0]))
-        candidates.append(
-            Candidate(
-                run_id=f"c{i + 1:03d}",
-                values=dict(pool_rows[j]),
-                predicted=predicted,
-                score=float(ei[j]),
-                kind="optimal",
+        return predicted
+
+    def _pick(scores: np.ndarray) -> int | None:
+        eligible = ~used & (dists > min_dist if len(X_obs_enc) else True)
+        if not eligible.any():  # pool exhausted near data; relax distance filter
+            eligible = ~used
+        s = np.where(eligible, scores, -np.inf)
+        return int(np.argmax(s))
+
+    candidates: list[Candidate] = []
+
+    if single_objective:
+        # M1 behavior: greedy Kriging-believer EI against the best of observed
+        # values and previously picked predicted means.
+        model = models[target]
+        keep_t = train[target].notna()
+        y_obs = train.loc[keep_t, target].to_numpy(dtype=float)
+        f_best = float(np.max(y_obs)) if len(y_obs) else 0.0
+        means, stds = model.predict(X_pool)
+        for i in range(n):
+            ei = expected_improvement(means, stds, f_best)
+            j = _pick(ei)
+            used[j] = True
+            candidates.append(
+                Candidate(
+                    run_id=f"c{i + 1:03d}",
+                    values=dict(pool_rows[j]),
+                    predicted=_predict_all(j),
+                    score=float(ei[j]),
+                    kind="optimal",
+                )
             )
-        )
-        f_best = max(f_best, float(means[j]))
+            f_best = max(f_best, float(means[j]))
+    else:
+        # Multi-objective: weighted composite desirability (predicted trade-off
+        # quality per response, incl. target bands), with a neighborhood mask
+        # so picks spread across regions instead of stacking on one point.
+        Xs_pool = (X_pool - X_obs_enc.mean(axis=0)) / ranges if len(X_obs_enc) else None
+        scores = composite_desirability(optimize_responses, models, X_pool)
+        for i in range(n):
+            j = _pick(scores)
+            used[j] = True
+            if Xs_pool is not None and min_dist > 0:
+                d = np.linalg.norm(Xs_pool - Xs_pool[j], axis=1)
+                used |= d < min_dist
+            candidates.append(
+                Candidate(
+                    run_id=f"c{i + 1:03d}",
+                    values=dict(pool_rows[j]),
+                    predicted=_predict_all(j),
+                    score=float(scores[j]),
+                    kind="optimal",
+                )
+            )
+
+    if n_explore > 0:
+        # Exploratory picks chase normalized predictive uncertainty (UCB) and
+        # stay at least min_dist away from every previously picked candidate.
+        Xs_pool = (X_pool - X_obs_enc.mean(axis=0)) / ranges if len(X_obs_enc) else None
+        u = exploratory_score(optimize_responses, models, X_pool, X_obs_enc=X_obs_enc)
+        for i in range(n_explore):
+            eligible = ~used & (dists > min_dist if len(X_obs_enc) else True)
+            if not eligible.any():
+                eligible = ~used
+            s = np.where(eligible, u, -np.inf)
+            j = int(np.argmax(s))
+            used[j] = True
+            if Xs_pool is not None and min_dist > 0:
+                d = np.linalg.norm(Xs_pool - Xs_pool[j], axis=1)
+                used |= d < min_dist
+            candidates.append(
+                Candidate(
+                    run_id=f"e{i + 1:03d}",
+                    values=dict(pool_rows[j]),
+                    predicted=_predict_all(j),
+                    score=float(u[j]),
+                    kind="explore",
+                )
+            )
     return candidates
