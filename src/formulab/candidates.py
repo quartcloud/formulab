@@ -10,7 +10,7 @@ from scipy.stats import norm
 from formulab.dataset import Dataset
 from formulab.encoding import Encoding
 from formulab.model import ResponseModel
-from formulab.spec import StudySpec
+from formulab.spec import PredictorSpec, StudySpec
 
 
 @dataclass(frozen=True)
@@ -80,6 +80,42 @@ def sample_feasible_points(spec: StudySpec, n: int, seed: int) -> list[dict[str,
     return pts
 
 
+def round_to_increments(
+    spec: StudySpec, row: dict[str, float | str], increments: dict[str, float]
+) -> dict[str, float | str]:
+    """Snap continuous predictors to practical lab increments.
+
+    Values are rounded to the nearest grid point and clamped to bounds; if a
+    sum group then exceeds its cap, members are stepped down one increment at
+    a time (most headroom first) until feasible. Categoricals pass through.
+    """
+    out = dict(row)
+    for name, inc in increments.items():
+        p = spec.predictor(name)
+        if not isinstance(p, PredictorSpec):
+            continue
+        v = round(float(out[name]) / inc) * inc
+        out[name] = float(round(min(max(v, p.min), p.max), 9))
+
+    for g in spec.sum_groups:
+        while sum(float(out[m]) for m in g.members) > g.cap + 1e-9:
+            best, best_room = None, -1.0
+            for m in g.members:
+                inc = increments.get(m)
+                if inc is None:
+                    continue
+                room = float(out[m]) - spec.predictor(m).min
+                if room >= inc - 1e-9 and room > best_room:
+                    best, best_room = m, room
+            if best is None:
+                raise ValueError(
+                    f"sum group {g.name!r} cannot be repaired to cap {g.cap} "
+                    f"with the given increments (row={out})"
+                )
+            out[best] = float(round(float(out[best]) - increments[best], 9))
+    return out
+
+
 def generate_candidates(
     spec: StudySpec,
     dataset: Dataset,
@@ -90,6 +126,7 @@ def generate_candidates(
     n_samples: int = 4000,
     encoding: Encoding | None = None,
     n_explore: int = 0,
+    rounding_increments: dict[str, float] | None = None,
 ) -> list[Candidate]:
     """Generate ``n`` optimal + ``n_explore`` exploratory candidates.
 
@@ -105,6 +142,9 @@ def generate_candidates(
     widen the search into regions where any objective's model is unsure. Dedup
     and distance filters operate in encoded standardized space, so categorical
     level changes count as real movement.
+    ``rounding_increments`` snaps continuous predictors to practical lab
+    increments (with sum-group repair); all scoring and predictions then use
+    the rounded, bench-realizable points.
     """
     if encoding is None:
         encoding = Encoding(spec)
@@ -124,6 +164,22 @@ def generate_candidates(
     obs_rows = train.loc[keep_any, spec.predictor_names].to_dict("records")
 
     pool_rows = sample_feasible_points(spec, n_samples, seed=seed)
+    if rounding_increments:
+        # snap to lab increments; exact duplicates collapse (grid collisions)
+        pool_rows = [round_to_increments(spec, r, rounding_increments) for r in pool_rows]
+        seen: set[tuple[float | str, ...]] = set()
+        deduped: list[dict[str, float | str]] = []
+        for r in pool_rows:
+            key = tuple(r[k] for k in spec.predictor_names)
+            if key not in seen:
+                seen.add(key)
+                deduped.append(r)
+        pool_rows = deduped
+        if len(pool_rows) < n + n_explore:
+            raise ValueError(
+                f"rounding increments leave only {len(pool_rows)} distinct feasible points, "
+                f"fewer than the requested {n} optimal + {n_explore} exploratory candidates"
+            )
     X_pool = encoding.encode_batch(pool_rows)
     X_obs_enc = encoding.encode_batch(obs_rows)
 
