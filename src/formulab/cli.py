@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
 from pathlib import Path
@@ -10,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from formulab.candidates import generate_candidates
+from formulab.constraints import ConstraintProfile
 from formulab.dataset import Dataset
 from formulab.encoding import Encoding
 from formulab.io import load_runs
@@ -64,9 +66,49 @@ def cmd_optimize(args: argparse.Namespace) -> int:
             data[rname] = (X, y[keep].to_numpy(dtype=float))
     models = fit_response_models(data)
 
+    profile = None
+    if args.constraints:
+        cd = json.loads(args.constraints)
+        profile = ConstraintProfile(
+            name=cd.get("name", "cli"),
+            predictor_min={k: float(v) for k, v in cd.get("predictor_min", {}).items()},
+            predictor_max={k: float(v) for k, v in cd.get("predictor_max", {}).items()},
+            group_max={k: float(v) for k, v in cd.get("group_max", {}).items()},
+            response_min={k: float(v) for k, v in cd.get("response_min", {}).items()},
+            response_max={k: float(v) for k, v in cd.get("response_max", {}).items()},
+        )
+
+    weights = None
+    if args.weights:
+        weights = {}
+        for part in args.weights.split(","):
+            name, _, w = part.partition("=")
+            if not _ or not name.strip():
+                raise ValueError(f"bad --weights entry {part!r} (expected name=value)")
+            weights[name.strip()] = float(w)
+
+    rounding = None
+    if args.rounding:
+        rounding = {k: float(v) for k, v in json.loads(args.rounding).items()}
+
+    if weights is not None:
+        known = set(spec.response_names)
+        unknown = set(weights) - known
+        if unknown:
+            raise ValueError(f"unknown response(s) in --weights: {sorted(unknown)}")
+        spec = dataclasses.replace(
+            spec,
+            responses=tuple(
+                dataclasses.replace(r, weight=weights[r.name]) if r.name in weights else r
+                for r in spec.responses
+            ),
+        )
+
     cands = generate_candidates(
-        spec, ds, models, n=args.n, seed=args.seed, target=args.target, encoding=enc
+        spec, ds, models, n=args.n, seed=args.seed, target=args.target, encoding=enc,
+        n_explore=args.n_explore, rounding_increments=rounding, profile=profile,
     )
+
 
     rows = []
     for c in cands:
@@ -98,6 +140,10 @@ def build_parser() -> argparse.ArgumentParser:
     opt.add_argument("--n", type=int, default=3, help="number of candidates")
     opt.add_argument("--seed", type=int, default=0)
     opt.add_argument("--target", default=None, help="objective response name (default: first optimize-role response)")
+    opt.add_argument("--n-explore", type=int, default=0, help="number of exploratory (uncertainty-driven) candidates")
+    opt.add_argument("--weights", default=None, help="comma-separated name=value response weight overrides for multi-objective scoring")
+    opt.add_argument("--constraints", default=None, help="JSON constraint profile: {name, predictor_min/max, group_max, response_min/max}")
+    opt.add_argument("--rounding", default=None, help="JSON dict of predictor -> practical increment for lab rounding")
     opt.add_argument("--out", required=True, help="output CSV path for candidates")
     opt.set_defaults(func=cmd_optimize)
 

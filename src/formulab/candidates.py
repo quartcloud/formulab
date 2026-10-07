@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy.stats import norm
 
+from formulab.constraints import ConstraintProfile
 from formulab.dataset import Dataset
 from formulab.encoding import Encoding
 from formulab.model import ResponseModel
@@ -127,6 +128,7 @@ def generate_candidates(
     encoding: Encoding | None = None,
     n_explore: int = 0,
     rounding_increments: dict[str, float] | None = None,
+    profile: ConstraintProfile | None = None,
 ) -> list[Candidate]:
     """Generate ``n`` optimal + ``n_explore`` exploratory candidates.
 
@@ -180,6 +182,16 @@ def generate_candidates(
                 f"rounding increments leave only {len(pool_rows)} distinct feasible points, "
                 f"fewer than the requested {n} optimal + {n_explore} exploratory candidates"
             )
+
+    if profile is not None:
+        from formulab.constraints import apply_constraints
+
+        preds: dict[str, np.ndarray] = {}
+        for rname, m in models.items():
+            pm, _ = m.predict(encoding.encode_batch(pool_rows))
+            preds[rname] = pm
+        pool_rows = apply_constraints(profile, pool_rows, spec=spec, predictions=preds)
+
     X_pool = encoding.encode_batch(pool_rows)
     X_obs_enc = encoding.encode_batch(obs_rows)
 
