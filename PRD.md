@@ -1,6 +1,6 @@
 # PRD: FormuLab — Bayesian Optimization Platform for Lab Formulations
 
-**Status:** Draft v1 (M0) · **Owner:** Chris · **Date:** 2026-10-06
+**Status:** Draft v2 (M2 complete) · **Owner:** Chris · **Date:** 2026-10-07
 
 ## 1. Problem Statement
 
@@ -70,27 +70,35 @@ Workflow loop:
 
 ## 5. Technical Approach
 
-**Stack:** Python 3.11+ · CLI-first for M1–M2, FastAPI + Jinja2 web UI at M3 · file-based study
+**Stack:** Python 3.11+ · CLI-first through M3, FastAPI + Jinja2 web UI at M4 · file-based study
 store (JSON/CSV, human-readable; SQLite when the web UI lands).
 
 - **Surrogate model.** scikit-learn `GaussianProcessRegressor` per response on CPU —
   deterministic, no heavy dependencies at this scale (n < 200, d ≤ ~25). Independent GP per
   response in v1; multi-task variant later if responses prove strongly correlated. BoTorch is
   kept as an optional extra for qNEHVI experiments.
-- **Acquisition functions.**
-  - Optimal batches: qNEHVI (Monte Carlo) over normalized, weighted objectives;
-    scalarized weighted-EI as the v1 default with qNEHVI available as an option
-    (reference-point sensitivity on tiny data is a known risk — see R2).
-  - Exploratory batches: UCB with high β + minimum-distance penalty to observed runs.
-  - Fallback: greedy Kriging-believer batch construction if MC sampling misbehaves at very small n.
+- **Acquisition functions.** (as implemented in M2)
+  - Single objective: greedy Kriging-believer EI against the best of observed values and
+    previously picked predicted means.
+  - Multi-objective optimal batches: weighted composite desirability (Derringer–Suich) over
+    predicted means — linear normalization for maximize/minimize, band desirability for
+    target responses; picks spread via a neighborhood mask so the batch covers regions
+    instead of stacking on one point. qNEHVI remains an optional experiment (R2).
+  - Exploratory batches: max normalized predictive std across objectives, combined with a
+    capped distance-to-nearest-observation term — pure GP-UCB is overconfident in data gaps
+    at small n (large learned length scale), so sparsity itself counts as exploration-worthy.
+  - Weights are per-request (`--weights`); monitor-role responses are fit and reported but
+    excluded from acquisition.
 - **Categorical predictors.** Unordered levels one-hot encoded for the GP; `ordered` levels mapped to 0..k−1. Candidate generation draws categorical values from the level set (uniform in sampling pools); no rounding applies. Levels never observed in training are flagged as high-risk candidates rather than silently extrapolated.
 - **Bounded-sum groups.** Group members sampled by splitting a random total S ∈ [0, cap]
   with Dirichlet(1) proportions (rejection on per-predictor bounds), so candidates satisfy
   Σ ≤ cap exactly before rounding; post-rounding correction keeps the sum within cap at lab
   precision.
-- **Rounding.** Configurable increment per predictor (default 0.1). Candidates are rounded,
-  projected back onto constraints, re-evaluated under the model, and reported with both
-  raw and rounded predictions. Duplicate-of-existing-run check warns before export.
+- **Rounding.** Configurable increment per predictor (`--rounding`). The candidate pool is
+  snapped to lab increments *before* scoring — sum-group caps are repaired by stepping down
+  the member with most headroom one increment at a time — so every reported prediction is
+  already evaluated at the bench-realizable point. Grid collisions collapse; if the grid
+  leaves fewer distinct feasible points than requested, generation fails loudly.
 - **Testing.** pytest, TDD throughout; property tests for constraint satisfaction
   (simplex sums, bounds) and determinism under fixed seed.
 
@@ -109,7 +117,7 @@ store (JSON/CSV, human-readable; SQLite when the web UI lands).
 |-----------|-------|--------|
 | M0 | Repo scaffold, packaging, PRD, CI stub | ✅ this commit |
 | M1 | Core engine + CLI: study spec (predictors, bounded-sum groups, responses with direction/role), CSV import/validation, GP fit with CV report, single-objective EI candidate batches respecting box + sum constraints (TDD) | ✅ done 2026-10-06 |
-| M2 | Multi-response: weighted objectives, target-band desirability, monitor role, categorical predictors (one-hot/ordinal encoding, level-set sampling), hard constraint profiles (input + predicted output), exploratory UCB batches, rounding to lab increments with post-rounding re-evaluation, candidate CSV export | in progress |
+| M2 | Multi-response: weighted objectives, target-band desirability, monitor role, categorical predictors (one-hot/ordinal encoding, level-set sampling), hard constraint profiles (input + predicted output), exploratory UCB batches, rounding to lab increments with post-rounding re-evaluation, candidate CSV export | ✅ done 2026-10-07 |
 | M3 | Model ensembles: kernel-ensemble GPs per response (Matérn-5/2, Matérn-3/2, RBF) + Bayesian random forest second opinion; disagreement-inflated uncertainty; exploratory batches use max-across-models uncertainty; per-model predictions reported side by side | — |
 | M4 | Web UI: study setup wizard, data table with validation, "request candidates" panel, results entry, convergence dashboard (localhost app, single machine) | — |
 | M5 | Polish: Pareto visualization, interaction/sensitivity views for monitor responses, iteration history view, full CSV/JSON export, docs | — |
@@ -124,7 +132,7 @@ store (JSON/CSV, human-readable; SQLite when the web UI lands).
   (fit + reported for interaction tracking, excluded from acquisition).
 - Hard constraints: yes — optional per-request constraint profiles on inputs and predicted
   outputs (e.g., group ≤ x%, environmental KPI ≥ x%); not active on every optimization.
-- UI deferred to M3; CLI covers M1–M2.
+- Ensembles are their own milestone (M3); web UI at M4; CLI covers M1–M3.
 - Categorical predictors in scope (v1): supplier/equipment/operator-style factors with explicit level lists; one-hot encoding for unordered levels, ordinal mapping when flagged ordered.
 - Deployment: single computer at a time — local install only, no server or multi-user concerns; file-based study store is sufficient.
 
