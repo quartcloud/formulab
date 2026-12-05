@@ -1,0 +1,71 @@
+{
+  "name": "auto_mpg",
+  "predictors": [
+    {
+      "name": "cylinders",
+      "levels": [
+        "3",
+        "4",
+        "5",
+        "6",
+        "8"
+      ],
+      "ordered": false
+    },
+    {
+      "name": "displacement",
+      "min": 68.0,
+      "max": 455.0
+    },
+    {
+      "name": "horsepower",
+      "min": 46.0,
+      "max": 230.0
+    },
+    {
+      "name": "weight",
+      "min": 1613.0,
+      "max": 5140.0
+    },
+    {
+      "name": "acceleration",
+      "min": 8.0,
+      "max": 24.8
+    },
+    {
+      "name": "model_year",
+      "levels": [
+        "70",
+        "71",
+        "72",
+        "73",
+        "74",
+        "75",
+        "76",
+        "77",
+        "78",
+        "79",
+        "80",
+        "81",
+        "82"
+      ],
+      "ordered": true
+    },
+    {
+      "name": "origin",
+      "levels": [
+        "1",
+        "2",
+        "3"
+      ],
+      "ordered": false
+    }
+  ],
+  "responses": [
+    {
+      "name": "mpg",
+      "direction": "maximize"
+    }
+  ],
+  "sum_groups": []
+}

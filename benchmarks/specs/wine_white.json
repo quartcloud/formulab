@@ -1,0 +1,67 @@
+{
+  "name": "wine_white",
+  "predictors": [
+    {
+      "name": "fixed_acidity",
+      "min": 3.8,
+      "max": 14.2
+    },
+    {
+      "name": "volatile_acidity",
+      "min": 0.08,
+      "max": 1.1
+    },
+    {
+      "name": "citric_acid",
+      "min": 0.0,
+      "max": 1.66
+    },
+    {
+      "name": "residual_sugar",
+      "min": 0.6,
+      "max": 65.8
+    },
+    {
+      "name": "chlorides",
+      "min": 0.009,
+      "max": 0.346
+    },
+    {
+      "name": "free_sulfur_dioxide",
+      "min": 2.0,
+      "max": 289.0
+    },
+    {
+      "name": "total_sulfur_dioxide",
+      "min": 9.0,
+      "max": 440.0
+    },
+    {
+      "name": "density",
+      "min": 0.98711,
+      "max": 1.03898
+    },
+    {
+      "name": "ph",
+      "min": 2.72,
+      "max": 3.82
+    },
+    {
+      "name": "sulphates",
+      "min": 0.22,
+      "max": 1.08
+    },
+    {
+      "name": "alcohol",
+      "min": 8.0,
+      "max": 14.2
+    }
+  ],
+  "responses": [
+    {
+      "name": "quality",
+      "direction": "maximize"
+    }
+  ],
+  "sum_groups": []
+}

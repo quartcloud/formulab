@@ -15,6 +15,10 @@ htmlcov/
 *.sqlite3
 *.db
 data/
+!benchmarks/data/
+!benchmarks/data/normalized/
 !tests/data/.gitkeep
+benchmarks/data/*.zip
+benchmarks/data/*.data
 
 .DS_Store

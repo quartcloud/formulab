@@ -1,0 +1,68 @@
+{
+  "name": "energy_efficiency",
+  "predictors": [
+    {
+      "name": "compactness",
+      "min": 0.62,
+      "max": 0.98
+    },
+    {
+      "name": "surface_area",
+      "min": 514.5,
+      "max": 808.5
+    },
+    {
+      "name": "wall_area",
+      "min": 245.0,
+      "max": 416.5
+    },
+    {
+      "name": "roof_area",
+      "min": 110.25,
+      "max": 220.5
+    },
+    {
+      "name": "overall_height",
+      "min": 3.5,
+      "max": 7.0
+    },
+    {
+      "name": "orientation",
+      "levels": [
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "ordered": false
+    },
+    {
+      "name": "glazing_area",
+      "min": 0.0,
+      "max": 0.4
+    },
+    {
+      "name": "glazing_distribution",
+      "levels": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "ordered": true
+    }
+  ],
+  "responses": [
+    {
+      "name": "heating_load",
+      "direction": "minimize"
+    },
+    {
+      "name": "cooling_load",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}
