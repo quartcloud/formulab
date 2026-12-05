@@ -34,31 +34,39 @@ RESULTS = HERE / "results"
 PROTOCOL = {"n_init": 28, "rounds": 5, "n_optimal": 3, "n_explore": 1}
 
 
-def global_best(name: str) -> float:
-    """Best possible value of the primary optimize response in the full dataset."""
+def global_best(name: str) -> tuple[float, float]:
+    """(best, range) of the primary optimize response across the full dataset.
+
+    best is the dataset optimum in the response's direction; range is max-min of
+    the response column, used for scale-free convergence thresholds.
+    """
     spec = bench.load_spec(name)
     df = bench.load_data(name)
     primary = next(r.name for r in spec.responses if r.role == "optimize")
     direction = spec.response(primary).direction
-    return float(df[primary].max() if direction == "maximize" else df[primary].min())
+    col = df[primary]
+    best = float(col.max() if direction == "maximize" else col.min())
+    return best, float(col.max() - col.min())
 
 
 def run_one(name: str, method: str, seed: int) -> dict:
     spec = bench.load_spec(name)
     df = bench.load_data(name)
     t0 = time.perf_counter()
-    stats = bench.simulate(spec, df, seed=seed, **PROTOCOL)
+    stats = bench.simulate(spec, df, seed=seed, method=method, **PROTOCOL)
     total_s = time.perf_counter() - t0
 
-    gbest = global_best(name)
+    gbest, grange = global_best(name)
     primary = next(r.name for r in spec.responses if r.role == "optimize")
     direction = spec.response(primary).direction
     maximize = direction == "maximize"
 
-    # "good enough" thresholds relative to the dataset's global best
+    # Convergence thresholds, direction-aware: "90% of the way" means the
+    # cumulative best is within 10% of the dataset's response range from gbest.
     def reached(frac: float) -> int | None:
+        tol = (1.0 - frac) * grange
         for s in stats:
-            ok = s.cumulative_best >= frac * gbest if maximize else s.cumulative_best <= frac * gbest
+            ok = s.cumulative_best >= gbest - tol if maximize else s.cumulative_best <= gbest + tol
             if ok:
                 return s.round + 1
         return None
