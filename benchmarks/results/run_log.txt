@@ -1,0 +1,53 @@
+wine_red           formulab  seed=0  final=7 (gap 12.50%)  r90=None r95=None  round=1.18s  cvR2=-0.880
+wine_red           formulab  seed=1  final=7 (gap 12.50%)  r90=None r95=None  round=1.21s  cvR2=-0.639
+wine_red           formulab  seed=2  final=7.2 (gap 10.00%)  r90=None r95=None  round=1.28s  cvR2=-0.978
+wine_red           random    seed=0  final=7 (gap 12.50%)  r90=None r95=None  round=0.01s  cvR2=nan
+wine_red           random    seed=1  final=7 (gap 12.50%)  r90=None r95=None  round=0.01s  cvR2=nan
+wine_red           random    seed=2  final=7 (gap 12.50%)  r90=None r95=None  round=0.01s  cvR2=nan
+wine_white         formulab  seed=0  final=7.2 (gap 20.00%)  r90=None r95=None  round=1.54s  cvR2=-0.696
+wine_white         formulab  seed=1  final=8 (gap 11.11%)  r90=None r95=None  round=2.26s  cvR2=-0.152
+wine_white         formulab  seed=2  final=8 (gap 11.11%)  r90=None r95=None  round=5.02s  cvR2=-0.927
+wine_white         random    seed=0  final=7 (gap 22.22%)  r90=None r95=None  round=0.04s  cvR2=nan
+wine_white         random    seed=1  final=8 (gap 11.11%)  r90=None r95=None  round=0.03s  cvR2=nan
+wine_white         random    seed=2  final=8 (gap 11.11%)  r90=None r95=None  round=0.05s  cvR2=nan
+concrete           formulab  seed=0  final=79.3 (gap 4.00%)  r90=1 r95=1  round=9.08s  cvR2=-0.662
+concrete           formulab  seed=1  final=69.3 (gap 16.10%)  r90=None r95=None  round=7.30s  cvR2=-0.540
+concrete           formulab  seed=2  final=80.2 (gap 2.90%)  r90=1 r95=1  round=4.00s  cvR2=-0.383
+concrete           random    seed=0  final=79.3 (gap 4.00%)  r90=1 r95=1  round=0.01s  cvR2=nan
+concrete           random    seed=1  final=69.3 (gap 16.10%)  r90=None r95=None  round=0.01s  cvR2=nan
+concrete           random    seed=2  final=80.2 (gap 2.90%)  r90=1 r95=1  round=0.01s  cvR2=nan
+energy_efficiency  formulab  seed=0  final=6.05 (gap 0.67%)  r90=1 r95=1  round=3.17s  cvR2=0.048
+energy_efficiency  formulab  seed=1  final=6.05 (gap 0.67%)  r90=1 r95=1  round=3.18s  cvR2=0.218
+energy_efficiency  formulab  seed=2  final=8.752 (gap 45.62%)  r90=2 r95=None  round=2.97s  cvR2=0.660
+energy_efficiency  random    seed=0  final=6.05 (gap 0.67%)  r90=1 r95=1  round=0.01s  cvR2=nan
+energy_efficiency  random    seed=1  final=6.05 (gap 0.67%)  r90=1 r95=1  round=0.01s  cvR2=nan
+energy_efficiency  random    seed=2  final=10.53 (gap 75.21%)  r90=None r95=None  round=0.01s  cvR2=nan
+auto_mpg           formulab  seed=0  final=37.2 (gap 20.17%)  r90=None r95=None  round=1.89s  cvR2=0.307
+auto_mpg           formulab  seed=1  final=43.4 (gap 6.87%)  r90=1 r95=None  round=1.88s  cvR2=0.354
+auto_mpg           formulab  seed=2  final=37.96 (gap 18.54%)  r90=None r95=None  round=1.98s  cvR2=0.511
+auto_mpg           random    seed=0  final=37.2 (gap 20.17%)  r90=None r95=None  round=0.01s  cvR2=nan
+auto_mpg           random    seed=1  final=43.4 (gap 6.87%)  r90=1 r95=None  round=0.01s  cvR2=nan
+auto_mpg           random    seed=2  final=36 (gap 22.75%)  r90=None r95=None  round=0.01s  cvR2=nan
+stress_d15_m10     formulab  seed=0  final=1.522 (gap 0.00%)  r90=1 r95=1  round=8.52s  cvR2=0.072
+stress_d15_m10     formulab  seed=1  final=0.5806 (gap 61.85%)  r90=None r95=None  round=8.64s  cvR2=-0.043
+stress_d15_m10     formulab  seed=2  final=1.051 (gap 30.94%)  r90=1 r95=None  round=9.04s  cvR2=-0.287
+stress_d15_m10     random    seed=0  final=1.522 (gap 0.00%)  r90=1 r95=1  round=0.01s  cvR2=nan
+stress_d15_m10     random    seed=1  final=0.5806 (gap 61.85%)  r90=None r95=None  round=0.01s  cvR2=nan
+stress_d15_m10     random    seed=2  final=1.051 (gap 30.94%)  r90=1 r95=None  round=0.01s  cvR2=nan
+
+wrote /root/formulab/benchmarks/results/results.csv (36 runs)
+
+=== summary (mean over seeds) ===
+          dataset   method  final_best   gap_pct      r90  r95  round_s     cv_r2
+         auto_mpg formulab   39.520000 15.193133 1.000000  NaN 1.916495  0.390598
+         auto_mpg   random   38.866667 16.595136 1.000000  NaN 0.005360       NaN
+         concrete formulab   76.265239  7.668336 1.000000  1.0 6.795307 -0.528493
+         concrete   random   76.265239  7.668336 1.000000  1.0 0.006938       NaN
+energy_efficiency formulab    6.950667 15.651692 1.333333  1.0 3.104281  0.308434
+energy_efficiency   random    7.543333 25.513034 1.000000  1.0 0.007808       NaN
+   stress_d15_m10 formulab    1.051064 30.930198 1.000000  1.0 8.732092 -0.085890
+   stress_d15_m10   random    1.051064 30.930198 1.000000  1.0 0.005501       NaN
+         wine_red formulab    7.066667 11.666667      NaN  NaN 1.220213 -0.832312
+         wine_red   random    7.000000 12.500000      NaN  NaN 0.011518       NaN
+       wine_white formulab    7.733333 14.074074      NaN  NaN 2.939426 -0.591474
+       wine_white   random    7.666667 14.814815      NaN  NaN 0.040785       NaN

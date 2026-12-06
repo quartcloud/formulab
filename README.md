@@ -8,8 +8,10 @@ next batch of candidate formulas — **optimal** (exploitation) and **explorator
 
 ## Status
 
-M1 complete: study specs (predictors + bounded-sum groups), CSV import with validation,
-per-response GP surrogates with CV reporting, and EI-based optimal candidate batches via CLI.
+M2 complete + M2.5 benchmarks: engine and CLI cover study specs, CSV import/validation,
+per-response GP surrogates, EI/desirability acquisition, constraints, rounding, and
+exploration; benchmark harness measures convergence and wall time on public UCI data
+(see [docs/plans/2026-12-05-next-phases.md](docs/plans/2026-12-05-next-phases.md)).
 See [PRD.md](PRD.md) for the full product requirements document, milestones, and open questions.
 
 ## Quick start
