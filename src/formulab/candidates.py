@@ -157,7 +157,13 @@ def generate_candidates(
     optimize_responses = [r for r in spec.responses if r.role == "optimize"]
     if not optimize_responses:
         raise ValueError("study has no responses with role='optimize'")
-    single_objective = target is None and len(optimize_responses) == 1
+    # The M1 greedy-EI path maximizes; route minimize/target single-objective
+    # studies through the direction-aware composite-desirability path instead.
+    single_objective = (
+        target is None
+        and len(optimize_responses) == 1
+        and optimize_responses[0].direction == "maximize"
+    )
     if target is None:
         target = optimize_responses[0].name
 
@@ -241,14 +247,16 @@ def generate_candidates(
 
     if single_objective:
         # M1 behavior: greedy Kriging-believer EI against the best of observed
-        # values and previously picked predicted means.
+        # values and previously picked predicted means. Direction-aware: for a
+        # minimize response we maximize the negated objective (min y == max -y).
         model = models[target]
+        sign = -1.0 if spec.response(target).direction == "minimize" else 1.0
         keep_t = train[target].notna()
         y_obs = train.loc[keep_t, target].to_numpy(dtype=float)
-        f_best = float(np.max(y_obs)) if len(y_obs) else 0.0
+        f_best = float(np.max(sign * y_obs)) if len(y_obs) else 0.0
         means, stds = model.predict(X_pool)
         for i in range(n):
-            ei = expected_improvement(means, stds, f_best)
+            ei = expected_improvement(sign * means, stds, f_best)
             j = _pick(ei)
             used[j] = True
             candidates.append(
@@ -260,7 +268,7 @@ def generate_candidates(
                     kind="optimal",
                 )
             )
-            f_best = max(f_best, float(means[j]))
+            f_best = max(f_best, float(sign * means[j]))
     else:
         # Multi-objective: weighted composite desirability (predicted trade-off
         # quality per response, incl. target bands), with a neighborhood mask

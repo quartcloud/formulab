@@ -9,6 +9,7 @@ from formulab.candidates import (
     sample_feasible_points,
 )
 from formulab.dataset import Dataset, Run
+from formulab.encoding import Encoding
 from formulab.model import fit_response_models
 from formulab.spec import PredictorSpec, ResponseSpec, StudySpec, SumGroup
 
@@ -121,3 +122,61 @@ def test_candidate_carries_predictions():
     for c in cands:
         mean, std = c.predicted["y"]
         assert np.isfinite(mean) and std >= 0
+
+
+def _linear_min_study(n=30, seed=3):
+    """y = x on [0, 10] with direction=minimize -> optimum is x -> 0."""
+    spec = StudySpec(
+        name="lin-min",
+        predictors=(PredictorSpec(name="x", min=0.0, max=10.0),),
+        responses=(ResponseSpec(name="y", direction="minimize"),),
+    )
+    rng = np.random.default_rng(seed)
+    x = np.sort(rng.uniform(0.0, 10.0, n))
+    y = x + rng.normal(0.0, 0.05, n)
+    ds = Dataset(spec)
+    for i in range(n):
+        ds.add_run(Run(f"r{i}", {"x": float(x[i])}, {"y": float(y[i])}))
+    enc = Encoding(spec)
+    models = fit_response_models({"y": (enc.encode_batch(ds.to_frame()[["x"]].to_dict("records")), y)})
+    return spec, ds, models
+
+
+def test_minimize_single_objective_seeks_low_values():
+    """Regression: the single-objective EI path must respect direction=minimize."""
+    spec, ds, models = _linear_min_study(n=30)
+    cands = generate_candidates(spec, ds, models, n=4, seed=0)
+    xs = [c.values["x"] for c in cands]
+    # minimizing y=x means the optimum is x->0; recommending x~10 is backwards
+    assert max(xs) < 5.0, f"minimize study recommended high-x candidates: {xs}"
+
+
+def _target_study(n=30, seed=3):
+    """y = 10x on [0,1] with direction=target, target=5.0, band=1.0.
+
+    The optimal formulation sits at x=0.5 (y inside the band [4,6]), not at an
+    edge — a maximize-only acquisition path would push candidates to x~1.
+    """
+    spec = StudySpec(
+        name="target",
+        predictors=(PredictorSpec(name="x", min=0.0, max=1.0),),
+        responses=(ResponseSpec(name="y", direction="target", target=5.0, band=1.0),),
+    )
+    rng = np.random.default_rng(seed)
+    x = np.sort(rng.uniform(0.0, 1.0, n))
+    y = 10.0 * x + rng.normal(0.0, 0.05, n)
+    ds = Dataset(spec)
+    for i in range(n):
+        ds.add_run(Run(f"r{i}", {"x": float(x[i])}, {"y": float(y[i])}))
+    enc = Encoding(spec)
+    models = fit_response_models({"y": (enc.encode_batch(ds.to_frame()[["x"]].to_dict("records")), y)})
+    return spec, ds, models
+
+
+def test_target_single_objective_seeks_the_band():
+    """Regression: a single target-direction response must aim at the band, not an edge."""
+    spec, ds, models = _target_study(n=30)
+    cands = generate_candidates(spec, ds, models, n=4, seed=0)
+    xs = [c.values["x"] for c in cands]
+    # band [4,6] on y=10x is centered at x=0.5; maximize-only would pick x~1
+    assert min(abs(x - 0.5) for x in xs) < 0.2, f"target study missed the band region: {xs}"
