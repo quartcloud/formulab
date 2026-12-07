@@ -20,5 +20,6 @@ data/
 !tests/data/.gitkeep
 benchmarks/data/*.zip
 benchmarks/data/*.data
+benchmarks/data/*.csv
 
 .DS_Store
