@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 
+import numpy as np
 import pytest
 
 from formulab import benchmarks as bench
@@ -96,3 +97,33 @@ def test_random_baseline_candidates_are_feasible():
                     assert str(v) in levels[p.name]
                 else:
                     assert p.min <= float(v) <= p.max
+
+
+def test_simulate_model_ensemble_is_deterministic_under_seed():
+    """M3: model='ensemble' runs end-to-end and is seed-deterministic (NFR-1)."""
+    spec = bench.load_spec("concrete")
+    df = bench.load_data("concrete")
+    kwargs = dict(n_init=20, rounds=2, n_optimal=2, n_explore=1, seed=7)
+    a = bench.simulate(spec, df, model="ensemble", **kwargs)
+    b = bench.simulate(spec, df, model="ensemble", **kwargs)
+    assert [r.cumulative_best for r in a] == [r.cumulative_best for r in b]
+    assert [r.n_train for r in a] == [r.n_train for r in b]
+    # cv_r2 is reported per round for ensemble mode too (mean of member CV R^2)
+    assert all(np.isfinite(r.cv_r2) for r in a)
+
+
+def test_simulate_model_ensemble_rf_runs():
+    """M3: model='ensemble+rf' (ensemble + RF second opinion) runs end-to-end."""
+    spec = bench.load_spec("concrete")
+    df = bench.load_data("concrete")
+    stats = bench.simulate(spec, df, n_init=20, rounds=1, n_optimal=2, n_explore=1,
+                           seed=0, model="ensemble+rf")
+    assert len(stats) == 1
+    assert stats[0].n_train == 23
+
+
+def test_simulate_unknown_model_raises():
+    spec = bench.load_spec("concrete")
+    df = bench.load_data("concrete")
+    with pytest.raises(ValueError):
+        bench.simulate(spec, df, n_init=10, rounds=1, seed=0, model="bogus")

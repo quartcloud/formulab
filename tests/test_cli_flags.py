@@ -117,3 +117,46 @@ def test_impossible_constraint_fails_cleanly(tmp_path):
                   "--constraints", json.dumps({"name": "impossible", "predictor_max": {"a": -1.0}}),
                   "--out", str(out))
     assert r.returncode != 0
+
+
+def test_cli_model_gp_has_no_member_columns(tmp_path):
+    """Default --model gp keeps the M2 output schema (no per-member columns)."""
+    _quad(tmp_path)
+    out = tmp_path / "c.csv"
+    r = _run_cli("optimize", "--spec", str(tmp_path / "study.json"), "--data", str(tmp_path / "runs.csv"),
+                  "--n", "2", "--seed", "1", "--out", str(out))
+    assert r.returncode == 0, r.stderr
+    cols = set(pd.read_csv(out).columns)
+    assert not any("__" in c for c in cols), f"gp mode leaked member columns: {sorted(cols)}"
+
+
+def test_cli_model_ensemble_adds_member_columns(tmp_path):
+    """--model ensemble reports per-kernel-family predictions side by side."""
+    _quad(tmp_path)
+    out = tmp_path / "c.csv"
+    r = _run_cli("optimize", "--spec", str(tmp_path / "study.json"), "--data", str(tmp_path / "runs.csv"),
+                  "--n", "2", "--seed", "1", "--model", "ensemble", "--out", str(out))
+    assert r.returncode == 0, r.stderr
+    cols = set(pd.read_csv(out).columns)
+    for fam in ("matern52", "matern32", "rbf"):
+        assert f"y_mean__{fam}" in cols, f"missing mean column for {fam}: {sorted(cols)}"
+        assert f"y_std__{fam}" in cols, f"missing std column for {fam}: {sorted(cols)}"
+
+
+def test_cli_model_ensemble_rf_adds_rf_column(tmp_path):
+    """--model ensemble+rf adds the random-forest second opinion columns."""
+    _quad(tmp_path)
+    out = tmp_path / "c.csv"
+    r = _run_cli("optimize", "--spec", str(tmp_path / "study.json"), "--data", str(tmp_path / "runs.csv"),
+                  "--n", "2", "--seed", "1", "--model", "ensemble+rf", "--out", str(out))
+    assert r.returncode == 0, r.stderr
+    cols = set(pd.read_csv(out).columns)
+    assert "y_mean__rf" in cols and "y_std__rf" in cols
+
+
+def test_cli_model_invalid_choice_rejected(tmp_path):
+    _quad(tmp_path)
+    out = tmp_path / "c.csv"
+    r = _run_cli("optimize", "--spec", str(tmp_path / "study.json"), "--data", str(tmp_path / "runs.csv"),
+                  "--n", "2", "--seed", "1", "--model", "bogus", "--out", str(out))
+    assert r.returncode != 0
