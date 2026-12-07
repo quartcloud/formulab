@@ -1,0 +1,101 @@
+wine_red           pool=uniform refine=0 warm=False seed=0  final=7 (gap 12.50%)  round=1.17s
+wine_red           pool=uniform refine=0 warm=False seed=1  final=7 (gap 12.50%)  round=0.35s
+wine_red           pool=uniform refine=0 warm=False seed=2  final=7.2 (gap 10.00%)  round=0.39s
+wine_red           pool=sobol   refine=0 warm=False seed=0  final=7.2 (gap 10.00%)  round=0.27s
+wine_red           pool=sobol   refine=0 warm=False seed=1  final=7 (gap 12.50%)  round=0.24s
+wine_red           pool=sobol   refine=0 warm=False seed=2  final=7 (gap 12.50%)  round=0.29s
+wine_red           pool=sobol   refine=3 warm=False seed=0  final=7 (gap 12.50%)  round=0.44s
+wine_red           pool=sobol   refine=3 warm=False seed=1  final=7.2 (gap 10.00%)  round=0.44s
+wine_red           pool=sobol   refine=3 warm=False seed=2  final=7 (gap 12.50%)  round=0.45s
+wine_red           pool=sobol   refine=3 warm=True  seed=0  final=7.2 (gap 10.00%)  round=0.46s
+wine_red           pool=sobol   refine=3 warm=True  seed=1  final=7 (gap 12.50%)  round=0.49s
+wine_red           pool=sobol   refine=3 warm=True  seed=2  final=7 (gap 12.50%)  round=0.51s
+wine_white         pool=uniform refine=0 warm=False seed=0  final=7.2 (gap 20.00%)  round=0.42s
+wine_white         pool=uniform refine=0 warm=False seed=1  final=8 (gap 11.11%)  round=0.43s
+wine_white         pool=uniform refine=0 warm=False seed=2  final=8 (gap 11.11%)  round=0.42s
+wine_white         pool=sobol   refine=0 warm=False seed=0  final=7 (gap 22.22%)  round=0.36s
+wine_white         pool=sobol   refine=0 warm=False seed=1  final=8 (gap 11.11%)  round=0.29s
+wine_white         pool=sobol   refine=0 warm=False seed=2  final=8 (gap 11.11%)  round=0.32s
+wine_white         pool=sobol   refine=3 warm=False seed=0  final=7.4 (gap 17.78%)  round=0.46s
+wine_white         pool=sobol   refine=3 warm=False seed=1  final=8 (gap 11.11%)  round=0.49s
+wine_white         pool=sobol   refine=3 warm=False seed=2  final=8 (gap 11.11%)  round=0.49s
+wine_white         pool=sobol   refine=3 warm=True  seed=0  final=7.6 (gap 15.56%)  round=0.48s
+wine_white         pool=sobol   refine=3 warm=True  seed=1  final=8 (gap 11.11%)  round=0.43s
+wine_white         pool=sobol   refine=3 warm=True  seed=2  final=8 (gap 11.11%)  round=0.48s
+concrete           pool=uniform refine=0 warm=False seed=0  final=79.3 (gap 4.00%)  round=0.39s
+concrete           pool=uniform refine=0 warm=False seed=1  final=69.3 (gap 16.10%)  round=0.39s
+concrete           pool=uniform refine=0 warm=False seed=2  final=80.2 (gap 2.90%)  round=0.35s
+concrete           pool=sobol   refine=0 warm=False seed=0  final=79.3 (gap 4.00%)  round=0.30s
+concrete           pool=sobol   refine=0 warm=False seed=1  final=69.3 (gap 16.10%)  round=0.30s
+concrete           pool=sobol   refine=0 warm=False seed=2  final=80.2 (gap 2.90%)  round=0.32s
+concrete           pool=sobol   refine=3 warm=False seed=0  final=79.3 (gap 4.00%)  round=0.49s
+concrete           pool=sobol   refine=3 warm=False seed=1  final=69.3 (gap 16.10%)  round=0.48s
+concrete           pool=sobol   refine=3 warm=False seed=2  final=80.2 (gap 2.90%)  round=0.44s
+concrete           pool=sobol   refine=3 warm=True  seed=0  final=79.3 (gap 4.00%)  round=0.47s
+concrete           pool=sobol   refine=3 warm=True  seed=1  final=69.3 (gap 16.10%)  round=0.52s
+concrete           pool=sobol   refine=3 warm=True  seed=2  final=80.2 (gap 2.90%)  round=0.40s
+energy_efficiency  pool=uniform refine=0 warm=False seed=0  final=6.05 (gap 0.67%)  round=0.65s
+energy_efficiency  pool=uniform refine=0 warm=False seed=1  final=6.05 (gap 0.67%)  round=0.60s
+energy_efficiency  pool=uniform refine=0 warm=False seed=2  final=8.752 (gap 45.62%)  round=0.65s
+energy_efficiency  pool=sobol   refine=0 warm=False seed=0  final=6.05 (gap 0.67%)  round=0.44s
+energy_efficiency  pool=sobol   refine=0 warm=False seed=1  final=6.05 (gap 0.67%)  round=0.44s
+energy_efficiency  pool=sobol   refine=0 warm=False seed=2  final=10.46 (gap 73.98%)  round=0.48s
+energy_efficiency  pool=sobol   refine=3 warm=False seed=0  final=6.05 (gap 0.67%)  round=0.78s
+energy_efficiency  pool=sobol   refine=3 warm=False seed=1  final=6.05 (gap 0.67%)  round=0.72s
+energy_efficiency  pool=sobol   refine=3 warm=False seed=2  final=10.53 (gap 75.14%)  round=0.75s
+energy_efficiency  pool=sobol   refine=3 warm=True  seed=0  final=6.05 (gap 0.67%)  round=0.68s
+energy_efficiency  pool=sobol   refine=3 warm=True  seed=1  final=6.05 (gap 0.67%)  round=0.63s
+energy_efficiency  pool=sobol   refine=3 warm=True  seed=2  final=10.48 (gap 74.34%)  round=0.70s
+auto_mpg           pool=uniform refine=0 warm=False seed=0  final=37.2 (gap 20.17%)  round=0.64s
+auto_mpg           pool=uniform refine=0 warm=False seed=1  final=43.4 (gap 6.87%)  round=0.67s
+auto_mpg           pool=uniform refine=0 warm=False seed=2  final=37.96 (gap 18.54%)  round=0.59s
+auto_mpg           pool=sobol   refine=0 warm=False seed=0  final=39.12 (gap 16.05%)  round=0.40s
+auto_mpg           pool=sobol   refine=0 warm=False seed=1  final=43.4 (gap 6.87%)  round=0.41s
+auto_mpg           pool=sobol   refine=0 warm=False seed=2  final=37.78 (gap 18.93%)  round=0.33s
+auto_mpg           pool=sobol   refine=3 warm=False seed=0  final=37.2 (gap 20.17%)  round=0.64s
+auto_mpg           pool=sobol   refine=3 warm=False seed=1  final=43.4 (gap 6.87%)  round=0.55s
+auto_mpg           pool=sobol   refine=3 warm=False seed=2  final=42.16 (gap 9.53%)  round=0.54s
+auto_mpg           pool=sobol   refine=3 warm=True  seed=0  final=39.32 (gap 15.62%)  round=0.54s
+auto_mpg           pool=sobol   refine=3 warm=True  seed=1  final=43.4 (gap 6.87%)  round=0.56s
+auto_mpg           pool=sobol   refine=3 warm=True  seed=2  final=40.22 (gap 13.69%)  round=0.51s
+stress_d15_m10     pool=uniform refine=0 warm=False seed=0  final=1.522 (gap 0.00%)  round=1.23s
+stress_d15_m10     pool=uniform refine=0 warm=False seed=1  final=0.5806 (gap 61.85%)  round=1.09s
+stress_d15_m10     pool=uniform refine=0 warm=False seed=2  final=1.051 (gap 30.94%)  round=1.20s
+stress_d15_m10     pool=sobol   refine=0 warm=False seed=0  final=1.522 (gap 0.00%)  round=1.03s
+stress_d15_m10     pool=sobol   refine=0 warm=False seed=1  final=0.5806 (gap 61.85%)  round=0.94s
+stress_d15_m10     pool=sobol   refine=0 warm=False seed=2  final=1.051 (gap 30.94%)  round=1.08s
+stress_d15_m10     pool=sobol   refine=3 warm=False seed=0  final=1.522 (gap 0.00%)  round=2.09s
+stress_d15_m10     pool=sobol   refine=3 warm=False seed=1  final=0.5806 (gap 61.85%)  round=2.02s
+stress_d15_m10     pool=sobol   refine=3 warm=False seed=2  final=1.051 (gap 30.94%)  round=2.05s
+stress_d15_m10     pool=sobol   refine=3 warm=True  seed=0  final=1.522 (gap 0.00%)  round=1.78s
+stress_d15_m10     pool=sobol   refine=3 warm=True  seed=1  final=0.5806 (gap 61.85%)  round=1.83s
+stress_d15_m10     pool=sobol   refine=3 warm=True  seed=2  final=1.051 (gap 30.94%)  round=1.76s
+
+wrote /root/formulab/benchmarks/results/results_p45.csv (72 runs)
+
+=== summary (mean over seeds) ===
+          dataset   method model pool_method  refine_top_k  warm_start  final_best   gap_pct      r90  r95  round_s     cv_r2
+         auto_mpg formulab    gp       sobol             0       False   40.100000 13.948498 1.000000  NaN 0.382507  0.725734
+         auto_mpg formulab    gp       sobol             3       False   40.920000 12.188841 1.000000  NaN 0.577005  0.682579
+         auto_mpg formulab    gp       sobol             3        True   40.980000 12.060086 1.000000  NaN 0.538252  0.691146
+         auto_mpg formulab    gp     uniform             0       False   39.520000 15.193133 1.000000  NaN 0.631063  0.678024
+         concrete formulab    gp       sobol             0       False   76.265239  7.668336 1.000000  1.0 0.306511  0.243842
+         concrete formulab    gp       sobol             3       False   76.265239  7.668336 1.000000  1.0 0.469297  0.267360
+         concrete formulab    gp       sobol             3        True   76.265239  7.668336 1.000000  1.0 0.464595  0.281788
+         concrete formulab    gp     uniform             0       False   76.265239  7.668336 1.000000  1.0 0.374864  0.302993
+energy_efficiency formulab    gp       sobol             0       False    7.518667 25.102607 1.000000  1.0 0.455114  0.743962
+energy_efficiency formulab    gp       sobol             3       False    7.542000 25.490849 1.000000  1.0 0.750312  0.759635
+energy_efficiency formulab    gp       sobol             3        True    7.526000 25.224626 1.000000  1.0 0.670364  0.629508
+energy_efficiency formulab    gp     uniform             0       False    6.950667 15.651692 1.333333  1.0 0.633893  0.656903
+   stress_d15_m10 formulab    gp       sobol             0       False    1.051064 30.930198 1.000000  1.0 1.015398  0.672621
+   stress_d15_m10 formulab    gp       sobol             3       False    1.051064 30.930198 1.000000  1.0 2.050662  0.665709
+   stress_d15_m10 formulab    gp       sobol             3        True    1.051064 30.930198 1.000000  1.0 1.787212  0.655713
+   stress_d15_m10 formulab    gp     uniform             0       False    1.051064 30.930198 1.000000  1.0 1.173100  0.659047
+         wine_red formulab    gp       sobol             0       False    7.066667 11.666667      NaN  NaN 0.267138  0.043153
+         wine_red formulab    gp       sobol             3       False    7.066667 11.666667      NaN  NaN 0.444508 -0.047806
+         wine_red formulab    gp       sobol             3        True    7.066667 11.666667      NaN  NaN 0.486915  0.124099
+         wine_red formulab    gp     uniform             0       False    7.066667 11.666667      NaN  NaN 0.636650  0.110172
+       wine_white formulab    gp       sobol             0       False    7.666667 14.814815      NaN  NaN 0.323578  0.196289
+       wine_white formulab    gp       sobol             3       False    7.800000 13.333333      NaN  NaN 0.478022  0.211366
+       wine_white formulab    gp       sobol             3        True    7.866667 12.592593      NaN  NaN 0.464123 -0.040839
+       wine_white formulab    gp     uniform             0       False    7.733333 14.074074      NaN  NaN 0.422636  0.169885

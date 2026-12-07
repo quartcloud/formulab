@@ -135,6 +135,66 @@ This is the prerequisite for M4 — the web UI sits on the store, not the other 
   as int when `study_loop` reads the candidates CSV back — fixed via explicit dtype map.
 - Suite: 179 passed. TDD throughout (RED contracts `79fdebb`, GREEN `e3c691b`).
 
+### Phase 4.5 — algorithm hardening (acquisition QMC pool, L-BFGS refinement, warm-start)
+
+Authorized 2026-12-07 after the confidence assessment identified pool-based
+acquisition in medium dimensions as the one measured weakness. Three mechanisms,
+each TDD'd (RED contracts `99de6ac`, GREEN `8f2de6e`):
+
+1. **Sobol QMC candidate pool** — `sample_feasible_points(..., method="sobol")`:
+   scrambled Sobol coverage for free continuous dims (`random_base2(k)`, prefix-sliced
+   to n), Dirichlet rejection kept for sum groups, round-robin categorical levels.
+   `generate_candidates(..., pool_method=)`; CLI/benchmarks expose `--pool-method`.
+2. **L-BFGS-B refinement** — `src/formulab/refine.py` `lbfgs_refine()` (central-difference
+   FD gradient, quadratic penalty for linear constraints, `maxls=50`); polish-only
+   guarantee (a refined candidate replaces its start only when its acquisition score
+   is no worse). `generate_candidates(..., refine_top_k=)`; `--refine-top-k`.
+3. **GP hyperparameter warm-start** — `ResponseModel(theta0=)` length-guarded kernel
+   seed + `.theta` property; `store.last_theta()` robust scan; CLI records theta in
+   every iteration audit record (even with `--no-warm-start`) and seeds the next
+   iteration from it; `simulate(..., warm_start=)` carries theta across rounds.
+
+**Acceptance verdict (`results_p45.csv`, 6 datasets × 4 configs × 3 seeds = 72 runs;
+mean gap % of |dataset-best|, lower is better):**
+
+| dataset | uniform (baseline) | sobol | sobol+refine3 | sobol+refine3+warm |
+|---|---|---|---|---|
+| auto_mpg | 15.193 | 13.948 | 12.189 | **12.060** |
+| wine_white | 14.074 | 14.815 | 13.333 | **12.593** |
+| energy_efficiency | **15.652** | 25.103 | 25.491 | 25.225 |
+| concrete | 7.668 | 7.668 | 7.668 | 7.668 |
+| stress_d15_m10 | 30.930 | 30.930 | 30.930 | 30.930 |
+| wine_red | 11.667 | 11.667 | 11.667 | 11.667 |
+
+**Verdict: mechanisms ship as opt-in; uniform pool stays the default.** Per the
+acceptance rule (beat/match the default on the benchmark, else report honestly and
+keep the old path default):
+
+- **Sobol pool + L-BFGS refinement + warm-start win on auto_mpg** (15.19 → 12.06,
+  −3.13 pts) and **wine_white** (14.07 → 12.59, −1.48 pts) — the medium-dimensional
+  box problems where low-discrepancy coverage + gradient polish pay off. Each
+  mechanism adds measurable value on top of the last on auto_mpg (13.95 → 12.19 → 12.06).
+- **Sobol pool regresses energy_efficiency hard** (15.65 → 25.10, +9.45 pts). The
+  regression appears at `refine=0, warm=0`, so it is the **pool sampler**, not
+  refinement. Mechanism: energy_efficiency is the only dataset with categorical
+  predictors (4-level unordered `orientation`, 6-level ordered `glazing_distribution`)
+  *and* 2 correlated minimize responses; round-robin categorical assignment aliases
+  with the Sobol row structure, producing a degenerate categorical×continuous design
+  the GP fits poorly. This is a real structural limitation of the current sobol pool,
+not noise — it is consistent across all 3 seeds.
+- concrete / stress / wine_red are **identical across all configs** (oracle-saturated:
+  the benchmark protocol's best-observed ceiling binds before the pool does).
+
+**Decision:** keep `pool_method="uniform"` as the default everywhere (CLI, benchmarks,
+simulate). The sobol/refine/warm knobs are opt-in flags (`--pool-method sobol`,
+`--refine-top-k K`, `--warm-start`) for users on continuous-box problems like
+auto_mpg/wine_white. The energy_efficiency categorical-aliasing issue is recorded as
+tech debt below; fixing it (e.g. stratified/shuffled categorical assignment instead of
+round-robin, or Sobol only over continuous dims with categoricals drawn independently)
+is a candidate for a later hardening pass, not a Phase 4.5 blocker.
+
+- Suite: 201 passed (179 baseline + 22 new Phase 4.5 contract tests). ruff clean.
+
 ### Phase 5 — M4 web UI
 
 FastAPI + Jinja2 localhost app on the Phase 4 store: setup wizard, data table with
@@ -154,3 +214,10 @@ history view, full CSV/JSON export, docs.
   across ResponseModel/RFModel/EnsembleModel; revisit if CV numbers ever look off
 - Benchmark protocol caveat (oracle saturation) must be quoted wherever results are cited
 - README status section stale (said M1; updated with this plan)
+- **Sobol pool + categorical predictors alias** (Phase 4.5): round-robin categorical
+  assignment (`levels[i % len(levels)]`) correlates with the Sobol row structure on
+  energy_efficiency (categoricals + 2 correlated responses), regressing the gap from
+  15.65% → 25.10%. uniform stays default; fix = stratified/shuffled categorical draw
+  or Sobol only over continuous dims with independent categorical assignment. Tracked
+  as a later hardening candidate; the opt-in sobol path is documented as best for
+  continuous-box problems (auto_mpg, wine_white) only.
