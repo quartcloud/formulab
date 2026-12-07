@@ -209,7 +209,7 @@ def simulate(
                 X = enc.encode_batch(rows)
                 if len(X):
                     data[rname] = (X, y[keep].to_numpy(dtype=float))
-            models = fit_response_models(data)
+            models = fit_response_models(data, random_state=seed + rnd, n_jobs=-1)
             cands = generate_candidates(
                 spec, ds, models, n=n_optimal, n_explore=n_explore,
                 seed=seed + rnd, encoding=enc,

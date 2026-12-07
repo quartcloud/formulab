@@ -64,7 +64,7 @@ def cmd_optimize(args: argparse.Namespace) -> int:
         X = enc.encode_batch(rows)
         if len(X):
             data[rname] = (X, y[keep].to_numpy(dtype=float))
-    models = fit_response_models(data)
+    models = fit_response_models(data, n_jobs=-1)
 
     profile = None
     if args.constraints:
