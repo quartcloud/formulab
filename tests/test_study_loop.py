@@ -67,6 +67,33 @@ def test_study_loop_is_seed_deterministic(tmp_path, monkeypatch):
     assert trajectories[0] == trajectories[1]
 
 
+CAT_SPEC_DICT = {
+    "name": "catdemo",
+    "predictors": [
+        {"name": "x", "min": 0.0, "max": 1.0},
+        {"name": "orientation", "levels": ["2", "3", "4", "5"]},
+    ],
+    "responses": [{"name": "y"}],
+}
+
+
+def test_study_loop_handles_numeric_string_categorical_levels(tmp_path, monkeypatch):
+    # Regression (caught by the energy_efficiency acceptance run): pandas
+    # re-infers numeric-string categorical columns as int when study_loop
+    # reads the candidates CSV back; levels must stay strings.
+    monkeypatch.setenv("FORMULAB_HOME", str(tmp_path / "home"))
+    spec = spec_from_dict(CAT_SPEC_DICT)
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({
+        "x": rng.uniform(0.0, 1.0, 40),
+        "orientation": rng.choice(["2", "3", "4", "5"], 40),
+        "y": rng.normal(0.0, 1.0, 40),
+    })
+    result = bench.study_loop(spec, df, "catloop", seed=0,
+                              n_init=20, rounds=2, n_optimal=2, n_explore=0)
+    assert result.n_iterations == 2
+
+
 def test_study_loop_rerun_overwrites_previous(tmp_path, monkeypatch):
     monkeypatch.setenv("FORMULAB_HOME", str(tmp_path / "home"))
     spec = spec_from_dict(SPEC_DICT)

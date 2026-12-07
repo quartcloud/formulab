@@ -41,7 +41,7 @@ from formulab.convergence import convergence_report
 from formulab.dataset import Dataset, Run
 from formulab.encoding import Encoding
 from formulab.model import fit_ensemble_response_models, fit_response_models
-from formulab.spec import PredictorSpec, ResponseSpec, StudySpec, spec_to_dict
+from formulab.spec import CategoricalSpec, PredictorSpec, ResponseSpec, StudySpec, spec_to_dict
 
 BENCH_DIR = Path(__file__).resolve().parents[2] / "benchmarks"
 SPECS_DIR = BENCH_DIR / "specs"
@@ -361,7 +361,10 @@ def study_loop(
              "--n-explore", str(n_explore), "--seed", str(seed + rnd),
              "--model", model, "--out", str(cands_csv)]
         )
-        cand_df = pd.read_csv(cands_csv)
+        # Categorical levels that look numeric (e.g. energy 'orientation'
+        # levels '2'..'5') must not be re-inferred as int by pandas.
+        cat_dtypes = {p.name: str for p in spec.predictors if isinstance(p, CategoricalSpec)}
+        cand_df = pd.read_csv(cands_csv, dtype=cat_dtypes)
         cand_rows = cand_df[list(spec.predictor_names)].to_dict("records")
         oracle = knn_oracle(spec, enc, df, cand_rows, k=oracle_k)
         res = pd.DataFrame({"run_id": cand_df["run_id"].astype(str).tolist()})
