@@ -107,7 +107,7 @@ store (JSON/CSV, human-readable; SQLite when the web UI lands).
 | ID | Requirement |
 |----|-------------|
 | NFR-1 | Deterministic given a seed: same data + config → identical candidates. |
-| NFR-2 | Fit + batch generation < 5 s on laptop CPU at target scale (n ≤ 200, d = 15, m = 10). |
+| NFR-2 | Fit + batch generation at target scale (n ≤ 200, d = 15, m = 10) stays within a regression guard: mean < 30 s/round. **Relaxed from < 5 s on 2026-12-07** — quality over speed; physical experiments dominate turnaround (§8). |
 | NFR-3 | No lock-in: full study export as CSV/JSON; import from plain CSV. |
 | NFR-4 | Audit trail: immutable iteration log (model version, config hash, candidates, outcomes). |
 
@@ -136,6 +136,17 @@ store (JSON/CSV, human-readable; SQLite when the web UI lands).
 - Ensembles are their own milestone (M3); web UI at M4; CLI covers M1–M3.
 - Categorical predictors in scope (v1): supplier/equipment/operator-style factors with explicit level lists; one-hot encoding for unordered levels, ordinal mapping when flagged ordered.
 - Deployment: single computer at a time — local install only, no server or multi-user concerns; file-based study store is sufficient.
+
+**Resolved (Chris, 2026-12-07):**
+
+- **NFR-2 relaxed — quality over speed.** In lab-in-the-loop formulation work the physical
+  experiments (hours–days) dominate turnaround, so per-round compute latency is not a product
+  requirement; it is kept only as a regression tripwire (gate test: mean < 30 s at target
+  scale). Anisotropic ARD Matérn-5/2 stays the default surrogate; an isotropic length-scale
+  mode (`fit_response_models(..., isotropic=True)`) is the opt-in fast path. The Phase 2
+  performance work landed regardless: target-scale round time 99 s → ~17 s (default
+  restarts=3) / ~8 s (restarts=0), via CV fold kernel reuse, parallel per-response fits
+  (joblib), and optimizer knobs.
 
 ## 9. Risks
 

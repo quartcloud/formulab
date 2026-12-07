@@ -8,6 +8,7 @@
 |-----------|-------|--------|
 | M0–M2 | Engine + CLI: specs, CSV import, GP surrogates, EI/desirability acquisition, constraints, rounding, exploration | ✅ done (94 tests, CI green) |
 | M2.5 | Benchmark harness on public data + first performance stats | ✅ done this session |
+| Phase 2 | NFR-2 performance: CV kernel reuse, parallel fits, optimizer knobs | ✅ closed 2026-12-07 — NFR-2 relaxed to regression guard (quality over speed) |
 | M3 | Model ensembles (kernel ensemble + Bayesian RF) | — planned |
 | M4 | Web UI (FastAPI + Jinja2) | — planned |
 | M5 | Polish (Pareto viz, sensitivity, export, docs) | — planned |
@@ -46,16 +47,28 @@ Mean gap to dataset optimum (lower = better), formulab vs random baseline:
 (simulated lab loop: k-NN oracle, formulab vs random), `benchmarks/run_benchmarks.py`
 (36 runs → results.csv/summary.csv). Baseline committed.
 
-### Phase 2 — NFR-2 performance (insert before M3)
+### Phase 2 — NFR-2 performance ✅ (closed 2026-12-07)
 
-Make fit + batch generation <5 s at n≤200, d=15, m=10, then hold the line as M3 lands.
+Original goal: fit + batch generation <5 s at n≤200, d=15, m=10. Outcome: target-scale
+round time 99 s → ~17 s (default restarts=3) / ~8 s (restarts=0). **NFR-2 relaxed by
+Chris on 2026-12-07 (quality over speed):** in lab-in-the-loop work the physical
+experiments (hours–days) dominate turnaround, so round latency is kept only as a
+regression tripwire — gate retargeted to mean < 30 s (`tests/test_performance.py`).
 
-- [ ] Profile: confirm GP hyperparameter optimization is the bottleneck (cProfile on stress study)
-- [ ] Options, in order of preference: (a) fewer restarts / looser tolerance for small n,
-      (b) parallel per-response fits (joblib, single-machine), (c) cheaper kernel defaults
-      (fixed length scales learned once per study), (d) subsample for hyperparameter search only
-- [ ] Benchmark gate: stress study mean round time <5 s across 3 seeds, recorded in results
-- [ ] Acceptance: NFR-2 met at target scale; no regression in candidate quality (gap_pct within noise of baseline)
+What landed:
+
+- CV fold models reuse the main fit's optimized kernel (clone + optimizer=None) — removed
+  the hidden ~5× cost multiplier profiling uncovered
+- Parallel per-response fits (joblib loky, `n_jobs=-1` at both call sites) — ~2.1× on 4
+  cores; numerically identical to serial with a pinned random_state (regression-tested)
+- `n_restarts_optimizer` + `random_state` knobs; opt-in `isotropic=True` fast mode
+  (single shared length scale; ARD stays the default for quality)
+- Mechanism tests: restarts/random_state acceptance, parallel==serial determinism, CV
+  tracks learnable signal, isotropic mode structure
+
+Pitfall found: scipy 1.18.1 L-BFGS-B short-circuits when *all* kernel bounds are
+degenerate and returns a result without `nit`, crashing sklearn's result check — a
+fully "fixed kernel" mode is a dead end on this stack.
 
 ### Phase 3 — M3 model ensembles
 
