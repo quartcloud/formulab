@@ -19,6 +19,7 @@ table. Rerun fetch.py first if specs/data changed.
 from __future__ import annotations
 
 import argparse
+import os
 import time
 from pathlib import Path
 
@@ -96,6 +97,49 @@ def run_one(name: str, method: str, seed: int, model: str = "gp") -> dict:
     }
 
 
+def run_one_loop(name: str, seed: int, model: str = "gp") -> dict:
+    """Phase 4 acceptance row: drive the persisted study loop via the real CLI."""
+    spec = bench.load_spec(name)
+    df = bench.load_data(name)
+    res = bench.study_loop(spec, df, study_name=name, seed=seed, model=model, **PROTOCOL)
+
+    gbest, grange = global_best(name)
+    primary = next(r.name for r in spec.responses if r.role == "optimize")
+    maximize = spec.response(primary).direction == "maximize"
+    traj = [tb.get(primary, float("nan")) for tb in res.trajectory]
+
+    def reached(frac: float) -> int | None:
+        tol = (1.0 - frac) * grange
+        for i, v in enumerate(traj):
+            ok = v >= gbest - tol if maximize else v <= gbest + tol
+            if ok:
+                return i + 1
+        return None
+
+    final_best = traj[-1] if traj else float("nan")
+    mean_round = res.wall_s / max(1, res.n_iterations)
+    return {
+        "dataset": name,
+        "method": "study_loop",
+        "model": model,
+        "seed": seed,
+        "n_predictors": len(spec.predictors),
+        "n_responses": len(spec.response_names),
+        "global_best": gbest,
+        "final_best": final_best,
+        "final_gap_pct": abs(final_best - gbest) / abs(gbest) * 100 if gbest else 0.0,
+        "rounds_to_90pct": reached(0.90),
+        "rounds_to_95pct": reached(0.95),
+        "mean_round_s": mean_round,
+        "max_round_s": mean_round,
+        "total_s": res.wall_s,
+        "final_cv_r2": float("nan"),
+        "stable": res.stable,
+        "stable_for": res.stable_for,
+        "trajectory": [round(v, 4) for v in traj],
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--seeds", type=int, default=3, help="seeds per dataset x method x model")
@@ -104,11 +148,29 @@ def main() -> None:
                     choices=["gp", "ensemble", "ensemble+rf"],
                     help="surrogate model(s) to benchmark (formulab method only)")
     ap.add_argument("--suffix", default="", help="output filename suffix, e.g. _m3")
+    ap.add_argument("--loop", action="store_true",
+                    help="Phase 4 acceptance: drive the persisted study loop "
+                         "(study create/ingest/optimize) instead of simulate()")
     args = ap.parse_args()
 
     RESULTS.mkdir(parents=True, exist_ok=True)
+    if args.loop:
+        # Keep benchmark studies out of the user's real store.
+        os.environ["FORMULAB_HOME"] = str(HERE / ".formulab_home")
     rows = []
     for name in args.datasets:
+        if args.loop:
+            for model in args.models:
+                for seed in range(args.seeds):
+                    row = run_one_loop(name, seed, model)
+                    rows.append(row)
+                    print(
+                        f"{name:18s} study_loop model={model:12s} seed={seed}  "
+                        f"final={row['final_best']:.4g} (gap {row['final_gap_pct']:.2f}%)  "
+                        f"r90={row['rounds_to_90pct']} r95={row['rounds_to_95pct']}  "
+                        f"round={row['mean_round_s']:.2f}s  stable={row['stable']}"
+                    )
+            continue
         for method in ("formulab", "random"):
             models = args.models if method == "formulab" else ["-"]
             for model in models:

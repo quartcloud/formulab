@@ -23,3 +23,6 @@ benchmarks/data/*.data
 benchmarks/data/*.csv
 
 .DS_Store
+
+# benchmark study-loop store (run_benchmarks.py --loop)
+benchmarks/.formulab_home/

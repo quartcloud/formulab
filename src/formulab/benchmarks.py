@@ -21,7 +21,11 @@ candidates instead of the optimizer — the baseline for comparison.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import os
+import shutil
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,12 +33,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from formulab import store
 from formulab.candidates import generate_candidates, sample_feasible_points
-from formulab.cli import spec_from_dict
+from formulab.cli import main as _cli_main
+from formulab.cli import spec_from_dict  # re-exported here for historical imports
+from formulab.convergence import convergence_report
 from formulab.dataset import Dataset, Run
 from formulab.encoding import Encoding
 from formulab.model import fit_ensemble_response_models, fit_response_models
-from formulab.spec import PredictorSpec, ResponseSpec, StudySpec
+from formulab.spec import PredictorSpec, ResponseSpec, StudySpec, spec_to_dict
 
 BENCH_DIR = Path(__file__).resolve().parents[2] / "benchmarks"
 SPECS_DIR = BENCH_DIR / "specs"
@@ -267,3 +274,112 @@ def simulate(
             )
         )
     return stats
+
+
+@dataclass
+class StudyLoopResult:
+    """Aggregate outcome of :func:`study_loop` (Phase 4 acceptance)."""
+
+    study: str
+    n_iterations: int
+    trajectory: list[dict]  # best_observed dict per logged iteration
+    stable: bool
+    stable_for: int
+    final_best: float  # best observed value of the primary optimize response
+    wall_s: float
+
+
+def _cli(argv: list[str]) -> None:
+    """Run the real CLI in-process with output suppressed; raise on failure."""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        rc = _cli_main(argv)
+    if rc != 0:
+        raise RuntimeError(
+            f"formulab {' '.join(argv)} failed: "
+            f"{(err.getvalue() or out.getvalue()).strip()}"
+        )
+
+
+def study_loop(
+    spec: StudySpec,
+    df: pd.DataFrame,
+    study_name: str,
+    *,
+    seed: int = 0,
+    model: str = "gp",
+    n_init: int = 28,
+    rounds: int = 5,
+    n_optimal: int = 3,
+    n_explore: int = 1,
+    oracle_k: int = 5,
+    patience: int = 3,
+) -> StudyLoopResult:
+    """Drive the persisted study loop through the real CLI (in-process).
+
+    This is the Phase 4 acceptance path: the harness plays the lab against the
+    same persistence surface a user would touch — ``study create`` →
+    ``results ingest`` (initial design) → ``optimize --study`` +
+    ``results ingest`` (oracle-measured candidate batch) per round.
+
+    Candidate responses are measured with the k-NN oracle over the full
+    dataset (same protocol as :func:`simulate`).  ``FORMULAB_HOME`` is read
+    from the environment at call time; an existing study with the same name
+    is wiped first so reruns are clean.
+    """
+    if model not in ("gp", "ensemble", "ensemble+rf"):
+        raise ValueError(f"unknown model {model!r} (expected gp, ensemble, or ensemble+rf)")
+
+    t0 = time.perf_counter()
+    shutil.rmtree(store.study_dir(study_name), ignore_errors=True)  # validates name
+
+    home = store.studies_root().parent
+    specs_dir = home / "_specs"
+    specs_dir.mkdir(parents=True, exist_ok=True)
+    work = specs_dir / study_name
+    work.mkdir(parents=True, exist_ok=True)
+
+    spec_file = specs_dir / f"{study_name}.json"
+    spec_file.write_text(json.dumps(spec_to_dict(spec)))
+    _cli(["study", "create", study_name, "--spec", str(spec_file)])
+
+    # Initial design: seeded sample of real rows (same protocol as simulate).
+    rng = np.random.default_rng(seed)
+    n = min(n_init, len(df))
+    idx = np.sort(rng.choice(len(df), size=n, replace=False))
+    init = df.iloc[idx].copy()
+    init.insert(0, "run_id", [f"init{i:05d}" for i in range(n)])
+    init_csv = work / "initial.csv"
+    init.to_csv(init_csv, index=False)
+    _cli(["results", "ingest", study_name, "--file", str(init_csv)])
+
+    enc = Encoding(spec)
+    for rnd in range(rounds):
+        cands_csv = work / f"cands_r{rnd}.csv"
+        _cli(
+            ["optimize", "--study", study_name, "--n", str(n_optimal),
+             "--n-explore", str(n_explore), "--seed", str(seed + rnd),
+             "--model", model, "--out", str(cands_csv)]
+        )
+        cand_df = pd.read_csv(cands_csv)
+        cand_rows = cand_df[list(spec.predictor_names)].to_dict("records")
+        oracle = knn_oracle(spec, enc, df, cand_rows, k=oracle_k)
+        res = pd.DataFrame({"run_id": cand_df["run_id"].astype(str).tolist()})
+        for rname in spec.response_names:
+            res[rname] = oracle[rname]
+        res_csv = work / f"results_r{rnd}.csv"
+        res.to_csv(res_csv, index=False)
+        _cli(["results", "ingest", study_name, "--file", str(res_csv)])
+
+    recs = store.iterations(study_name)
+    rep = convergence_report(recs, patience=patience)
+    primary = next(r.name for r in spec.responses if r.role == "optimize")
+    trajectory = [r.get("best_observed", {}) for r in recs]
+    final_best = (
+        float(trajectory[-1].get(primary, float("nan"))) if trajectory else float("nan")
+    )
+    return StudyLoopResult(
+        study=study_name, n_iterations=rep.n_iterations, trajectory=trajectory,
+        stable=rep.stable, stable_for=rep.stable_for,
+        final_best=final_best, wall_s=time.perf_counter() - t0,
+    )

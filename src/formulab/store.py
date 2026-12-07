@@ -1,0 +1,325 @@
+"""File-based study store (Phase 4: FR-1, FR-10, FR-12, NFR-4).
+
+One directory per study under a root (env ``FORMULAB_HOME``, default
+``~/.formulab``)::
+
+    <root>/studies/<name>/spec.json         the StudySpec (canonical JSON)
+    <root>/studies/<name>/status.json      archived flag + timestamps
+    <root>/studies/<name>/runs.jsonl       append-only run log (audit trail)
+    <root>/studies/<name>/iterations.jsonl append-only optimize-iteration log
+
+``runs.jsonl`` is append-only: re-ingesting a run id appends a new line, and
+the *effective* view is last-wins per run id (first-appearance order).  That
+keeps the full history for audit (NFR-4) while making the eventual SQLite swap
+for the web UI cheap — the JSONL log is the source of truth.
+
+Archive blocks writes (append_runs / append_iteration / ingest) but never
+reads, so archived studies stay inspectable.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+
+from formulab.dataset import Run, validate_run
+from formulab.spec import CategoricalSpec, StudySpec, spec_from_dict, spec_to_dict
+
+
+ENV_VAR = "FORMULAB_HOME"
+
+
+def studies_root() -> Path:
+    """Root directory holding all studies (env read at call time, not import)."""
+    home = os.environ.get(ENV_VAR)
+    base = Path(home) if home else Path.home() / ".formulab"
+    return base / "studies"
+
+
+def _validate_name(name: str) -> str:
+    if not isinstance(name, str) or not name.strip() or name != name.strip():
+        raise ValueError(f"invalid study name: {name!r}")
+    if any(ch in name for ch in "/\\") or name in (".", ".."):
+        raise ValueError(f"invalid study name {name!r}: path separators and '..' are not allowed")
+    if any(ord(ch) < 32 for ch in name):
+        raise ValueError(f"invalid study name {name!r}: control characters are not allowed")
+    return name
+
+
+def study_dir(name: str) -> Path:
+    return studies_root() / _validate_name(name)
+
+
+def _status_path(name: str) -> Path:
+    return study_dir(name) / "status.json"
+
+
+def _read_status(name: str) -> dict:
+    p = _status_path(name)
+    if not p.exists():
+        raise ValueError(f"study {name!r} not found")
+    return json.loads(p.read_text())
+
+
+def require_active(name: str) -> None:
+    """Raise ValueError if the study is missing or archived."""
+    st = _read_status(name)
+    if st.get("archived"):
+        raise ValueError(f"study {name!r} is archived")
+
+
+def is_archived(name: str) -> bool:
+    try:
+        return bool(_read_status(name).get("archived"))
+    except ValueError:
+        return False
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+# --------------------------------------------------------------------------- #
+# studies: create / load / archive / rename / list
+# --------------------------------------------------------------------------- #
+
+
+def create_study(name: str, spec: StudySpec) -> Path:
+    d = study_dir(name)
+    if (d / "spec.json").exists():
+        raise ValueError(f"study {name!r} already exists")
+    d.mkdir(parents=True, exist_ok=False)
+    (d / "spec.json").write_text(json.dumps(spec_to_dict(spec), indent=2) + "\n")
+    (d / "status.json").write_text(
+        json.dumps({"archived": False, "archived_at": None, "created_at": _now()}) + "\n"
+    )
+    return d
+
+
+def load_spec(name: str) -> StudySpec:
+    p = study_dir(name) / "spec.json"
+    if not p.exists():
+        raise ValueError(f"study {name!r} not found")
+    return spec_from_dict(json.loads(p.read_text()))
+
+
+def archive_study(name: str) -> None:
+    _read_status(name)  # raises ValueError if missing
+    st = _read_status(name)
+    if st.get("archived"):
+        raise ValueError(f"study {name!r} is already archived")
+    st["archived"] = True
+    st["archived_at"] = _now()
+    _status_path(name).write_text(json.dumps(st) + "\n")
+
+
+def rename_study(old: str, new: str) -> None:
+    _validate_name(old)
+    _validate_name(new)
+    src = study_dir(old)
+    if not (src / "spec.json").exists():
+        raise ValueError(f"study {old!r} not found")
+    dst = study_dir(new)
+    if (dst / "spec.json").exists():
+        raise ValueError(f"study {new!r} already exists")
+    src.rename(dst)
+
+
+@dataclass(frozen=True)
+class StudySummary:
+    name: str
+    archived: bool
+    n_runs: int  # effective runs with response data (training-eligible)
+    n_failed: int  # effective runs without response data, status=failed
+    n_pending: int  # effective runs without response data, status=pending
+    n_iterations: int
+
+
+def list_studies() -> list[StudySummary]:
+    root = studies_root()
+    if not root.exists():
+        return []
+    out: list[StudySummary] = []
+    for d in sorted(root.iterdir()):
+        if not (d / "spec.json").exists():
+            continue
+        name = d.name
+        st = (
+            json.loads((d / "status.json").read_text())
+            if (d / "status.json").exists()
+            else {"archived": False}
+        )
+        eff = effective_runs(name)
+        out.append(
+            StudySummary(
+                name=name,
+                archived=bool(st.get("archived", False)),
+                n_runs=sum(1 for r in eff if r.has_response_data()),
+                n_failed=sum(1 for r in eff if not r.has_response_data() and r.status == "failed"),
+                n_pending=sum(1 for r in eff if not r.has_response_data() and r.status == "pending"),
+                n_iterations=len(iterations(name)),
+            )
+        )
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# runs: append / effective / training / ingest
+# --------------------------------------------------------------------------- #
+
+
+def _run_line(run: Run, source: str) -> str:
+    return json.dumps(
+        {
+            "run_id": run.run_id,
+            "values": run.values,
+            "responses": run.responses,
+            "status": run.status,
+            "ingested_at": _now(),
+            "source": source,
+        }
+    )
+
+
+def append_runs(name: str, runs, source: str = "") -> None:
+    """Validate runs against the study spec and append them to runs.jsonl."""
+    require_active(name)
+    spec = load_spec(name)
+    lines = []
+    for run in runs:
+        validate_run(spec, run)
+        lines.append(_run_line(run, source))
+    if lines:
+        with open(study_dir(name) / "runs.jsonl", "a") as f:
+            f.write("\n".join(lines) + "\n")
+
+
+def effective_runs(name: str) -> tuple[Run, ...]:
+    """Last-wins view of runs.jsonl, in first-appearance run-id order."""
+    p = study_dir(name) / "runs.jsonl"
+    if not p.exists():
+        return ()
+    order: list[str] = []
+    latest: dict[str, Run] = {}
+    for line in p.read_text().splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        rid = rec["run_id"]
+        if rid not in latest:
+            order.append(rid)
+        latest[rid] = Run(
+            run_id=rid,
+            values=rec["values"],
+            responses=rec["responses"],
+            status=rec["status"],
+        )
+    return tuple(latest[rid] for rid in order)
+
+
+def training_runs(name: str) -> tuple[Run, ...]:
+    """Effective runs eligible for model fitting (FR-10: failed excluded)."""
+    return tuple(r for r in effective_runs(name) if r.has_response_data() and r.status != "failed")
+
+
+@dataclass(frozen=True)
+class IngestSummary:
+    n_appended: int
+    n_superseded: int  # appended run ids that replaced an existing effective run
+    n_failed: int  # appended runs without response data
+
+
+def ingest_csv(name: str, path) -> IngestSummary:
+    """Match a results CSV against the study by run id (FR-10).
+
+    Predictor columns are used when present; otherwise predictors are looked up
+    from the study history by run id (so a results file with only run_id +
+    response columns works against pending candidates).  Missing response cells
+    mark the run failed (retained in history, excluded from training).
+    """
+    require_active(name)
+    p = Path(path)
+    if not p.exists():
+        raise ValueError(f"results file not found: {p}")
+    df = pd.read_csv(p, dtype={"run_id": str}, keep_default_na=True)
+    if "run_id" not in df.columns:
+        raise ValueError("results CSV must include a 'run_id' column")
+    spec = load_spec(name)
+    pnames = set(spec.predictor_names)
+    pred_cols = [c for c in df.columns if c in pnames]
+    hist = {r.run_id: r for r in effective_runs(name)}
+
+    runs: list[Run] = []
+    for _, row in df.iterrows():
+        rid = str(row["run_id"])
+        values: dict[str, float | str] = {}
+        for cname in pred_cols:
+            p_spec = spec.predictor(cname)
+            v = row[cname]
+            values[cname] = str(v) if isinstance(p_spec, CategoricalSpec) else float(v)
+        prev = hist.get(rid)
+        for pname in spec.predictor_names:
+            if pname not in values and prev is not None and pname in prev.values:
+                values[pname] = prev.values[pname]
+        responses: dict[str, float | None] = {}
+        for rname in spec.response_names:
+            if rname in df.columns:
+                v = row[rname]
+                responses[rname] = None if pd.isna(v) else float(v)
+            else:
+                responses[rname] = None
+        if "status" in df.columns:
+            status = str(row["status"])
+        else:
+            status = "completed" if any(v is not None for v in responses.values()) else "failed"
+        runs.append(Run(run_id=rid, values=values, responses=responses, status=status))
+
+    for run in runs:
+        validate_run(spec, run)
+
+    before = {r.run_id for r in effective_runs(name)}
+    with open(study_dir(name) / "runs.jsonl", "a") as f:
+        for run in runs:
+            f.write(_run_line(run, f"ingest:{p.name}") + "\n")
+    return IngestSummary(
+        n_appended=len(runs),
+        n_superseded=sum(1 for run in runs if run.run_id in before),
+        n_failed=sum(1 for run in runs if not run.has_response_data()),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# iterations (audit trail, NFR-4 / FR-12)
+# --------------------------------------------------------------------------- #
+
+
+def append_iteration(name: str, record: dict) -> None:
+    require_active(name)
+    with open(study_dir(name) / "iterations.jsonl", "a") as f:
+        f.write(json.dumps(record, sort_keys=True, default=str) + "\n")
+
+
+def iterations(name: str) -> list[dict]:
+    _read_status(name)  # raises ValueError "not found" for missing studies
+    p = study_dir(name) / "iterations.jsonl"
+    if not p.exists():
+        return []
+    return [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
+
+
+# --------------------------------------------------------------------------- #
+# helpers
+# --------------------------------------------------------------------------- #
+
+
+def config_hash(payload: dict) -> str:
+    """Stable sha256 over a canonical-JSON config payload (FR-12)."""
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, default=str).encode()
+    ).hexdigest()

@@ -56,16 +56,16 @@ def test_not_stable_while_improving():
 
 
 def test_stability_streak_resets_on_improvement():
-    # vectors: 1, 1, 2, 2, 2 -> unchanged runs of length 1 then 3
+    # vectors: 1, 1, 2, 2, 2 -> unchanged transitions: d=[1,0,1,1], trailing run 2
     recs = [_rec(i, {"y": v}) for i, v in enumerate([1.0, 1.0, 2.0, 2.0, 2.0], 1)]
     rep = convergence_report(recs, patience=3)
-    assert rep.stable is True
-    assert rep.stable_for == 3
-    # a single trailing change resets the streak
-    recs2 = recs + [_rec(6, {"y": 3.0})]
+    assert rep.stable is False
+    assert rep.stable_for == 2
+    # one more identical record completes the streak
+    recs2 = recs + [_rec(6, {"y": 2.0})]
     rep2 = convergence_report(recs2, patience=3)
-    assert rep2.stable is False
-    assert rep2.stable_for == 0
+    assert rep2.stable is True
+    assert rep2.stable_for == 3
 
 
 def test_single_record_is_never_stable():

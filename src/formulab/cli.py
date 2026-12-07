@@ -1,4 +1,4 @@
-"""Command-line interface: formulab optimize."""
+"""Command-line interface: formulab optimize / study / results."""
 
 from __future__ import annotations
 
@@ -6,13 +6,16 @@ import argparse
 import dataclasses
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
 
+from formulab import store
 from formulab.candidates import generate_candidates
+from formulab.convergence import convergence_report
 from formulab.constraints import ConstraintProfile
-from formulab.dataset import Dataset
+from formulab.dataset import Dataset, Run
 from formulab.encoding import Encoding
 from formulab.io import load_runs
 from formulab.model import (
@@ -20,42 +23,66 @@ from formulab.model import (
     fit_ensemble_response_models,
     fit_response_models,
 )
-from formulab.spec import CategoricalSpec, PredictorSpec, ResponseSpec, StudySpec, SumGroup
+from formulab.spec import CategoricalSpec, spec_from_dict, spec_to_dict
+
+# Re-exported for benchmarks.py (historical import path).
+__all__ = ["main", "build_parser", "spec_from_dict"]
 
 
-def spec_from_dict(d: dict) -> StudySpec:
-    predictors = []
-    for p in d["predictors"]:
-        if "levels" in p:
-            predictors.append(
-                CategoricalSpec(name=p["name"], levels=tuple(p["levels"]), ordered=bool(p.get("ordered", False)))
-            )
-        else:
-            predictors.append(PredictorSpec(name=p["name"], min=float(p.get("min", 0.0)), max=float(p["max"]), units=p.get("units", "")))
-    responses = tuple(
-        ResponseSpec(
-            name=r["name"],
-            direction=r.get("direction", "maximize"),
-            role=r.get("role", "optimize"),
-            weight=float(r.get("weight", 1.0)),
-            target=r.get("target"),
-            band=r.get("band"),
-            units=r.get("units", ""),
-        )
-        for r in d["responses"]
+def _parse_weights(weights_arg: str | None) -> dict[str, float] | None:
+    if not weights_arg:
+        return None
+    weights: dict[str, float] = {}
+    for part in weights_arg.split(","):
+        name, _, w = part.partition("=")
+        if not _ or not name.strip():
+            raise ValueError(f"bad --weights entry {part!r} (expected name=value)")
+        weights[name.strip()] = float(w)
+    return weights
+
+
+def _parse_constraints(constraints_arg: str | None) -> ConstraintProfile | None:
+    if not constraints_arg:
+        return None
+    cd = json.loads(constraints_arg)
+    return ConstraintProfile(
+        name=cd.get("name", "cli"),
+        predictor_min={k: float(v) for k, v in cd.get("predictor_min", {}).items()},
+        predictor_max={k: float(v) for k, v in cd.get("predictor_max", {}).items()},
+        group_max={k: float(v) for k, v in cd.get("group_max", {}).items()},
+        response_min={k: float(v) for k, v in cd.get("response_min", {}).items()},
+        response_max={k: float(v) for k, v in cd.get("response_max", {}).items()},
     )
-    groups = tuple(
-        SumGroup(name=g["name"], members=tuple(g["members"]), cap=float(g["cap"]))
-        for g in d.get("sum_groups", ())
-    )
-    return StudySpec(name=d.get("name", "study"), predictors=tuple(predictors), responses=responses, sum_groups=groups)
 
 
-def cmd_optimize(args: argparse.Namespace) -> int:
-    spec = spec_from_dict(json.loads(Path(args.spec).read_text()))
+def _parse_rounding(rounding_arg: str | None) -> dict[str, float] | None:
+    if not rounding_arg:
+        return None
+    return {k: float(v) for k, v in json.loads(rounding_arg).items()}
 
+
+def _optimize_core(
+    spec,
+    runs,
+    *,
+    model: str,
+    seed: int,
+    n: int,
+    n_explore: int,
+    target: str | None,
+    weights: dict[str, float] | None,
+    profile: ConstraintProfile | None,
+    rounding: dict[str, float] | None,
+    run_id_prefix: str = "",
+):
+    """Fit surrogates on ``runs`` and generate the candidate batch.
+
+    Shared by the stateless ``optimize --spec/--data`` path and the persisted
+    ``optimize --study`` path.  Returns (spec, dataset, encoding, models,
+    candidates); ``spec`` may be weights-adjusted.
+    """
     ds = Dataset(spec)
-    for run in load_runs(spec, args.data):
+    for run in runs:
         ds.add_run(run)
 
     enc = Encoding(spec)
@@ -68,39 +95,14 @@ def cmd_optimize(args: argparse.Namespace) -> int:
         X = enc.encode_batch(rows)
         if len(X):
             data[rname] = (X, y[keep].to_numpy(dtype=float))
-    if args.model == "gp":
-        models = fit_response_models(data, n_jobs=-1, random_state=args.seed)
-    elif args.model == "ensemble":
-        models = fit_ensemble_response_models(data, n_jobs=-1, random_state=args.seed)
+    if model == "gp":
+        models = fit_response_models(data, n_jobs=-1, random_state=seed)
+    elif model == "ensemble":
+        models = fit_ensemble_response_models(data, n_jobs=-1, random_state=seed)
     else:  # ensemble+rf
         models = fit_ensemble_response_models(
-            data, include_rf=True, n_jobs=-1, random_state=args.seed
+            data, include_rf=True, n_jobs=-1, random_state=seed
         )
-
-    profile = None
-    if args.constraints:
-        cd = json.loads(args.constraints)
-        profile = ConstraintProfile(
-            name=cd.get("name", "cli"),
-            predictor_min={k: float(v) for k, v in cd.get("predictor_min", {}).items()},
-            predictor_max={k: float(v) for k, v in cd.get("predictor_max", {}).items()},
-            group_max={k: float(v) for k, v in cd.get("group_max", {}).items()},
-            response_min={k: float(v) for k, v in cd.get("response_min", {}).items()},
-            response_max={k: float(v) for k, v in cd.get("response_max", {}).items()},
-        )
-
-    weights = None
-    if args.weights:
-        weights = {}
-        for part in args.weights.split(","):
-            name, _, w = part.partition("=")
-            if not _ or not name.strip():
-                raise ValueError(f"bad --weights entry {part!r} (expected name=value)")
-            weights[name.strip()] = float(w)
-
-    rounding = None
-    if args.rounding:
-        rounding = {k: float(v) for k, v in json.loads(args.rounding).items()}
 
     if weights is not None:
         known = set(spec.response_names)
@@ -116,13 +118,18 @@ def cmd_optimize(args: argparse.Namespace) -> int:
         )
 
     cands = generate_candidates(
-        spec, ds, models, n=args.n, seed=args.seed, target=args.target, encoding=enc,
-        n_explore=args.n_explore, rounding_increments=rounding, profile=profile,
+        spec, ds, models, n=n, seed=seed, target=target, encoding=enc,
+        n_explore=n_explore, rounding_increments=rounding, profile=profile,
+        run_id_prefix=run_id_prefix,
     )
+    return spec, ds, enc, models, cands
 
-    # Ensemble modes report per-member predictions side by side (M3): one
-    # {response}_mean__{family} / {response}_std__{family} column pair per
-    # member. gp mode keeps the M2 schema unchanged.
+
+def _candidates_frame(cands, models, enc) -> pd.DataFrame:
+    """Candidate batch as a DataFrame.  Ensemble modes report per-member
+    predictions side by side (M3): one {response}_mean__{family} /
+    {response}_std__{family} column pair per member.  gp mode keeps the M2
+    schema unchanged."""
     member_preds: dict[str, dict[str, tuple]] = {}
     if cands and any(isinstance(m, EnsembleModel) for m in models.values()):
         X_cand = enc.encode_batch([c.values for c in cands])
@@ -144,16 +151,279 @@ def cmd_optimize(args: argparse.Namespace) -> int:
                 row[f"{rname}_mean__{family}"] = round(float(mean[i]), 6)
                 row[f"{rname}_std__{family}"] = round(float(std[i]), 6)
         rows.append(row)
-    out = pd.DataFrame(rows)
-    out.to_csv(args.out, index=False)
+    return pd.DataFrame(rows)
 
-    print(f"study: {spec.name}  runs: {len(ds.runs)}  candidates: {len(cands)}")
-    for rname in spec.response_names:
+
+def _fmt_signals(signals: dict) -> str:
+    if not signals:
+        return "—"
+    return ", ".join(f"{k}={v:.4g}" for k, v in signals.items())
+
+
+def _best_observed(spec, train: pd.DataFrame) -> dict[str, float]:
+    """Direction-aware best observed value per optimize-role response."""
+    out: dict[str, float] = {}
+    for r in spec.responses:
+        if r.role != "optimize":
+            continue
+        vals = train[r.name].dropna()
+        if vals.empty:
+            continue
+        if r.direction == "maximize":
+            out[r.name] = float(vals.max())
+        elif r.direction == "minimize":
+            out[r.name] = float(vals.min())
+        else:  # target: best observed = closest to target
+            t = float(r.target) if r.target is not None else 0.0
+            out[r.name] = float(vals.iloc[(vals - t).abs().argmin()])
+    return out
+
+
+def _batch_signals(spec, cands, best_obs: dict) -> tuple[dict[str, float], dict[str, float]]:
+    """(predicted_improvement, interval_width) per optimize-role response.
+
+    predicted_improvement is direction-aware and positive when the batch predicts
+    room beyond the current best observed value.  interval_width is the predicted
+    std at the anchor candidate (first optimal pick, else the first candidate).
+    """
+    pred_imp: dict[str, float] = {}
+    width: dict[str, float] = {}
+    if not cands:
+        return pred_imp, width
+    anchor = next((c for c in cands if c.kind == "optimal"), cands[0])
+    for r in spec.responses:
+        if r.role != "optimize":
+            continue
+        means = [c.predicted[r.name][0] for c in cands]
+        if r.direction == "maximize":
+            best_pred = max(means)
+        elif r.direction == "minimize":
+            best_pred = min(means)
+        else:  # target
+            t = float(r.target) if r.target is not None else 0.0
+            best_pred = min(means, key=lambda v: abs(v - t))
+        obs = best_obs.get(r.name)
+        if obs is not None:
+            if r.direction == "maximize":
+                pred_imp[r.name] = best_pred - obs
+            elif r.direction == "minimize":
+                pred_imp[r.name] = obs - best_pred
+            else:
+                t = float(r.target) if r.target is not None else 0.0
+                pred_imp[r.name] = abs(obs - t) - abs(best_pred - t)
+        width[r.name] = float(anchor.predicted[r.name][1])
+    return pred_imp, width
+
+
+def _print_cv(models) -> None:
+    for rname in models:
         m = models[rname].cv_report()
         if not pd.isna(m["r2"]):
             print(f"  cv R² {rname}: {m['r2']:.3f}")
+
+
+def cmd_optimize(args: argparse.Namespace) -> int:
+    if args.study:
+        if args.spec or args.data:
+            raise ValueError("--study is mutually exclusive with --spec/--data")
+        return _cmd_optimize_study(args)
+    if not args.spec or not args.data:
+        raise ValueError("--spec and --data are required (or use --study NAME)")
+
+    spec = spec_from_dict(json.loads(Path(args.spec).read_text()))
+    runs = list(load_runs(spec, args.data))
+    spec, ds, enc, models, cands = _optimize_core(
+        spec, runs,
+        model=args.model, seed=args.seed, n=args.n, n_explore=args.n_explore,
+        target=args.target, weights=_parse_weights(args.weights),
+        profile=_parse_constraints(args.constraints),
+        rounding=_parse_rounding(args.rounding),
+    )
+    _candidates_frame(cands, models, enc).to_csv(args.out, index=False)
+
+    print(f"study: {spec.name}  runs: {len(ds.runs)}  candidates: {len(cands)}")
+    _print_cv(models)
     print(f"wrote {args.out}")
     return 0
+
+
+def _cmd_optimize_study(args: argparse.Namespace) -> int:
+    name = args.study
+    store.require_active(name)  # ValueError: not found / archived
+    spec = store.load_spec(name)
+    runs = store.training_runs(name)
+    if not runs:
+        raise ValueError(f"study {name!r} has no completed runs; ingest results first")
+
+    weights = _parse_weights(args.weights)
+    iteration = len(store.iterations(name)) + 1
+    run_id_prefix = f"it{iteration:03d}-"
+    spec, ds, enc, models, cands = _optimize_core(
+        spec, runs,
+        model=args.model, seed=args.seed, n=args.n, n_explore=args.n_explore,
+        target=args.target, weights=weights,
+        profile=_parse_constraints(args.constraints),
+        rounding=_parse_rounding(args.rounding),
+        run_id_prefix=run_id_prefix,
+    )
+    _candidates_frame(cands, models, enc).to_csv(args.out, index=False)
+
+    # Audit trail (NFR-4 / FR-12): pending candidate runs + iteration record.
+    store.append_runs(
+        name,
+        [
+            Run(
+                run_id=c.run_id,
+                values=dict(c.values),
+                responses={r: None for r in spec.response_names},
+                status="pending",
+            )
+            for c in cands
+        ],
+        source=f"optimize:iteration-{iteration}",
+    )
+    best_obs = _best_observed(spec, ds.training_frame())
+    pred_imp, width = _batch_signals(spec, cands, best_obs)
+    store.append_iteration(
+        name,
+        {
+            "iteration": iteration,
+            "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "version": _version(),
+            "config_hash": store.config_hash(
+                {
+                    "spec": spec_to_dict(spec),
+                    "model": args.model,
+                    "weights": weights,
+                    "constraints": args.constraints,
+                    "rounding": args.rounding,
+                    "n": args.n,
+                    "n_explore": args.n_explore,
+                    "target": args.target,
+                }
+            ),
+            "seed": args.seed,
+            "model": args.model,
+            "n_runs": len(ds.training_frame()),
+            "best_observed": best_obs,
+            "predicted_improvement": pred_imp,
+            "interval_width": width,
+            "candidates": [
+                {
+                    "run_id": c.run_id,
+                    "kind": c.kind,
+                    "score": round(c.score, 6),
+                    "values": dict(c.values),
+                    "predicted": {
+                        r: [round(float(m), 6), round(float(s), 6)]
+                        for r, (m, s) in c.predicted.items()
+                    },
+                }
+                for c in cands
+            ],
+        },
+    )
+
+    rep = convergence_report(store.iterations(name))
+    print(f"study: {name}  runs: {len(ds.runs)}  candidates: {len(cands)}")
+    _print_cv(models)
+    print(
+        f"convergence: best observed {_fmt_signals(best_obs)} | "
+        f"predicted improvement {_fmt_signals(pred_imp)} | "
+        f"interval width {_fmt_signals(width)} | "
+        f"stable: {'yes' if rep.stable else 'no'} (streak {rep.stable_for})"
+    )
+    print(f"wrote {args.out}")
+    return 0
+
+
+def _version() -> str:
+    from formulab import __version__
+
+    return __version__
+
+
+# --------------------------------------------------------------------------- #
+# study management
+# --------------------------------------------------------------------------- #
+
+
+def cmd_study_create(args: argparse.Namespace) -> int:
+    spec = spec_from_dict(json.loads(Path(args.spec).read_text()))
+    path = store.create_study(args.name, spec)
+    print(f"created study {args.name!r} at {path}")
+    return 0
+
+
+def cmd_study_list(args: argparse.Namespace) -> int:
+    summaries = store.list_studies()
+    if not summaries:
+        print("no studies")
+        return 0
+    for s in summaries:
+        status = "archived" if s.archived else "active"
+        print(
+            f"{s.name}  {status}  runs={s.n_runs} failed={s.n_failed} "
+            f"pending={s.n_pending} iterations={s.n_iterations}"
+        )
+    return 0
+
+
+def cmd_study_show(args: argparse.Namespace) -> int:
+    name = args.name
+    spec = store.load_spec(name)  # ValueError: not found
+    archived = store.is_archived(name)
+    print(f"study: {name} ({'archived' if archived else 'active'})")
+    for p in spec.predictors:
+        if isinstance(p, CategoricalSpec):
+            print(f"  predictor {p.name}: levels={list(p.levels)} ordered={p.ordered}")
+        else:
+            print(f"  predictor {p.name}: [{p.min} .. {p.max}] {p.units}".rstrip())
+    for r in spec.responses:
+        print(f"  response {r.name}: {r.direction} ({r.role})")
+    eff = store.effective_runs(name)
+    n_completed = sum(1 for run in eff if run.has_response_data() and run.status != "failed")
+    n_failed = sum(1 for run in eff if run.status == "failed")
+    n_pending = sum(1 for run in eff if run.status == "pending")
+    print(f"runs: {n_completed} completed, {n_failed} failed, {n_pending} pending")
+    recs = store.iterations(name)
+    rep = convergence_report(recs)
+    print(f"iterations: {rep.n_iterations}")
+    if rep.n_iterations:
+        print(
+            f"convergence: best observed {_fmt_signals(rep.best_observed)} | "
+            f"predicted improvement {_fmt_signals(rep.predicted_improvement)} | "
+            f"interval width {_fmt_signals(rep.interval_width)} | "
+            f"stable: {'yes' if rep.stable else 'no'} (streak {rep.stable_for})"
+        )
+    return 0
+
+
+def cmd_study_archive(args: argparse.Namespace) -> int:
+    store.archive_study(args.name)
+    print(f"archived study {args.name!r}")
+    return 0
+
+
+def cmd_study_rename(args: argparse.Namespace) -> int:
+    store.rename_study(args.old, args.new)
+    print(f"renamed study {args.old!r} -> {args.new!r}")
+    return 0
+
+
+def cmd_results_ingest(args: argparse.Namespace) -> int:
+    summary = store.ingest_csv(args.name, args.file)
+    print(
+        f"ingested {summary.n_appended} run(s): "
+        f"{summary.n_superseded} superseded existing, {summary.n_failed} failed "
+        f"(failed runs are kept in history, excluded from training)"
+    )
+    return 0
+
+
+# --------------------------------------------------------------------------- #
+# parser
+# --------------------------------------------------------------------------- #
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -161,8 +431,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     opt = sub.add_parser("optimize", help="generate optimal candidate formulas")
-    opt.add_argument("--spec", required=True, help="study spec JSON path")
-    opt.add_argument("--data", required=True, help="runs CSV path (run_id + predictors + responses)")
+    opt.add_argument("--spec", default=None, help="study spec JSON path (stateless mode)")
+    opt.add_argument("--data", default=None, help="runs CSV path (run_id + predictors + responses; stateless mode)")
+    opt.add_argument("--study", default=None, help="study name in the store (uses stored spec + runs; mutually exclusive with --spec/--data)")
     opt.add_argument("--n", type=int, default=3, help="number of candidates")
     opt.add_argument("--seed", type=int, default=0)
     opt.add_argument("--target", default=None, help="objective response name (default: first optimize-role response)")
@@ -176,6 +447,38 @@ def build_parser() -> argparse.ArgumentParser:
                           "ensemble+rf (kernel ensemble + random-forest second opinion)")
     opt.add_argument("--out", required=True, help="output CSV path for candidates")
     opt.set_defaults(func=cmd_optimize)
+
+    study_p = sub.add_parser("study", help="manage studies (create/list/show/archive/rename)")
+    study_sub = study_p.add_subparsers(dest="study_command", required=True)
+
+    c = study_sub.add_parser("create", help="create a study from a spec JSON file")
+    c.add_argument("name", help="study name (identifier; no path separators)")
+    c.add_argument("--spec", required=True, help="study spec JSON path")
+    c.set_defaults(func=cmd_study_create)
+
+    l = study_sub.add_parser("list", help="list studies")
+    l.set_defaults(func=cmd_study_list)
+
+    s = study_sub.add_parser("show", help="show a study's spec, runs and convergence signals")
+    s.add_argument("name")
+    s.set_defaults(func=cmd_study_show)
+
+    a = study_sub.add_parser("archive", help="archive a study (blocks further writes)")
+    a.add_argument("name")
+    a.set_defaults(func=cmd_study_archive)
+
+    rn = study_sub.add_parser("rename", help="rename a study")
+    rn.add_argument("old")
+    rn.add_argument("new")
+    rn.set_defaults(func=cmd_study_rename)
+
+    res_p = sub.add_parser("results", help="ingest lab results into a study")
+    res_sub = res_p.add_subparsers(dest="results_command", required=True)
+
+    ing = res_sub.add_parser("ingest", help="match a results CSV against a study by run id")
+    ing.add_argument("name", help="study name")
+    ing.add_argument("--file", required=True, help="results CSV path (run_id + responses; predictors optional)")
+    ing.set_defaults(func=cmd_results_ingest)
 
     return parser
 

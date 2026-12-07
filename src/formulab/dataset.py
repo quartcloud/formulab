@@ -15,15 +15,56 @@ class Run:
     run_id: str
     values: dict[str, float | str]  # predictor name -> value (str for categoricals)
     responses: dict[str, float | None] = field(default_factory=dict)
-    status: str = "completed"  # completed | failed
+    status: str = "completed"  # completed | failed | pending
 
     def has_response_data(self) -> bool:
         return any(v is not None and not (isinstance(v, float) and math.isnan(v))
                    for v in self.responses.values())
 
 
+def validate_run(spec: StudySpec, run: Run) -> None:
+    """Raise ValueError if a run violates the study spec (unknown/missing
+    predictors, bounds, categorical levels, sum-group caps, completed-requires-
+    response-data).  Shared by Dataset.add_run and the study store."""
+    pnames = set(spec.predictor_names)
+    unknown = [k for k in run.values if k not in pnames]
+    if unknown:
+        raise ValueError(f"unknown predictor(s) in run {run.run_id}: {unknown}")
+    missing = [n for n in spec.predictor_names if n not in run.values]
+    if missing:
+        raise ValueError(f"missing predictor value(s) in run {run.run_id}: {missing}")
+
+    for name, value in run.values.items():
+        p = spec.predictor(name)
+        if isinstance(p, CategoricalSpec):
+            if not (isinstance(value, str) and value in p.levels):
+                raise ValueError(
+                    f"predictor {name!r} has invalid level in run {run.run_id}: "
+                    f"{value!r} not in {list(p.levels)}"
+                )
+        elif not (p.min <= float(value) <= p.max):
+            raise ValueError(
+                f"predictor {name!r} out of bounds in run {run.run_id}: "
+                f"{value} not in [{p.min}, {p.max}]"
+            )
+
+    for g in spec.sum_groups:
+        total = sum(run.values[m] for m in g.members)
+        if total > g.cap + 1e-9:
+            raise ValueError(
+                f"sum group {g.name!r} violated in run {run.run_id}: "
+                f"{total:.6g} exceeds cap {g.cap}"
+            )
+
+    if run.status == "completed" and not run.has_response_data():
+        raise ValueError(
+            f"completed run {run.run_id} has no response data; "
+            f"use status='failed' for failed runs"
+        )
+
+
 class Dataset:
-    """Ordered collection of runs validated against a study spec."""
+    """Ordered collection of runs validated against a StudySpec."""
 
     def __init__(self, spec: StudySpec):
         self.spec = spec
@@ -36,43 +77,7 @@ class Dataset:
     def add_run(self, run: Run) -> None:
         if any(r.run_id == run.run_id for r in self._runs):
             raise ValueError(f"duplicate run id {run.run_id!r}")
-
-        pnames = set(self.spec.predictor_names)
-        unknown = [k for k in run.values if k not in pnames]
-        if unknown:
-            raise ValueError(f"unknown predictor(s) in run {run.run_id}: {unknown}")
-        missing = [n for n in self.spec.predictor_names if n not in run.values]
-        if missing:
-            raise ValueError(f"missing predictor value(s) in run {run.run_id}: {missing}")
-
-        for name, value in run.values.items():
-            p = self.spec.predictor(name)
-            if isinstance(p, CategoricalSpec):
-                if not (isinstance(value, str) and value in p.levels):
-                    raise ValueError(
-                        f"predictor {name!r} has invalid level in run {run.run_id}: "
-                        f"{value!r} not in {list(p.levels)}"
-                    )
-            elif not (p.min <= float(value) <= p.max):
-                raise ValueError(
-                    f"predictor {name!r} out of bounds in run {run.run_id}: "
-                    f"{value} not in [{p.min}, {p.max}]"
-                )
-
-        for g in self.spec.sum_groups:
-            total = sum(run.values[m] for m in g.members)
-            if total > g.cap + 1e-9:
-                raise ValueError(
-                    f"sum group {g.name!r} violated in run {run.run_id}: "
-                    f"{total:.6g} exceeds cap {g.cap}"
-                )
-
-        if run.status == "completed" and not run.has_response_data():
-            raise ValueError(
-                f"completed run {run.run_id} has no response data; "
-                f"use status='failed' for failed runs"
-            )
-
+        validate_run(self.spec, run)
         self._runs.append(run)
 
     def to_frame(self) -> pd.DataFrame:

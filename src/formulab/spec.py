@@ -143,3 +143,57 @@ class StudySpec:
             if r.name == name:
                 return r
         raise KeyError(name)
+
+
+def spec_from_dict(d: dict) -> StudySpec:
+    """Build a StudySpec from a plain dict (JSON-friendly); tolerant of missing
+    optional keys.  Used by the CLI ``--spec`` files and the study store."""
+    predictors = []
+    for p in d["predictors"]:
+        if "levels" in p:
+            predictors.append(
+                CategoricalSpec(name=p["name"], levels=tuple(p["levels"]), ordered=bool(p.get("ordered", False)))
+            )
+        else:
+            predictors.append(PredictorSpec(name=p["name"], min=float(p.get("min", 0.0)), max=float(p["max"]), units=p.get("units", "")))
+    responses = tuple(
+        ResponseSpec(
+            name=r["name"],
+            direction=r.get("direction", "maximize"),
+            role=r.get("role", "optimize"),
+            weight=float(r.get("weight", 1.0)),
+            target=r.get("target"),
+            band=r.get("band"),
+            units=r.get("units", ""),
+        )
+        for r in d["responses"]
+    )
+    groups = tuple(
+        SumGroup(name=g["name"], members=tuple(g["members"]), cap=float(g["cap"]))
+        for g in d.get("sum_groups", ())
+    )
+    return StudySpec(name=d.get("name", "study"), predictors=tuple(predictors), responses=responses, sum_groups=groups)
+
+
+def spec_to_dict(spec: StudySpec) -> dict:
+    """Canonical JSON-friendly dict for a StudySpec (inverse of spec_from_dict)."""
+    predictors = []
+    for p in spec.predictors:
+        if isinstance(p, CategoricalSpec):
+            predictors.append({"name": p.name, "levels": list(p.levels), "ordered": p.ordered})
+        else:
+            predictors.append({"name": p.name, "min": p.min, "max": p.max, "units": p.units})
+    responses = [
+        {
+            "name": r.name,
+            "direction": r.direction,
+            "role": r.role,
+            "weight": r.weight,
+            "target": r.target,
+            "band": r.band,
+            "units": r.units,
+        }
+        for r in spec.responses
+    ]
+    sum_groups = [{"name": g.name, "members": list(g.members), "cap": g.cap} for g in spec.sum_groups]
+    return {"name": spec.name, "predictors": predictors, "responses": responses, "sum_groups": sum_groups}

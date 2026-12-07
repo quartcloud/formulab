@@ -130,6 +130,7 @@ def generate_candidates(
     n_explore: int = 0,
     rounding_increments: dict[str, float] | None = None,
     profile: ConstraintProfile | None = None,
+    run_id_prefix: str = "",
 ) -> list[Candidate]:
     """Generate ``n`` optimal + ``n_explore`` exploratory candidates.
 
@@ -262,7 +263,7 @@ def generate_candidates(
             used[j] = True
             candidates.append(
                 Candidate(
-                    run_id=f"c{i + 1:03d}",
+                    run_id=f"{run_id_prefix}c{i + 1:03d}",
                     values=dict(pool_rows[j]),
                     predicted=_predict_all(j),
                     score=float(ei[j]),
@@ -284,7 +285,7 @@ def generate_candidates(
                 used |= d < min_dist
             candidates.append(
                 Candidate(
-                    run_id=f"c{i + 1:03d}",
+                    run_id=f"{run_id_prefix}c{i + 1:03d}",
                     values=dict(pool_rows[j]),
                     predicted=_predict_all(j),
                     score=float(scores[j]),
@@ -309,7 +310,7 @@ def generate_candidates(
                 used |= d < min_dist
             candidates.append(
                 Candidate(
-                    run_id=f"e{i + 1:03d}",
+                    run_id=f"{run_id_prefix}e{i + 1:03d}",
                     values=dict(pool_rows[j]),
                     predicted=_predict_all(j),
                     score=float(u[j]),
