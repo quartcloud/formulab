@@ -18,7 +18,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-
 SPEC = {
     "name": "quad",
     "predictors": [{"name": "x", "min": 0.0, "max": 1.0}],

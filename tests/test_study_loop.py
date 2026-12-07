@@ -5,14 +5,13 @@ create -> ingest -> optimize -> ingest rounds, so the harness exercises the
 same persistence path a user would, at benchmark scale.
 """
 
+import itertools
+
 import numpy as np
 import pandas as pd
-import pytest
 
 from formulab import benchmarks as bench
-from formulab import store
 from formulab.spec import spec_from_dict
-
 
 SPEC_DICT = {
     "name": "quad",
@@ -36,7 +35,7 @@ def test_study_loop_logs_iterations_and_learns(tmp_path, monkeypatch):
     assert result.n_iterations == 5
     ys = [r["y"] for r in result.trajectory]
     # maximize direction: best observed must be monotone non-decreasing
-    assert all(b >= a - 1e-9 for a, b in zip(ys, ys[1:]))
+    assert all(b >= a - 1e-9 for a, b in itertools.pairwise(ys))
     # the loop actually learns: true optimum is y=0 at x=0.3
     assert result.final_best > -0.1
     assert result.wall_s > 0.0

@@ -103,7 +103,7 @@ def test_simulate_model_ensemble_is_deterministic_under_seed():
     """M3: model='ensemble' runs end-to-end and is seed-deterministic (NFR-1)."""
     spec = bench.load_spec("concrete")
     df = bench.load_data("concrete")
-    kwargs = dict(n_init=20, rounds=2, n_optimal=2, n_explore=1, seed=7)
+    kwargs = {"n_init": 20, "rounds": 2, "n_optimal": 2, "n_explore": 1, "seed": 7}
     a = bench.simulate(spec, df, model="ensemble", **kwargs)
     b = bench.simulate(spec, df, model="ensemble", **kwargs)
     assert [r.cumulative_best for r in a] == [r.cumulative_best for r in b]

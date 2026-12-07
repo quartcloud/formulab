@@ -23,14 +23,13 @@ import hashlib
 import json
 import os
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
 
 from formulab.dataset import Run, validate_run
 from formulab.spec import CategoricalSpec, StudySpec, spec_from_dict, spec_to_dict
-
 
 ENV_VAR = "FORMULAB_HOME"
 
@@ -82,7 +81,7 @@ def is_archived(name: str) -> bool:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 # --------------------------------------------------------------------------- #

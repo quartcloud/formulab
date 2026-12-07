@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from sklearn.gaussian_process.kernels import Matern, RBF
+from sklearn.gaussian_process.kernels import RBF, Matern
 
 from formulab.acquisition import exploratory_score
 from formulab.model import (

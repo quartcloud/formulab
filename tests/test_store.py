@@ -22,7 +22,6 @@ from formulab.spec import (
     spec_from_dict,
 )
 
-
 SPEC_DICT = {
     "name": "quad",
     "predictors": [{"name": "x", "min": 0.0, "max": 1.0}],

@@ -6,15 +6,15 @@ import argparse
 import dataclasses
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
 
 from formulab import store
 from formulab.candidates import generate_candidates
-from formulab.convergence import convergence_report
 from formulab.constraints import ConstraintProfile
+from formulab.convergence import convergence_report
 from formulab.dataset import Dataset, Run
 from formulab.encoding import Encoding
 from formulab.io import load_runs
@@ -26,7 +26,7 @@ from formulab.model import (
 from formulab.spec import CategoricalSpec, spec_from_dict, spec_to_dict
 
 # Re-exported for benchmarks.py (historical import path).
-__all__ = ["main", "build_parser", "spec_from_dict"]
+__all__ = ["build_parser", "main", "spec_from_dict"]
 
 
 def _parse_weights(weights_arg: str | None) -> dict[str, float] | None:
@@ -288,7 +288,7 @@ def _cmd_optimize_study(args: argparse.Namespace) -> int:
         name,
         {
             "iteration": iteration,
-            "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
             "version": _version(),
             "config_hash": store.config_hash(
                 {
