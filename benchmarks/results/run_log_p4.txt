@@ -14,3 +14,16 @@ auto_mpg           study_loop model=gp           seed=0  final=37.2 (gap 20.17%)
 auto_mpg           study_loop model=gp           seed=1  final=43.4 (gap 6.87%)  r90=1 r95=None  round=0.71s  stable=True
 auto_mpg           study_loop model=gp           seed=2  final=37.96 (gap 18.54%)  r90=None r95=None  round=0.75s  stable=False
 stress_d15_m10     study_loop model=gp           seed=0  final=1.522 (gap 0.00%)  r90=1 r95=1  round=1.68s  stable=True
+stress_d15_m10     study_loop model=gp           seed=1  final=0.5806 (gap 61.85%)  r90=None r95=None  round=1.68s  stable=True
+stress_d15_m10     study_loop model=gp           seed=2  final=1.051 (gap 30.94%)  r90=1 r95=None  round=1.22s  stable=False
+
+wrote /root/formulab/benchmarks/results/results_p4.csv (18 runs)
+
+=== summary (mean over seeds) ===
+          dataset     method model  final_best   gap_pct      r90  r95  round_s  cv_r2
+         auto_mpg study_loop    gp   39.520000 15.193133 1.000000  NaN 0.696013    NaN
+         concrete study_loop    gp   76.265239  7.668336 1.000000  1.0 0.390266    NaN
+energy_efficiency study_loop    gp    6.950667 15.651692 1.666667  1.0 0.723651    NaN
+   stress_d15_m10 study_loop    gp    1.051064 30.930198 1.000000  1.0 1.526733    NaN
+         wine_red study_loop    gp    7.066667 11.666667      NaN  NaN 0.654847    NaN
+       wine_white study_loop    gp    7.733333 14.074074      NaN  NaN 0.434015    NaN

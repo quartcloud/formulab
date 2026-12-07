@@ -109,7 +109,7 @@ is unchanged. Honest report per the acceptance rule: keep gp default, revisit en
 if real sparse lab data shows member diversity paying off (the `weights=` /
 `lambda_disagreement=` knobs exist for exactly that experiment).
 
-### Phase 4 — Study persistence & iteration loop (FR-1, FR-10, FR-11, FR-12, NFR-4)
+### Phase 4 — Study persistence & iteration loop (FR-1, FR-10, FR-11, FR-12, NFR-4) ✅ (done 2026-12-07)
 
 Gap identified in review: the CLI is stateless per invocation; the PRD workflow loop
 (create → import → request → export → ingest → repeat → convergence) has no owner yet.
@@ -119,7 +119,21 @@ This is the prerequisite for M4 — the web UI sits on the store, not the other 
 - [x] CLI: `formulab study create|list|show|archive|rename`, `formulab results ingest` (match by run_id; failed runs excluded from training, kept in history), `optimize --study` (mutually exclusive with `--spec/--data`)
 - [x] Convergence signals (FR-11/G8): best observed + predicted improvement per iteration, interval width, stability flag when best unchanged N iterations — `src/formulab/convergence.py`, printed by `optimize --study` / `study show`
 - [x] Audit trail (NFR-4): every optimize iteration logged with version + config hash + seed + candidates + outcomes (`iterations.jsonl`)
-- [ ] Acceptance: full workflow loop runnable end-to-end from CLI ✅ (manual smoke test + `test_full_workflow_loop`); benchmark harness drives the loop — `run_benchmarks.py --loop` (results pending)
+- [x] Acceptance: full workflow loop runnable end-to-end from CLI (manual smoke test on wine_red: create → ingest 28 → optimize --study → show/list → archive blocks writes, rename works; `test_full_workflow_loop` + 13 CLI contract tests); benchmark harness drives the persisted loop — `run_benchmarks.py --loop` (`results_p4.csv`: 6 datasets × 3 seeds)
+
+**Acceptance verdict: PASS.**
+
+- Gap-to-optimum matches the M3 gp simulate baseline **exactly on all 6 datasets**
+  (auto_mpg 15.193%, concrete 7.668%, energy 15.652%, stress 30.930%, wine_red
+  11.667%, wine_white 14.074%) — the persistence layer is math-transparent: same GP
+  fits, same candidate seeds, same oracle protocol; NFR-1 determinism survives the store.
+- Round time 0.39–1.68 s (M3 gp avg was 0.64 s) — store overhead negligible.
+- Stability flag (G8) fires on 11/18 runs; convergence report (best observed + predicted
+  improvement + interval width + stability streak) printed by `optimize --study` / `study show`.
+- Bug caught by the acceptance run and fixed with a regression test (`e460ba9`): pandas
+  re-infers numeric-string categorical columns (energy `orientation` levels '2'..'5')
+  as int when `study_loop` reads the candidates CSV back — fixed via explicit dtype map.
+- Suite: 179 passed. TDD throughout (RED contracts `79fdebb`, GREEN `e3c691b`).
 
 ### Phase 5 — M4 web UI
 
