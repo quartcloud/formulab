@@ -80,7 +80,9 @@ def rows_to_runs(spec: StudySpec, df: pd.DataFrame, id_prefix: str = "b") -> lis
         values: dict[str, float | str] = {}
         for name in spec.predictor_names:
             values[name] = str(row[name]) if name in cat_names else float(row[name])
-        responses: dict[str, float | None] = {rname: float(row[rname]) for rname in spec.response_names}
+        responses: dict[str, float | None] = {
+            rname: float(row[rname]) for rname in spec.response_names
+        }
         runs.append(Run(run_id=f"{id_prefix}{i:05d}", values=values, responses=responses))
     return runs
 
@@ -138,7 +140,9 @@ class RoundStat:
     candidates: list[dict[str, float | str]] = field(default_factory=list)
 
 
-def make_stress_study(n: int = 200, d: int = 15, m: int = 10, seed: int = 0) -> tuple[StudySpec, pd.DataFrame]:
+def make_stress_study(
+    n: int = 200, d: int = 15, m: int = 10, seed: int = 0
+) -> tuple[StudySpec, pd.DataFrame]:
     """Synthetic NFR-2 stress study: d box predictors, m smooth noisy responses.
 
     Responses are random Fourier-feature surfaces plus Gaussian noise — learnable
@@ -177,6 +181,9 @@ def simulate(
     oracle_k: int = 5,
     method: str = "formulab",
     model: str = "gp",
+    pool_method: str = "uniform",
+    refine_top_k: int = 0,
+    warm_start: bool = False,
 ) -> list[RoundStat]:
     """Run the simulated lab loop; return per-round statistics.
 
@@ -185,11 +192,17 @@ def simulate(
     ``model="gp"`` fits one Matern-5/2 GP per response; ``model="ensemble"``
     fits a kernel-family ensemble (M3); ``model="ensemble+rf"`` adds a
     random-forest second opinion.
+    Phase 4.5 knobs: ``pool_method`` ("uniform"|"sobol") selects the candidate
+    pool sampler; ``refine_top_k`` L-BFGS-B polishes the top-scoring optimal
+    candidates; ``warm_start`` seeds each round's GP kernel theta from the
+    previous round's fitted hyperparameters.
     """
     if method not in ("formulab", "random"):
         raise ValueError(f"unknown method {method!r}")
     if model not in ("gp", "ensemble", "ensemble+rf"):
         raise ValueError(f"unknown model {model!r} (expected gp, ensemble, or ensemble+rf)")
+    if pool_method not in ("uniform", "sobol"):
+        raise ValueError(f"unknown pool_method {pool_method!r} (expected uniform or sobol)")
 
     rng = np.random.default_rng(seed)
     ds = Dataset(spec)
@@ -208,6 +221,7 @@ def simulate(
 
     cumulative: float | None = None
     stats: list[RoundStat] = []
+    theta_prev: dict[str, np.ndarray] | None = None  # warm-start carry-over
 
     for rnd in range(rounds):
         t0 = time.perf_counter()
@@ -221,17 +235,29 @@ def simulate(
                 X = enc.encode_batch(rows)
                 if len(X):
                     data[rname] = (X, y[keep].to_numpy(dtype=float))
+            theta0 = theta_prev if warm_start else None
             if model == "gp":
-                models = fit_response_models(data, random_state=seed + rnd, n_jobs=-1)
+                models = fit_response_models(
+                    data, random_state=seed + rnd, n_jobs=-1, theta0=theta0
+                )
             elif model == "ensemble":
                 models = fit_ensemble_response_models(data, random_state=seed + rnd, n_jobs=-1)
             else:  # ensemble+rf
                 models = fit_ensemble_response_models(
                     data, random_state=seed + rnd, include_rf=True, n_jobs=-1
                 )
+            if warm_start and model == "gp":
+                theta_prev = {name: m.theta for name, m in models.items()}
             cands = generate_candidates(
-                spec, ds, models, n=n_optimal, n_explore=n_explore,
-                seed=seed + rnd, encoding=enc,
+                spec,
+                ds,
+                models,
+                n=n_optimal,
+                n_explore=n_explore,
+                seed=seed + rnd,
+                encoding=enc,
+                pool_method=pool_method,
+                refine_top_k=refine_top_k,
             )
             cand_rows = [c.values for c in cands]
         else:
@@ -245,7 +271,9 @@ def simulate(
         # Track the primary response trajectory.
         if cand_rows:
             primary_oracle = np.array([oracle[primary][i] for i in range(len(cand_rows))])
-            best_round = float(np.max(primary_oracle)) if maximize else float(np.min(primary_oracle))
+            best_round = (
+                float(np.max(primary_oracle)) if maximize else float(np.min(primary_oracle))
+            )
         else:
             best_round = float("nan")
         init_best = ds.to_frame()[primary]
@@ -267,8 +295,12 @@ def simulate(
         wall = time.perf_counter() - t0
         stats.append(
             RoundStat(
-                round=rnd, n_train=len(ds.runs), best_true=best_round,
-                cumulative_best=cumulative, cv_r2=cv_r2, wall_s=wall,
+                round=rnd,
+                n_train=len(ds.runs),
+                best_true=best_round,
+                cumulative_best=cumulative,
+                cv_r2=cv_r2,
+                wall_s=wall,
                 candidates=[dict(r) for r in cand_rows],
             )
         )
@@ -295,8 +327,7 @@ def _cli(argv: list[str]) -> None:
         rc = _cli_main(argv)
     if rc != 0:
         raise RuntimeError(
-            f"formulab {' '.join(argv)} failed: "
-            f"{(err.getvalue() or out.getvalue()).strip()}"
+            f"formulab {' '.join(argv)} failed: {(err.getvalue() or out.getvalue()).strip()}"
         )
 
 
@@ -356,9 +387,21 @@ def study_loop(
     for rnd in range(rounds):
         cands_csv = work / f"cands_r{rnd}.csv"
         _cli(
-            ["optimize", "--study", study_name, "--n", str(n_optimal),
-             "--n-explore", str(n_explore), "--seed", str(seed + rnd),
-             "--model", model, "--out", str(cands_csv)]
+            [
+                "optimize",
+                "--study",
+                study_name,
+                "--n",
+                str(n_optimal),
+                "--n-explore",
+                str(n_explore),
+                "--seed",
+                str(seed + rnd),
+                "--model",
+                model,
+                "--out",
+                str(cands_csv),
+            ]
         )
         # Categorical levels that look numeric (e.g. energy 'orientation'
         # levels '2'..'5') must not be re-inferred as int by pandas.
@@ -377,11 +420,13 @@ def study_loop(
     rep = convergence_report(recs, patience=patience)
     primary = next(r.name for r in spec.responses if r.role == "optimize")
     trajectory = [r.get("best_observed", {}) for r in recs]
-    final_best = (
-        float(trajectory[-1].get(primary, float("nan"))) if trajectory else float("nan")
-    )
+    final_best = float(trajectory[-1].get(primary, float("nan"))) if trajectory else float("nan")
     return StudyLoopResult(
-        study=study_name, n_iterations=rep.n_iterations, trajectory=trajectory,
-        stable=rep.stable, stable_for=rep.stable_for,
-        final_best=final_best, wall_s=time.perf_counter() - t0,
+        study=study_name,
+        n_iterations=rep.n_iterations,
+        trajectory=trajectory,
+        stable=rep.stable,
+        stable_for=rep.stable_for,
+        final_best=final_best,
+        wall_s=time.perf_counter() - t0,
     )

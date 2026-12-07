@@ -34,9 +34,7 @@ def _make_kernel(n_dims: int, isotropic: bool = False, family: str = "matern52")
     elif family == "rbf":
         base = RBF(length_scale=length_scale, length_scale_bounds=bounds)
     else:
-        raise ValueError(
-            f"unknown kernel family {family!r} (expected one of {KERNEL_FAMILIES})"
-        )
+        raise ValueError(f"unknown kernel family {family!r} (expected one of {KERNEL_FAMILIES})")
     return ConstantKernel(1.0, (1e-3, 1e3)) * base + WhiteKernel(
         noise_level=1e-4, noise_level_bounds=(1e-8, 1e1)
     )
@@ -57,12 +55,11 @@ class ResponseModel:
         random_state: int | None = None,
         isotropic: bool = False,
         family: str = "matern52",
+        theta0: np.ndarray | None = None,
         _fitted_kernel=None,
     ):
         if len(X) != len(y):
-            raise ValueError(
-                f"response {name!r}: X and y length mismatch ({len(X)} vs {len(y)})"
-            )
+            raise ValueError(f"response {name!r}: X and y length mismatch ({len(X)} vs {len(y)})")
         self.name = name
         self.family = family
         Xa = np.asarray(X, dtype=float)
@@ -85,6 +82,15 @@ class ResponseModel:
             if _fitted_kernel is not None
             else _make_kernel(self.X.shape[1], isotropic, family)
         )
+        # Phase 4.5 warm-start: seed the kernel's initial theta from a previous
+        # iteration's fitted hyperparameters. GPR's first optimization attempt
+        # starts from kernel_.theta, so a correct-length seed can only improve
+        # LML (same restarts + the warm point). Wrong length or non-finite ->
+        # silently fall back to the cold path (dimension guard).
+        if theta0 is not None and _fitted_kernel is None:
+            t0 = np.asarray(theta0, dtype=float).ravel()
+            if t0.shape == (len(kernel.theta),) and np.all(np.isfinite(t0)):
+                kernel.theta = t0
         optimizer = "fmin_l_bfgs_b" if _fitted_kernel is None else None
         self._gp = GaussianProcessRegressor(
             kernel=kernel,
@@ -95,6 +101,16 @@ class ResponseModel:
             random_state=random_state,
         ).fit(self._x_scaler.transform(self.X), (self.y - self._y_mean) / self._y_std)
         self._cv_cache: dict | None = None
+
+    @property
+    def theta(self) -> np.ndarray:
+        """The fitted kernel's theta (hyperparameter vector) — for persistence.
+
+        Length is structural: d for a bare kernel, d + 2 for the composite
+        (ConstantKernel * Matern + WhiteKernel). Seed the next iteration with
+        ``theta0=`` to warm-start the marginal-likelihood search.
+        """
+        return np.asarray(self._gp.kernel_.theta, dtype=float)
 
     def predict(self, Xq: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Return (mean, std) at query points, in the original target scale."""
@@ -183,15 +199,14 @@ class RFModel:
         self.y = np.asarray(y, dtype=float).ravel()
         if len(self.X) != len(self.y):
             raise ValueError(
-                f"response {name!r}: X and y length mismatch "
-                f"({len(self.X)} vs {len(self.y)})"
+                f"response {name!r}: X and y length mismatch ({len(self.X)} vs {len(self.y)})"
             )
         self._n_estimators = n_estimators
         self._random_state = random_state
         self._cv_cache: dict | None = None
-        self._rf = RandomForestRegressor(
-            n_estimators=n_estimators, random_state=random_state
-        ).fit(self.X, self.y)
+        self._rf = RandomForestRegressor(n_estimators=n_estimators, random_state=random_state).fit(
+            self.X, self.y
+        )
 
     def predict(self, Xq: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """(mean, std) across trees at query points, original target scale."""
@@ -208,8 +223,11 @@ class RFModel:
 
     def clone_for_cv(self, X: np.ndarray, y: np.ndarray) -> RFModel:
         return RFModel(
-            self.name, X, y,
-            n_estimators=self._n_estimators, random_state=self._random_state,
+            self.name,
+            X,
+            y,
+            n_estimators=self._n_estimators,
+            random_state=self._random_state,
         )
 
     def cv_report(self, n_folds: int = 5) -> dict:
@@ -252,17 +270,13 @@ class EnsembleModel:
         if not members:
             raise ValueError("ensemble requires at least one member")
         if lambda_disagreement < 0:
-            raise ValueError(
-                f"lambda_disagreement must be >= 0 (got {lambda_disagreement})"
-            )
+            raise ValueError(f"lambda_disagreement must be >= 0 (got {lambda_disagreement})")
         if weights is None:
             w = np.full(len(members), 1.0 / len(members))
         else:
             w = np.asarray(weights, dtype=float)
             if w.size != len(members):
-                raise ValueError(
-                    f"weights length {w.size} does not match {len(members)} members"
-                )
+                raise ValueError(f"weights length {w.size} does not match {len(members)} members")
             if np.any(w < 0):
                 raise ValueError("ensemble weights must be non-negative")
             if w.sum() <= 0:
@@ -293,9 +307,9 @@ class EnsembleModel:
             stds[i] = sd
         w = self.weights[:, None]
         mean = (w * means).sum(axis=0)
-        var = (w * stds**2).sum(axis=0) + self.lambda_disagreement * (
-            w * (means - mean) ** 2
-        ).sum(axis=0)
+        var = (w * stds**2).sum(axis=0) + self.lambda_disagreement * (w * (means - mean) ** 2).sum(
+            axis=0
+        )
         return mean, np.sqrt(np.maximum(var, 0.0))
 
     def member_stds(self, Xq: np.ndarray) -> np.ndarray:
@@ -365,6 +379,7 @@ def fit_response_models(
     n_jobs: int = 1,
     isotropic: bool = False,
     family: str = "matern52",
+    theta0: Mapping[str, np.ndarray] | None = None,
 ) -> dict[str, ResponseModel]:
     """Fit one GP per response. ``data`` maps name -> (X, y).
 
@@ -374,6 +389,8 @@ def fit_response_models(
     ``isotropic=True`` shares one length scale across all predictors (faster
     hyperparameter search, less per-predictor sensitivity) — opt-in fast mode.
     ``family`` selects the kernel family (see ``KERNEL_FAMILIES``).
+    ``theta0`` maps response name -> previous fitted theta; entries with the
+    wrong length are ignored per-response (dimension guard).
     """
     items = list(data.items())
     for name, (X, y) in items:
@@ -386,19 +403,20 @@ def fit_response_models(
     def _fit_one(name, X, y):
         Xa, ya = np.asarray(X, dtype=float), np.asarray(y, dtype=float).ravel()
         return name, ResponseModel(
-            name, Xa, ya,
+            name,
+            Xa,
+            ya,
             n_restarts_optimizer=n_restarts_optimizer,
             random_state=random_state,
             isotropic=isotropic,
             family=family,
+            theta0=theta0.get(name) if theta0 else None,
         )
 
     if n_jobs == 1:
         results = [_fit_one(name, X, y) for name, (X, y) in items]
     else:
-        results = Parallel(n_jobs=n_jobs)(
-            delayed(_fit_one)(name, X, y) for name, (X, y) in items
-        )
+        results = Parallel(n_jobs=n_jobs)(delayed(_fit_one)(name, X, y) for name, (X, y) in items)
     return dict(results)
 
 

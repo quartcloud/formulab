@@ -54,7 +54,8 @@ def test_theta_property_exposes_fitted_kernel_theta():
     X, y = _data()
     m = ResponseModel("y", X, y, random_state=0)
     theta = m.theta
-    assert theta.shape == (X.shape[1],)  # Matern-ARD: one length scale per dim
+    # kernel = ConstantKernel * Matern-ARD + WhiteKernel -> d + 2 theta entries
+    assert theta.shape == (X.shape[1] + 2,)
     assert np.all(np.isfinite(theta))
 
 
@@ -129,14 +130,18 @@ def _run_cli(*args, home):
     env = {**os.environ, "FORMULAB_HOME": str(home)}
     return subprocess.run(
         [sys.executable, "-m", "formulab"] + [str(a) for a in args],
-        capture_output=True, text=True, timeout=300, check=False, env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+        env=env,
     )
 
 
 def _initial_runs_csv(tmp_path, n=25, seed=11):
     rng = np.random.default_rng(seed)
     x = rng.uniform(0.0, 1.0, n)
-    y = -(x - 0.3) ** 2 + rng.normal(0.0, 0.005, n)
+    y = -((x - 0.3) ** 2) + rng.normal(0.0, 0.005, n)
     df = pd.DataFrame({"run_id": [f"r{i:03d}" for i in range(n)], "x": x, "y": y})
     path = tmp_path / "initial.csv"
     df.to_csv(path, index=False)
@@ -161,15 +166,26 @@ def test_cli_optimize_records_theta_in_iteration(home):
     _run_cli("study", "create", "quad", "--spec", _spec_file(home), home=home)
     _run_cli("results", "ingest", "quad", "--file", _initial_runs_csv(home), home=home)
 
-    r = _run_cli("optimize", "--study", "quad", "--n", "3", "--seed", "0",
-                  "--out", home / "c1.csv", home=home)
+    r = _run_cli(
+        "optimize",
+        "--study",
+        "quad",
+        "--n",
+        "3",
+        "--seed",
+        "0",
+        "--out",
+        home / "c1.csv",
+        home=home,
+    )
     assert r.returncode == 0, r.stderr
     iters = _iterations(home)
     assert len(iters) == 1
     assert "theta" in iters[0]
     assert isinstance(iters[0]["theta"], dict)
     assert "y" in iters[0]["theta"]
-    assert len(iters[0]["theta"]["y"]) == 1  # encoded dim == 1 continuous predictor
+    # quad spec: 1 continuous predictor -> kernel theta length = d + 2
+    assert len(iters[0]["theta"]["y"]) == 3
 
 
 def test_cli_warm_start_preserves_determinism_across_fresh_homes(home, tmp_path):
@@ -177,16 +193,36 @@ def test_cli_warm_start_preserves_determinism_across_fresh_homes(home, tmp_path)
     home = Path(home)
     _run_cli("study", "create", "quad", "--spec", _spec_file(home), home=home)
     _run_cli("results", "ingest", "quad", "--file", _initial_runs_csv(home), home=home)
-    r = _run_cli("optimize", "--study", "quad", "--n", "3", "--seed", "0",
-                  "--out", home / "c1.csv", home=home)
+    r = _run_cli(
+        "optimize",
+        "--study",
+        "quad",
+        "--n",
+        "3",
+        "--seed",
+        "0",
+        "--out",
+        home / "c1.csv",
+        home=home,
+    )
     assert r.returncode == 0, r.stderr
 
     other = tmp_path / "home2"
     other.mkdir()
     _run_cli("study", "create", "quad", "--spec", _spec_file(other), home=other)
     _run_cli("results", "ingest", "quad", "--file", _initial_runs_csv(other), home=other)
-    r2 = _run_cli("optimize", "--study", "quad", "--n", "3", "--seed", "0",
-                   "--out", other / "c1.csv", home=other)
+    r2 = _run_cli(
+        "optimize",
+        "--study",
+        "quad",
+        "--n",
+        "3",
+        "--seed",
+        "0",
+        "--out",
+        other / "c1.csv",
+        home=other,
+    )
     assert r2.returncode == 0, r2.stderr
     assert (home / "c1.csv").read_text() == (other / "c1.csv").read_text()
 
@@ -195,8 +231,19 @@ def test_cli_no_warm_start_flag_accepted(home):
     home = Path(home)
     _run_cli("study", "create", "quad", "--spec", _spec_file(home), home=home)
     _run_cli("results", "ingest", "quad", "--file", _initial_runs_csv(home), home=home)
-    r = _run_cli("optimize", "--study", "quad", "--n", "3", "--seed", "0",
-                  "--out", home / "c1.csv", "--no-warm-start", home=home)
+    r = _run_cli(
+        "optimize",
+        "--study",
+        "quad",
+        "--n",
+        "3",
+        "--seed",
+        "0",
+        "--out",
+        home / "c1.csv",
+        "--no-warm-start",
+        home=home,
+    )
     assert r.returncode == 0, r.stderr
     iters = _iterations(home)
     assert len(iters) == 1
@@ -215,8 +262,16 @@ def test_simulate_accepts_phase45_knobs():
     spec = bench.load_spec("wine_red")
     df = bench.load_data("wine_red")
     stats = bench.simulate(
-        spec, df, seed=0, n_init=28, rounds=2, n_optimal=2, n_explore=0,
-        pool_method="sobol", refine_top_k=2, warm_start=True,
+        spec,
+        df,
+        seed=0,
+        n_init=28,
+        rounds=2,
+        n_optimal=2,
+        n_explore=0,
+        pool_method="sobol",
+        refine_top_k=2,
+        warm_start=True,
     )
     assert len(stats) == 2
-    assert all(s["final_best"] is not None for s in stats)
+    assert all(s.cumulative_best is not None for s in stats)

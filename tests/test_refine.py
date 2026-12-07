@@ -14,7 +14,6 @@ explorer, so every refined value must be >= its start (monotonicity).
 """
 
 import numpy as np
-import pytest
 
 from formulab.refine import lbfgs_refine
 

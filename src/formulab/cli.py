@@ -9,6 +9,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from formulab import store
@@ -74,6 +75,7 @@ def _optimize_core(
     profile: ConstraintProfile | None,
     rounding: dict[str, float] | None,
     run_id_prefix: str = "",
+    theta0: dict[str, list[float]] | None = None,
 ):
     """Fit surrogates on ``runs`` and generate the candidate batch.
 
@@ -96,13 +98,18 @@ def _optimize_core(
         if len(X):
             data[rname] = (X, y[keep].to_numpy(dtype=float))
     if model == "gp":
-        models = fit_response_models(data, n_jobs=-1, random_state=seed)
+        # Phase 4.5 warm-start: seed each GP's initial theta from the previous
+        # iteration's fitted hyperparameters (ResponseModel length-guards it).
+        models = fit_response_models(
+            data,
+            n_jobs=-1,
+            random_state=seed,
+            theta0={k: np.asarray(v, dtype=float) for k, v in theta0.items()} if theta0 else None,
+        )
     elif model == "ensemble":
         models = fit_ensemble_response_models(data, n_jobs=-1, random_state=seed)
     else:  # ensemble+rf
-        models = fit_ensemble_response_models(
-            data, include_rf=True, n_jobs=-1, random_state=seed
-        )
+        models = fit_ensemble_response_models(data, include_rf=True, n_jobs=-1, random_state=seed)
 
     if weights is not None:
         known = set(spec.response_names)
@@ -118,8 +125,16 @@ def _optimize_core(
         )
 
     cands = generate_candidates(
-        spec, ds, models, n=n, seed=seed, target=target, encoding=enc,
-        n_explore=n_explore, rounding_increments=rounding, profile=profile,
+        spec,
+        ds,
+        models,
+        n=n,
+        seed=seed,
+        target=target,
+        encoding=enc,
+        n_explore=n_explore,
+        rounding_increments=rounding,
+        profile=profile,
         run_id_prefix=run_id_prefix,
     )
     return spec, ds, enc, models, cands
@@ -233,9 +248,14 @@ def cmd_optimize(args: argparse.Namespace) -> int:
     spec = spec_from_dict(json.loads(Path(args.spec).read_text()))
     runs = list(load_runs(spec, args.data))
     spec, ds, enc, models, cands = _optimize_core(
-        spec, runs,
-        model=args.model, seed=args.seed, n=args.n, n_explore=args.n_explore,
-        target=args.target, weights=_parse_weights(args.weights),
+        spec,
+        runs,
+        model=args.model,
+        seed=args.seed,
+        n=args.n,
+        n_explore=args.n_explore,
+        target=args.target,
+        weights=_parse_weights(args.weights),
         profile=_parse_constraints(args.constraints),
         rounding=_parse_rounding(args.rounding),
     )
@@ -259,12 +279,18 @@ def _cmd_optimize_study(args: argparse.Namespace) -> int:
     iteration = len(store.iterations(name)) + 1
     run_id_prefix = f"it{iteration:03d}-"
     spec, ds, enc, models, cands = _optimize_core(
-        spec, runs,
-        model=args.model, seed=args.seed, n=args.n, n_explore=args.n_explore,
-        target=args.target, weights=weights,
+        spec,
+        runs,
+        model=args.model,
+        seed=args.seed,
+        n=args.n,
+        n_explore=args.n_explore,
+        target=args.target,
+        weights=weights,
         profile=_parse_constraints(args.constraints),
         rounding=_parse_rounding(args.rounding),
         run_id_prefix=run_id_prefix,
+        theta0=None if getattr(args, "no_warm_start", False) else store.last_theta(name),
     )
     _candidates_frame(cands, models, enc).to_csv(args.out, index=False)
 
@@ -284,6 +310,13 @@ def _cmd_optimize_study(args: argparse.Namespace) -> int:
     )
     best_obs = _best_observed(spec, ds.training_frame())
     pred_imp, width = _batch_signals(spec, cands, best_obs)
+    # Audit trail always records the fitted theta (FR-12), even with
+    # --no-warm-start: it is the value a later warm-started run would seed.
+    theta_map = (
+        {name: [float(v) for v in np.asarray(m.theta)] for name, m in models.items()}
+        if all(hasattr(m, "theta") for m in models.values())
+        else None
+    )
     store.append_iteration(
         name,
         {
@@ -304,6 +337,7 @@ def _cmd_optimize_study(args: argparse.Namespace) -> int:
             ),
             "seed": args.seed,
             "model": args.model,
+            "theta": theta_map,
             "n_runs": len(ds.training_frame()),
             "best_observed": best_obs,
             "predicted_improvement": pred_imp,
@@ -432,19 +466,57 @@ def build_parser() -> argparse.ArgumentParser:
 
     opt = sub.add_parser("optimize", help="generate optimal candidate formulas")
     opt.add_argument("--spec", default=None, help="study spec JSON path (stateless mode)")
-    opt.add_argument("--data", default=None, help="runs CSV path (run_id + predictors + responses; stateless mode)")
-    opt.add_argument("--study", default=None, help="study name in the store (uses stored spec + runs; mutually exclusive with --spec/--data)")
+    opt.add_argument(
+        "--data",
+        default=None,
+        help="runs CSV path (run_id + predictors + responses; stateless mode)",
+    )
+    opt.add_argument(
+        "--study",
+        default=None,
+        help="study name in the store (uses stored spec + runs; mutually exclusive with --spec/--data)",
+    )
     opt.add_argument("--n", type=int, default=3, help="number of candidates")
     opt.add_argument("--seed", type=int, default=0)
-    opt.add_argument("--target", default=None, help="objective response name (default: first optimize-role response)")
-    opt.add_argument("--n-explore", type=int, default=0, help="number of exploratory (uncertainty-driven) candidates")
-    opt.add_argument("--weights", default=None, help="comma-separated name=value response weight overrides for multi-objective scoring")
-    opt.add_argument("--constraints", default=None, help="JSON constraint profile: {name, predictor_min/max, group_max, response_min/max}")
-    opt.add_argument("--rounding", default=None, help="JSON dict of predictor -> practical increment for lab rounding")
-    opt.add_argument("--model", choices=("gp", "ensemble", "ensemble+rf"), default="gp",
-                     help="surrogate model: gp (default, single Matern-5/2 GP per response), "
-                          "ensemble (Matern-5/2 + Matern-3/2 + RBF kernel ensemble), "
-                          "ensemble+rf (kernel ensemble + random-forest second opinion)")
+    opt.add_argument(
+        "--target",
+        default=None,
+        help="objective response name (default: first optimize-role response)",
+    )
+    opt.add_argument(
+        "--n-explore",
+        type=int,
+        default=0,
+        help="number of exploratory (uncertainty-driven) candidates",
+    )
+    opt.add_argument(
+        "--weights",
+        default=None,
+        help="comma-separated name=value response weight overrides for multi-objective scoring",
+    )
+    opt.add_argument(
+        "--constraints",
+        default=None,
+        help="JSON constraint profile: {name, predictor_min/max, group_max, response_min/max}",
+    )
+    opt.add_argument(
+        "--rounding",
+        default=None,
+        help="JSON dict of predictor -> practical increment for lab rounding",
+    )
+    opt.add_argument(
+        "--model",
+        choices=("gp", "ensemble", "ensemble+rf"),
+        default="gp",
+        help="surrogate model: gp (default, single Matern-5/2 GP per response), "
+        "ensemble (Matern-5/2 + Matern-3/2 + RBF kernel ensemble), "
+        "ensemble+rf (kernel ensemble + random-forest second opinion)",
+    )
+    opt.add_argument(
+        "--no-warm-start",
+        action="store_true",
+        help="do not seed GP kernel theta from the previous iteration's fitted hyperparameters",
+    )
     opt.add_argument("--out", required=True, help="output CSV path for candidates")
     opt.set_defaults(func=cmd_optimize)
 
@@ -477,7 +549,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     ing = res_sub.add_parser("ingest", help="match a results CSV against a study by run id")
     ing.add_argument("name", help="study name")
-    ing.add_argument("--file", required=True, help="results CSV path (run_id + responses; predictors optional)")
+    ing.add_argument(
+        "--file", required=True, help="results CSV path (run_id + responses; predictors optional)"
+    )
     ing.set_defaults(func=cmd_results_ingest)
 
     return parser

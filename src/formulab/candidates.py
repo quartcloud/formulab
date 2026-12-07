@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 import numpy as np
-from scipy.stats import norm
+from scipy.stats import norm, qmc
 
 from formulab.constraints import ConstraintProfile
 from formulab.dataset import Dataset
@@ -24,23 +24,32 @@ class Candidate:
     kind: str = "optimal"
 
 
-def expected_improvement(
-    mean: np.ndarray, std: np.ndarray, f_best: float
-) -> np.ndarray:
+def expected_improvement(mean: np.ndarray, std: np.ndarray, f_best: float) -> np.ndarray:
     """EI for maximization of a GP with given predictive mean/std."""
     std = np.maximum(std, 1e-9)
     z = (mean - f_best) / std
     return mean - f_best + std * (norm.pdf(z) + z * norm.cdf(z))
 
 
-def sample_feasible_points(spec: StudySpec, n: int, seed: int) -> list[dict[str, float | str]]:
+def sample_feasible_points(
+    spec: StudySpec, n: int, seed: int, method: str = "uniform"
+) -> list[dict[str, float | str]]:
     """Sample ``n`` feasible rows as dicts.
 
     Continuous predictors in a sum group are drawn by splitting a random total
     S ~ U(0, cap) with Dirichlet(1) proportions; free continuous predictors are
     uniform on their bounds; categorical predictors draw uniformly from levels.
     Rejection sampling enforces per-predictor bounds inside groups.
+
+    ``method="sobol"`` swaps the uniform draw for free continuous predictors to
+    a scrambled Sobol sequence (low-discrepancy coverage of the box); sum groups
+    keep the Dirichlet rejection path and categorical levels are assigned
+    round-robin (exactly balanced coverage). Deterministic per seed.
     """
+    if method == "sobol":
+        return _sample_sobol(spec, n, seed)
+    if method != "uniform":
+        raise ValueError(f"unknown sampling method {method!r} (expected 'uniform' or 'sobol')")
     cont = spec.continuous_names
     idx = {name: i for i, name in enumerate(cont)}
     lo = np.array([spec.predictor(nm).min for nm in cont])
@@ -76,9 +85,74 @@ def sample_feasible_points(spec: StudySpec, n: int, seed: int) -> list[dict[str,
             p[name] = str(rng.choice(levels))
         pts.append(p)
     if len(pts) < n:
-        raise RuntimeError(
-            f"could not sample {n} feasible points (bounds/sum groups too tight?)"
-        )
+        raise RuntimeError(f"could not sample {n} feasible points (bounds/sum groups too tight?)")
+    return pts
+
+
+def _sample_sobol(spec: StudySpec, n: int, seed: int) -> list[dict[str, float | str]]:
+    """QMC pool: scrambled Sobol coverage for free continuous predictors.
+
+    Free continuous dims come from a scrambled Sobol sequence drawn to the next
+    power of two (Sobol balance requires 2^k points), sliced to ``n`` — the
+    prefix keeps the low-discrepancy coverage without the balance warning.
+    Sum groups keep the uniform pool's Dirichlet rejection path (the group
+    simplex is low-dimensional and rejection is cheap there); categorical
+    levels are assigned round-robin so coverage is exactly balanced.
+    """
+    if n <= 0:
+        return []
+    cont = spec.continuous_names
+    idx = {name: i for i, name in enumerate(cont)}
+    lo = np.array([spec.predictor(nm).min for nm in cont])
+    hi = np.array([spec.predictor(nm).max for nm in cont])
+    groups = [tuple(idx[m] for m in g.members) for g in spec.sum_groups]
+    grouped: set[int] = {i for g in groups for i in g}
+    free = [i for i in range(len(cont)) if i not in grouped]
+    cats = [(name, tuple(spec.predictor(name).levels)) for name in spec.categorical_names]
+
+    rng = np.random.default_rng(seed)
+    d_free = len(free)
+    if d_free:
+        k = 0
+        while (1 << k) < n:
+            k += 1
+        U = qmc.Sobol(d_free, scramble=True, seed=seed).random_base2(k)[:n]
+    else:
+        U = np.zeros((n, 0))
+
+    # Sum-group values: Dirichlet rejection, same path as the uniform pool.
+    # Decoupled from the Sobol rows: free dims are always feasible (affine map
+    # of [0,1) onto the bounds), so rejection only ever concerns group members.
+    group_vals: list[dict[str, float]] = []
+    attempts = 0
+    max_attempts = n * 200 + 10_000
+    while len(group_vals) < n and attempts < max_attempts:
+        attempts += 1
+        row_vals: dict[str, float] = {}
+        ok = True
+        for g, cap in zip(groups, [gg.cap for gg in spec.sum_groups]):
+            total = rng.uniform(0.0, cap)
+            props = rng.dirichlet(np.ones(len(g)))
+            vals = total * props
+            if any(vals[j] < lo[g[j]] - 1e-9 or vals[j] > hi[g[j]] + 1e-9 for j in range(len(g))):
+                ok = False
+                break
+            for j, gi in enumerate(g):
+                row_vals[cont[gi]] = float(vals[j])
+        if ok:
+            group_vals.append(row_vals)
+    if len(group_vals) < n:
+        raise RuntimeError(f"could not sample {n} feasible points (bounds/sum groups too tight?)")
+
+    pts: list[dict[str, float | str]] = []
+    for i in range(n):
+        p: dict[str, float | str] = {}
+        for jj, ci in enumerate(free):
+            p[cont[ci]] = float(lo[ci] + U[i, jj] * (hi[ci] - lo[ci]))
+        p.update(group_vals[i])
+        for name, levels in cats:
+            p[name] = str(levels[i % len(levels)])
+        pts.append(p)
     return pts
 
 
@@ -131,6 +205,8 @@ def generate_candidates(
     rounding_increments: dict[str, float] | None = None,
     profile: ConstraintProfile | None = None,
     run_id_prefix: str = "",
+    pool_method: str = "uniform",
+    refine_top_k: int = 0,
 ) -> list[Candidate]:
     """Generate ``n`` optimal + ``n_explore`` exploratory candidates.
 
@@ -149,6 +225,10 @@ def generate_candidates(
     ``rounding_increments`` snaps continuous predictors to practical lab
     increments (with sum-group repair); all scoring and predictions then use
     the rounded, bench-realizable points.
+    ``pool_method`` selects the pool sampler ("uniform" or "sobol");
+    ``refine_top_k`` L-BFGS-B polishes the top-scoring optimal candidates in
+    unit-box space (the pool remains the global explorer; refinement never
+    lowers a recorded score).
     """
     if encoding is None:
         encoding = Encoding(spec)
@@ -173,7 +253,7 @@ def generate_candidates(
     keep_any = train[list(models)].notna().any(axis=1)
     obs_rows = train.loc[keep_any, spec.predictor_names].to_dict("records")
 
-    pool_rows = sample_feasible_points(spec, n_samples, seed=seed)
+    pool_rows = sample_feasible_points(spec, n_samples, seed=seed, method=pool_method)
     if rounding_increments:
         # snap to lab increments; exact duplicates collapse (grid collisions)
         pool_rows = [round_to_increments(spec, r, rounding_increments) for r in pool_rows]
@@ -220,9 +300,7 @@ def generate_candidates(
     # some eligible points remain, so dense data never forces duplicates.
     min_dist = 0.0
     if len(X_obs_enc) > 1:
-        obs_dists = np.linalg.norm(
-            Xs_obs[:, None, :] - Xs_obs[None, :, :], axis=2
-        )
+        obs_dists = np.linalg.norm(Xs_obs[:, None, :] - Xs_obs[None, :, :], axis=2)
         np.fill_diagonal(obs_dists, np.inf)
         nn = float(np.median(obs_dists.min(axis=1)))
         for frac in (1.0, 0.5, 0.25):
@@ -246,6 +324,7 @@ def generate_candidates(
         return int(np.argmax(s))
 
     candidates: list[Candidate] = []
+    f_best_picks: list[float] = []  # EI reference level at each optimal pick
 
     if single_objective:
         # M1 behavior: greedy Kriging-believer EI against the best of observed
@@ -270,6 +349,7 @@ def generate_candidates(
                     kind="optimal",
                 )
             )
+            f_best_picks.append(f_best)
             f_best = max(f_best, float(sign * means[j]))
     else:
         # Multi-objective: weighted composite desirability (predicted trade-off
@@ -292,6 +372,19 @@ def generate_candidates(
                     kind="optimal",
                 )
             )
+
+    if refine_top_k > 0 and candidates:
+        candidates = _refine_optimal(
+            candidates,
+            spec,
+            models,
+            encoding,
+            target,
+            single_objective,
+            optimize_responses,
+            f_best_picks,
+            refine_top_k,
+        )
 
     if n_explore > 0:
         # Exploratory picks chase normalized predictive uncertainty (UCB) and
@@ -318,3 +411,107 @@ def generate_candidates(
                 )
             )
     return candidates
+
+
+def _refine_optimal(
+    candidates: list[Candidate],
+    spec: StudySpec,
+    models: Mapping[str, SurrogateModel],
+    encoding: Encoding,
+    target: str | None,
+    single_objective: bool,
+    optimize_responses: list,
+    f_best_picks: list[float],
+    refine_top_k: int,
+) -> list[Candidate]:
+    """L-BFGS-B polish of the top-scoring optimal candidates (Phase 4.5).
+
+    Refinement runs in the unit box: continuous predictors are parameterized as
+    ``lo + u * (hi - lo)`` with ``u`` in [0, 1]; sum-group caps enter as linear
+    constraints ``w·u <= cap - Σ lo`` (quadratic penalty inside lbfgs_refine).
+    Categorical levels are held fixed — they are discrete and have no gradient.
+
+    Polish-only guarantee: a refined candidate replaces its start only when its
+    recomputed acquisition score is no worse, so refinement can never lower the
+    best score the selection step achieved. The sampling pool stays the global
+    explorer; refinement only ever moves picks off the grid toward local optima.
+    """
+    from formulab.acquisition import composite_desirability
+    from formulab.refine import lbfgs_refine
+
+    cont = spec.continuous_names
+    d = len(cont)
+    if d == 0 or not candidates or refine_top_k <= 0:
+        return candidates
+    lo = np.array([float(spec.predictor(nm).min) for nm in cont])
+    hi = np.array([float(spec.predictor(nm).max) for nm in cont])
+    spans = hi - lo
+    idx = {nm: i for i, nm in enumerate(cont)}
+
+    k = min(refine_top_k, len(candidates))
+    order = sorted(range(len(candidates)), key=lambda i: -candidates[i].score)[:k]
+
+    # Sum-group caps in unit-box coordinates:
+    #   Σ_j (lo_j + u_j·span_j) ≤ cap  ⇔  Σ_j u_j·span_j ≤ cap − Σ_j lo_j
+    linear_le: list[tuple[np.ndarray, float]] = []
+    for g in spec.sum_groups:
+        w = np.zeros(d)
+        base = 0.0
+        for m in g.members:
+            w[idx[m]] = spans[idx[m]]
+            base += float(lo[idx[m]])
+        linear_le.append((w, float(g.cap) - base))
+
+    sign = 1.0
+    if single_objective:
+        sign = -1.0 if spec.response(target).direction == "minimize" else 1.0
+
+    out = list(candidates)
+    for i in order:
+        c = out[i]
+        cat_fixed = {nm: c.values[nm] for nm in spec.categorical_names}
+        f_best_i = f_best_picks[i] if single_objective else 0.0
+
+        def obj(U, _cat=cat_fixed, _fb=f_best_i):
+            Ua = np.atleast_2d(np.asarray(U, dtype=float))
+            rows: list[dict[str, float | str]] = []
+            for row in Ua:
+                r: dict[str, float | str] = dict(_cat)
+                for jj, nm in enumerate(cont):
+                    r[nm] = float(lo[jj] + row[jj] * spans[jj])
+                rows.append(r)
+            X = encoding.encode_batch(rows)
+            if single_objective:
+                means, stds = models[target].predict(X)
+                return expected_improvement(sign * means, stds, _fb)
+            return composite_desirability(optimize_responses, models, X)
+
+        u0 = np.zeros(d)
+        for jj, nm in enumerate(cont):
+            if spans[jj] > 0.0:
+                u0[jj] = (float(c.values[nm]) - lo[jj]) / spans[jj]
+        u0 = np.clip(u0, 0.0, 1.0)
+        U_ref = lbfgs_refine(obj, u0[None, :], linear_le=linear_le or None)[0]
+
+        new_vals: dict[str, float | str] = dict(cat_fixed)
+        for jj, nm in enumerate(cont):
+            new_vals[nm] = float(lo[jj] + U_ref[jj] * spans[jj])
+        X_new = encoding.encode_batch([new_vals])
+        if single_objective:
+            means, stds = models[target].predict(X_new)
+            new_score = float(expected_improvement(sign * means, stds, f_best_i)[0])
+        else:
+            new_score = float(composite_desirability(optimize_responses, models, X_new)[0])
+        if new_score >= c.score - 1e-9:
+            predicted: dict[str, tuple[float, float]] = {}
+            for rname, m in models.items():
+                pm, ps = m.predict(X_new)
+                predicted[rname] = (float(pm[0]), float(ps[0]))
+            out[i] = Candidate(
+                run_id=c.run_id,
+                values=new_vals,
+                predicted=predicted,
+                score=new_score,
+                kind="optimal",
+            )
+    return out

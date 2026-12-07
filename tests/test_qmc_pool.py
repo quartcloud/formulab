@@ -17,7 +17,6 @@ brute-force pool growth.
 """
 
 import numpy as np
-import pytest
 
 from formulab.candidates import generate_candidates, sample_feasible_points
 from formulab.spec import CategoricalSpec, PredictorSpec, ResponseSpec, StudySpec, SumGroup

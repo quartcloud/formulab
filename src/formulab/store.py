@@ -161,7 +161,9 @@ def list_studies() -> list[StudySummary]:
                 archived=bool(st.get("archived", False)),
                 n_runs=sum(1 for r in eff if r.has_response_data()),
                 n_failed=sum(1 for r in eff if not r.has_response_data() and r.status == "failed"),
-                n_pending=sum(1 for r in eff if not r.has_response_data() and r.status == "pending"),
+                n_pending=sum(
+                    1 for r in eff if not r.has_response_data() and r.status == "pending"
+                ),
                 n_iterations=len(iterations(name)),
             )
         )
@@ -312,6 +314,20 @@ def iterations(name: str) -> list[dict]:
     return [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
 
 
+def last_theta(name: str) -> dict[str, list[float]] | None:
+    """Response -> theta map from the most recent iteration record carrying one.
+
+    Robust scan (newest first): records without a "theta" key are skipped, so
+    warm-start survives schema evolution and hand-edited audit trails. Returns
+    None when no iteration has ever recorded theta (cold start).
+    """
+    for rec in reversed(iterations(name)):
+        theta = rec.get("theta")
+        if isinstance(theta, dict) and theta:
+            return {str(k): [float(v) for v in vals] for k, vals in theta.items()}
+    return None
+
+
 # --------------------------------------------------------------------------- #
 # helpers
 # --------------------------------------------------------------------------- #
@@ -319,6 +335,4 @@ def iterations(name: str) -> list[dict]:
 
 def config_hash(payload: dict) -> str:
     """Stable sha256 over a canonical-JSON config payload (FR-12)."""
-    return hashlib.sha256(
-        json.dumps(payload, sort_keys=True, default=str).encode()
-    ).hexdigest()
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()

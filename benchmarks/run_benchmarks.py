@@ -50,13 +50,28 @@ def global_best(name: str) -> tuple[float, float]:
     return best, float(col.max() - col.min())
 
 
-def run_one(name: str, method: str, seed: int, model: str = "gp") -> dict:
+def run_one(
+    name: str,
+    method: str,
+    seed: int,
+    model: str = "gp",
+    pool_method: str = "uniform",
+    refine_top_k: int = 0,
+    warm_start: bool = False,
+) -> dict:
     spec = bench.load_spec(name)
     df = bench.load_data(name)
     t0 = time.perf_counter()
     stats = bench.simulate(
-        spec, df, seed=seed, method=method,
-        model=model if method == "formulab" else "gp", **PROTOCOL,
+        spec,
+        df,
+        seed=seed,
+        method=method,
+        model=model if method == "formulab" else "gp",
+        pool_method=pool_method,
+        refine_top_k=refine_top_k,
+        warm_start=warm_start,
+        **PROTOCOL,
     )
     total_s = time.perf_counter() - t0
 
@@ -81,6 +96,9 @@ def run_one(name: str, method: str, seed: int, model: str = "gp") -> dict:
         "dataset": name,
         "method": method,
         "model": model if method == "formulab" else "-",
+        "pool_method": pool_method if method == "formulab" else "-",
+        "refine_top_k": refine_top_k if method == "formulab" else "-",
+        "warm_start": warm_start if method == "formulab" else "-",
         "seed": seed,
         "n_predictors": len(spec.predictors),
         "n_responses": len(spec.response_names),
@@ -144,16 +162,70 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--seeds", type=int, default=3, help="seeds per dataset x method x model")
     ap.add_argument("--datasets", nargs="*", default=list(bench.BENCHMARK_NAMES))
-    ap.add_argument("--models", nargs="+", default=["gp"],
-                    choices=["gp", "ensemble", "ensemble+rf"],
-                    help="surrogate model(s) to benchmark (formulab method only)")
+    ap.add_argument(
+        "--models",
+        nargs="+",
+        default=["gp"],
+        choices=["gp", "ensemble", "ensemble+rf"],
+        help="surrogate model(s) to benchmark (formulab method only)",
+    )
     ap.add_argument("--suffix", default="", help="output filename suffix, e.g. _m3")
-    ap.add_argument("--loop", action="store_true",
-                    help="Phase 4 acceptance: drive the persisted study loop "
-                         "(study create/ingest/optimize) instead of simulate()")
+    ap.add_argument(
+        "--loop",
+        action="store_true",
+        help="Phase 4 acceptance: drive the persisted study loop "
+        "(study create/ingest/optimize) instead of simulate()",
+    )
+    ap.add_argument(
+        "--pool-method",
+        choices=("uniform", "sobol"),
+        default="uniform",
+        help="Phase 4.5: candidate pool sampler for the simulate() path",
+    )
+    ap.add_argument(
+        "--refine-top-k",
+        type=int,
+        default=0,
+        help="Phase 4.5: L-BFGS-B polish the top-k optimal candidates",
+    )
+    ap.add_argument(
+        "--warm-start",
+        action="store_true",
+        help="Phase 4.5: seed each round's GP theta from the previous round",
+    )
+    ap.add_argument(
+        "--phase45",
+        action="store_true",
+        help="Phase 4.5 acceptance batch: baseline vs sobol vs sobol+refine "
+        "vs sobol+refine+warm-start on every dataset x seed",
+    )
     args = ap.parse_args()
 
     RESULTS.mkdir(parents=True, exist_ok=True)
+    if args.phase45:
+        # Phase 4.5 acceptance: four configurations x datasets x seeds. The
+        # baseline row doubles as the regression check against results_p4.csv.
+        configs = [
+            {"pool_method": "uniform", "refine_top_k": 0, "warm_start": False},
+            {"pool_method": "sobol", "refine_top_k": 0, "warm_start": False},
+            {"pool_method": "sobol", "refine_top_k": 3, "warm_start": False},
+            {"pool_method": "sobol", "refine_top_k": 3, "warm_start": True},
+        ]
+        rows = []
+        for name in args.datasets:
+            for cfg in configs:
+                for seed in range(args.seeds):
+                    row = run_one(name, "formulab", seed, model="gp", **cfg)
+                    rows.append(row)
+                    print(
+                        f"{name:18s} pool={cfg['pool_method']:7s} "
+                        f"refine={cfg['refine_top_k']} warm={cfg['warm_start']!s:5s} seed={seed}  "
+                        f"final={row['final_best']:.4g} (gap {row['final_gap_pct']:.2f}%)  "
+                        f"round={row['mean_round_s']:.2f}s"
+                    )
+        _write_and_summarize(rows, args.suffix)
+        return
+
     if args.loop:
         # Keep benchmark studies out of the user's real store.
         os.environ["FORMULAB_HOME"] = str(HERE / ".formulab_home")
@@ -188,10 +260,17 @@ def main() -> None:
     pd.DataFrame(rows).to_csv(out, index=False)
     print(f"\nwrote {out} ({len(rows)} runs)")
 
-    # Aggregate summary: dataset x method x model
+    _write_and_summarize(rows, args.suffix)
+
+
+def _write_and_summarize(rows: list[dict], suffix: str) -> None:
+    # Aggregate summary: dataset x method x model x Phase 4.5 knobs
     df = pd.DataFrame(rows)
+    group_cols = ["dataset", "method", "model"]
+    if "pool_method" in df.columns and (df["pool_method"] != "-").any():
+        group_cols += ["pool_method", "refine_top_k", "warm_start"]
     agg = (
-        df.groupby(["dataset", "method", "model"])
+        df.groupby(group_cols)
         .agg(
             final_best=("final_best", "mean"),
             gap_pct=("final_gap_pct", "mean"),
@@ -204,7 +283,7 @@ def main() -> None:
     )
     print("\n=== summary (mean over seeds) ===")
     print(agg.to_string(index=False))
-    agg.to_csv(RESULTS / f"summary{args.suffix}.csv", index=False)
+    agg.to_csv(RESULTS / f"summary{suffix}.csv", index=False)
 
 
 if __name__ == "__main__":
