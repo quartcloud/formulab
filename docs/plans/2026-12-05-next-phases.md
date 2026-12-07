@@ -89,9 +89,15 @@ Measured (mean over 3 seeds, protocol scale, `results_m3.csv`):
 
 - Gap-to-optimum: ensemble ties gp on 4/5 datasets, loses on wine_red (12.5% vs 11.7%) and
   auto_mpg (15.6% vs 15.2%). It never strictly wins on the decision metric.
-- CV R²: ensemble beats gp on 5/6 datasets but the margins are small (+0.03–0.05) and
-  wine_red degrades badly (-0.34 vs +0.11; one seed at -1.11) — the ensemble mean is
-  less stable on coarse ordinal responses at n=28–48.
+- CV R²: ensemble beats gp on 5/6 datasets but the margins are small (+0.03–0.05).
+  wine_red's degradation (-0.34 vs +0.11) is structure-driven, not ensemble-driven:
+  the quality response is coarse ordinal (6–7 distinct values), so at n=28–48 CV R² is
+  noise-dominated for any surrogate (gp ranges -0.03..+0.21 across seeds), and the
+  ensemble mean is dragged by a single catastrophic fold (-7.33 at seed 0). On plain
+  48-row real-data subsets the 3-kernel ensemble scores +0.114 ≈ gp's +0.101. The
+  member that genuinely mismatches coarse ordinal responses is RF (-0.309 mean CV R²
+  on wine_red vs +0.10 for every GP family) — tree splits on few distinct values are
+  high-variance at small n.
 - Wall time: ensemble ≈ 1.1–2.3× gp, ensemble+rf ≈ 2.1–8.8× gp. Acceptable under the
   relaxed NFR-2, but buying it costs quality on wine_red without buying gap improvement.
 
