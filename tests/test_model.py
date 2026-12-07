@@ -2,8 +2,22 @@
 
 import numpy as np
 import pytest
+from sklearn.gaussian_process.kernels import Matern
 
-from formulab.model import fit_response_models
+from formulab.model import ResponseModel, fit_response_models
+
+
+def _find_matern(kernel):
+    """Walk a composite sklearn kernel tree to its Matern component."""
+    if isinstance(kernel, Matern):
+        return kernel
+    for attr in ("k1", "k2"):
+        sub = getattr(kernel, attr, None)
+        if sub is not None:
+            found = _find_matern(sub)
+            if found is not None:
+                return found
+    return None
 
 
 def _make_data(n=40, seed=7):
@@ -64,3 +78,57 @@ def test_fit_reports_cv_score_per_response():
 def test_fit_rejects_mismatched_lengths():
     with pytest.raises(ValueError, match="length"):
         fit_response_models({"y1": (np.array([0.0, 0.5]), np.array([1.0]))})
+
+
+def test_response_model_accepts_optimizer_budget_and_random_state():
+    """NFR-2 knobs: optimizer restart budget + deterministic fits."""
+    rng = np.random.default_rng(0)
+    X = rng.uniform(size=(40, 3))
+    y = np.sin(X[:, 0]) + 0.1 * rng.normal(size=40)
+    model = ResponseModel("y", X, y, n_restarts_optimizer=0, random_state=0)
+    mean, std = model.predict(np.array([[0.5, 0.5, 0.5]]))
+    assert mean.shape == (1,)
+    assert np.all(std >= 0)
+
+
+def test_parallel_fits_match_serial_with_fixed_random_state():
+    """joblib-parallel fits must equal serial fits when seeds are pinned."""
+    rng = np.random.default_rng(7)
+    X = rng.uniform(size=(40, 4))
+    data = {
+        f"y{j}": (X, np.sin(X[:, 0] + j) + 0.1 * rng.normal(size=40))
+        for j in range(4)
+    }
+    serial = fit_response_models(data, random_state=0)
+    parallel = fit_response_models(data, random_state=0, n_jobs=2)
+    Xq = rng.uniform(size=(6, 4))
+    for name in data:
+        mean_s, _ = serial[name].predict(Xq)
+        mean_p, _ = parallel[name].predict(Xq)
+        np.testing.assert_allclose(mean_p, mean_s, rtol=1e-10, atol=1e-10)
+
+
+def test_cv_report_tracks_learnable_signal_with_cheap_folds():
+    """CV R² stays informative on learnable data even with cheap fold fits."""
+    rng = np.random.default_rng(3)
+    X = rng.uniform(size=(60, 3))
+    y = 2.0 * X[:, 0] - X[:, 1] + 0.05 * rng.normal(size=60)
+    model = fit_response_models({"y": (X, y)}, n_restarts_optimizer=0)["y"]
+    report = model.cv_report()
+    assert report["r2"] > 0.8
+
+
+def test_isotropic_kernel_mode_shares_single_length_scale():
+    """Opt-in fast mode collapses per-dimension lengthscales to one shared value."""
+    rng = np.random.default_rng(11)
+    X = rng.uniform(size=(30, 5))
+    y = np.sin(X[:, 0]) + 0.1 * rng.normal(size=30)
+    data = {"y": (X, y)}
+
+    iso = fit_response_models(data, isotropic=True)["y"]
+    aniso = fit_response_models(data)["y"]
+
+    iso_ls = np.asarray(_find_matern(iso._gp.kernel_).length_scale)
+    aniso_ls = np.asarray(_find_matern(aniso._gp.kernel_).length_scale)
+    assert iso_ls.size == 1  # one shared length scale across all 5 dims
+    assert aniso_ls.size == 5  # default stays anisotropic ARD
