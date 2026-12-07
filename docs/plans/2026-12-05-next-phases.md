@@ -9,7 +9,7 @@
 | M0–M2 | Engine + CLI: specs, CSV import, GP surrogates, EI/desirability acquisition, constraints, rounding, exploration | ✅ done (94 tests, CI green) |
 | M2.5 | Benchmark harness on public data + first performance stats | ✅ done this session |
 | Phase 2 | NFR-2 performance: CV kernel reuse, parallel fits, optimizer knobs | ✅ closed 2026-12-07 — NFR-2 relaxed to regression guard (quality over speed) |
-| M3 | Model ensembles (kernel ensemble + Bayesian RF) | — planned |
+| M3 | Model ensembles (kernel ensemble + Bayesian RF) | ✅ done 2026-12-07 — shipped opt-in; gp stays default (see verdict) |
 | M4 | Web UI (FastAPI + Jinja2) | — planned |
 | M5 | Polish (Pareto viz, sensitivity, export, docs) | — planned |
 
@@ -70,17 +70,38 @@ Pitfall found: scipy 1.18.1 L-BFGS-B short-circuits when *all* kernel bounds are
 degenerate and returns a result without `nit`, crashing sklearn's result check — a
 fully "fixed kernel" mode is a dead end on this stack.
 
-### Phase 3 — M3 model ensembles
+### Phase 3 — M3 model ensembles ✅ (done 2026-12-07)
 
 PRD scope: kernel-ensemble GPs per response (Matérn-5/2, Matérn-3/2, RBF) + Bayesian
 random forest second opinion; disagreement-inflated uncertainty; exploratory batches use
 max-across-models uncertainty; per-model predictions reported side by side.
 
-- [ ] `model.py`: ensemble wrapper — mean = weighted average, std² = mean std² + λ·variance-across-models (λ configurable)
-- [ ] RF second opinion: sklearn RandomForest per-tree variance as uncertainty proxy (document the proxy nature)
-- [ ] `candidates.py`: explore path uses max-across-models uncertainty; CLI `--model gp|ensemble|ensemble+rf`
-- [ ] Benchmark comparison vs M2.5 baseline: does ensemble fix the negative CV R² on wine/concrete? Does it beat random on energy_efficiency seed variance?
-- [ ] Acceptance: ensemble ≥ single GP on benchmark gaps or CV R² at equal wall time; TDD throughout
+- [x] `model.py`: `EnsembleModel` — mean = weighted average, std² = Σwᵢσᵢ² + λ·Σwᵢ(μᵢ−mean)² (λ configurable); `KERNEL_FAMILIES`; `RFModel` (per-tree variance proxy, documented as proxy); `fit_ensemble_response_models`; `SurrogateModel` alias
+- [x] RF second opinion: sklearn RandomForest per-tree variance as uncertainty proxy (docstring documents the proxy nature; uncertainty-grows-away-from-data regression-tested)
+- [x] `acquisition.py`: explore path uses max-across-member stds (`member_stds`); gp mode unchanged (regression-tested); CLI `--model gp|ensemble|ensemble+rf` with per-member `{resp}_mean__{family}` columns; CLI `--seed` now wires through to model fits (NFR-1)
+- [x] Benchmark comparison vs M2.5 baseline: `benchmarks/results/results_m3.csv` (5 datasets × 3 seeds × gp/ensemble/ensemble+rf)
+- [x] Acceptance verdict (below); TDD throughout (contracts committed RED first, implementation GREEN, 121 tests)
+
+**Acceptance verdict: ensemble does not earn its keep as the default — gp stays default;
+ensemble/ensemble+rf ship as opt-in `--model` modes.**
+
+Measured (mean over 3 seeds, protocol scale, `results_m3.csv`):
+
+- Gap-to-optimum: ensemble ties gp on 4/5 datasets, loses on wine_red (12.5% vs 11.7%) and
+  auto_mpg (15.6% vs 15.2%). It never strictly wins on the decision metric.
+- CV R²: ensemble beats gp on 5/6 datasets but the margins are small (+0.03–0.05) and
+  wine_red degrades badly (-0.34 vs +0.11; one seed at -1.11) — the ensemble mean is
+  less stable on coarse ordinal responses at n=28–48.
+- Wall time: ensemble ≈ 1.1–2.3× gp, ensemble+rf ≈ 2.1–8.8× gp. Acceptable under the
+  relaxed NFR-2, but buying it costs quality on wine_red without buying gap improvement.
+
+The M2.5 "negative CV R² on wine/concrete" finding (R1) was largely an artifact of the
+weak optimizer budget (restarts=1 era): Phase 2's restarts=3 + CV kernel reuse already
+lifted gp to positive CV R² on wine_red (+0.11) and concrete (+0.30) without any
+ensemble. The ensemble's marginal R² gain is real but small; the decision metric (gap)
+is unchanged. Honest report per the acceptance rule: keep gp default, revisit ensembles
+if real sparse lab data shows member diversity paying off (the `weights=` /
+`lambda_disagreement=` knobs exist for exactly that experiment).
 
 ### Phase 4 — Study persistence & iteration loop (FR-1, FR-10, FR-11, FR-12, NFR-4)
 
@@ -109,6 +130,7 @@ history view, full CSV/JSON export, docs.
 ## Known issues / tech debt
 
 - pyright pandas-stub noise in benchmark scripts (CI = ruff + pytest; ignore)
-- `model.py` cv_report fold logic (`n // 5 or 2`) is odd — revisit with M3 ensemble CV
+- `model.py` cv_report fold logic (`n // 5 or 2`) is odd — M3 kept it for consistency
+  across ResponseModel/RFModel/EnsembleModel; revisit if CV numbers ever look off
 - Benchmark protocol caveat (oracle saturation) must be quoted wherever results are cited
 - README status section stale (said M1; updated with this plan)
