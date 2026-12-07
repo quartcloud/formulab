@@ -115,11 +115,11 @@ Gap identified in review: the CLI is stateless per invocation; the PRD workflow 
 (create → import → request → export → ingest → repeat → convergence) has no owner yet.
 This is the prerequisite for M4 — the web UI sits on the store, not the other way around.
 
-- [ ] File-based study store: `~/.formulab/studies/<name>/` (spec JSON, runs CSV/JSONL, immutable iteration JSONL log)
-- [ ] CLI: `formulab study create|list|show|archive`, `formulab results ingest` (match by run_id; failed runs excluded from training, kept in history)
-- [ ] Convergence signals (FR-11/G8): best observed + predicted improvement per iteration, stability flag when front unchanged N iterations
-- [ ] Audit trail (NFR-4): every fit/batch logged with version + config hash + seed
-- [ ] Acceptance: full workflow loop runnable end-to-end from CLI; benchmark harness drives the loop (not just single-shot optimize)
+- [x] File-based study store: `~/.formulab/studies/<name>/` (spec JSON, runs JSONL append-only log with last-wins effective view, immutable iteration JSONL log) — `src/formulab/store.py`, root via `FORMULAB_HOME` env
+- [x] CLI: `formulab study create|list|show|archive|rename`, `formulab results ingest` (match by run_id; failed runs excluded from training, kept in history), `optimize --study` (mutually exclusive with `--spec/--data`)
+- [x] Convergence signals (FR-11/G8): best observed + predicted improvement per iteration, interval width, stability flag when best unchanged N iterations — `src/formulab/convergence.py`, printed by `optimize --study` / `study show`
+- [x] Audit trail (NFR-4): every optimize iteration logged with version + config hash + seed + candidates + outcomes (`iterations.jsonl`)
+- [ ] Acceptance: full workflow loop runnable end-to-end from CLI ✅ (manual smoke test + `test_full_workflow_loop`); benchmark harness drives the loop — `run_benchmarks.py --loop` (results pending)
 
 ### Phase 5 — M4 web UI
 

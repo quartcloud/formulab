@@ -1,0 +1,30 @@
+wine_red           study_loop model=gp           seed=0  final=7 (gap 12.50%)  r90=None r95=None  round=1.20s  stable=True
+wine_red           study_loop model=gp           seed=1  final=7 (gap 12.50%)  r90=None r95=None  round=0.36s  stable=True
+wine_red           study_loop model=gp           seed=2  final=7.2 (gap 10.00%)  r90=None r95=None  round=0.41s  stable=False
+wine_white         study_loop model=gp           seed=0  final=7.2 (gap 20.00%)  r90=None r95=None  round=0.44s  stable=False
+wine_white         study_loop model=gp           seed=1  final=8 (gap 11.11%)  r90=None r95=None  round=0.48s  stable=True
+wine_white         study_loop model=gp           seed=2  final=8 (gap 11.11%)  r90=None r95=None  round=0.53s  stable=True
+concrete           study_loop model=gp           seed=0  final=79.3 (gap 4.00%)  r90=1 r95=1  round=0.53s  stable=True
+concrete           study_loop model=gp           seed=1  final=69.3 (gap 16.10%)  r90=None r95=None  round=0.57s  stable=True
+concrete           study_loop model=gp           seed=2  final=80.2 (gap 2.90%)  r90=1 r95=1  round=0.43s  stable=True
+Traceback (most recent call last):
+  File "/root/formulab/benchmarks/run_benchmarks.py", line 211, in <module>
+    main()
+    ~~~~^^
+  File "/root/formulab/benchmarks/run_benchmarks.py", line 165, in main
+    row = run_one_loop(name, seed, model)
+  File "/root/formulab/benchmarks/run_benchmarks.py", line 104, in run_one_loop
+    res = bench.study_loop(spec, df, study_name=name, seed=seed, model=model, **PROTOCOL)
+  File "/root/formulab/src/formulab/benchmarks.py", line 366, in study_loop
+    oracle = knn_oracle(spec, enc, df, cand_rows, k=oracle_k)
+  File "/root/formulab/src/formulab/benchmarks.py", line 116, in knn_oracle
+    X_cand, _ = _standardize(enc.encode_batch(candidate_rows))
+                             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/root/formulab/src/formulab/encoding.py", line 67, in encode_batch
+    return np.vstack([self.encode(r) for r in rows])
+                      ~~~~~~~~~~~^^^
+  File "/root/formulab/src/formulab/encoding.py", line 50, in encode
+    raise ValueError(
+        f"predictor {name!r}: invalid level {level!r} (expected one of {list(p.levels)})"
+    )
+ValueError: predictor 'orientation': invalid level 2 (expected one of ['2', '3', '4', '5'])

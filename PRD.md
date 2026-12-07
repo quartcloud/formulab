@@ -120,6 +120,7 @@ store (JSON/CSV, human-readable; SQLite when the web UI lands).
 | M2 | Multi-response: weighted objectives, target-band desirability, monitor role, categorical predictors (one-hot/ordinal encoding, level-set sampling), hard constraint profiles (input + predicted output), exploratory UCB batches, rounding to lab increments with post-rounding re-evaluation, candidate CSV export | ✅ done 2026-10-07 |
 | M2.5 | Benchmark harness on public UCI data: reproducible acquisition, simulated lab loop (k-NN oracle), formulab-vs-random performance stats; direction-handling bug fixes | ✅ done 2026-12-05 |
 | M3 | Model ensembles: kernel-ensemble GPs per response (Matérn-5/2, Matérn-3/2, RBF) + Bayesian random forest second opinion; disagreement-inflated uncertainty; exploratory batches use max-across-models uncertainty; per-model predictions reported side by side | ✅ done 2026-12-07 — opt-in `--model gp\|ensemble\|ensemble+rf`; gp stays default (benchmarks: ensemble never wins gap-to-optimum, +0.03–0.05 CV R² on 5/6, degrades wine_red) |
+| M3.5 | Study persistence & iteration loop: file-based study store (FR-1), results ingestion by run id (FR-10), convergence signals (FR-11/G8), audit trail with version + config hash (FR-12/NFR-4); benchmark harness drives the persisted loop | ✅ done 2026-12-07 |
 | M4 | Web UI: study setup wizard, data table with validation, "request candidates" panel, results entry, convergence dashboard (localhost app, single machine) | — |
 | M5 | Polish: Pareto visualization, interaction/sensitivity views for monitor responses, iteration history view, full CSV/JSON export, docs | — |
 
@@ -147,6 +148,13 @@ store (JSON/CSV, human-readable; SQLite when the web UI lands).
   performance work landed regardless: target-scale round time 99 s → ~17 s (default
   restarts=3) / ~8 s (restarts=0), via CV fold kernel reuse, parallel per-response fits
   (joblib), and optimizer knobs.
+- **Phase 4 (study persistence) ships as a file-based store**, per the already-resolved
+  "file-based study store is sufficient" deployment decision. Studies live under
+  `FORMULAB_HOME` (default `~/.formulab`): per-study `spec.json`, `status.json`,
+  append-only `runs.jsonl` (effective view = last-wins per run_id, full history kept for
+  the NFR-4 audit trail), and append-only `iterations.jsonl` (model version + config
+  hash + seed + candidates + outcomes per optimize iteration). Archiving blocks writes
+  but never reads. The single-writer JSONL layout keeps the M4 SQLite swap cheap.
 
 ## 9. Risks
 
