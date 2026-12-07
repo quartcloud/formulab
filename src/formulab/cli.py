@@ -15,7 +15,11 @@ from formulab.constraints import ConstraintProfile
 from formulab.dataset import Dataset
 from formulab.encoding import Encoding
 from formulab.io import load_runs
-from formulab.model import fit_response_models
+from formulab.model import (
+    EnsembleModel,
+    fit_ensemble_response_models,
+    fit_response_models,
+)
 from formulab.spec import CategoricalSpec, PredictorSpec, ResponseSpec, StudySpec, SumGroup
 
 
@@ -64,7 +68,14 @@ def cmd_optimize(args: argparse.Namespace) -> int:
         X = enc.encode_batch(rows)
         if len(X):
             data[rname] = (X, y[keep].to_numpy(dtype=float))
-    models = fit_response_models(data, n_jobs=-1)
+    if args.model == "gp":
+        models = fit_response_models(data, n_jobs=-1, random_state=args.seed)
+    elif args.model == "ensemble":
+        models = fit_ensemble_response_models(data, n_jobs=-1, random_state=args.seed)
+    else:  # ensemble+rf
+        models = fit_ensemble_response_models(
+            data, include_rf=True, n_jobs=-1, random_state=args.seed
+        )
 
     profile = None
     if args.constraints:
@@ -109,14 +120,29 @@ def cmd_optimize(args: argparse.Namespace) -> int:
         n_explore=args.n_explore, rounding_increments=rounding, profile=profile,
     )
 
+    # Ensemble modes report per-member predictions side by side (M3): one
+    # {response}_mean__{family} / {response}_std__{family} column pair per
+    # member. gp mode keeps the M2 schema unchanged.
+    member_preds: dict[str, dict[str, tuple]] = {}
+    if cands and any(isinstance(m, EnsembleModel) for m in models.values()):
+        X_cand = enc.encode_batch([c.values for c in cands])
+        for rname, m in models.items():
+            if isinstance(m, EnsembleModel):
+                member_preds[rname] = {
+                    member.family: member.predict(X_cand) for member in m.members
+                }
 
     rows = []
-    for c in cands:
+    for i, c in enumerate(cands):
         row = {"run_id": c.run_id, "kind": c.kind, "score": round(c.score, 6)}
         row.update({name: value for name, value in c.values.items()})
         for rname, (mean, std) in c.predicted.items():
             row[f"{rname}_mean"] = round(mean, 6)
             row[f"{rname}_std"] = round(std, 6)
+        for rname, per_family in member_preds.items():
+            for family, (mean, std) in per_family.items():
+                row[f"{rname}_mean__{family}"] = round(float(mean[i]), 6)
+                row[f"{rname}_std__{family}"] = round(float(std[i]), 6)
         rows.append(row)
     out = pd.DataFrame(rows)
     out.to_csv(args.out, index=False)
@@ -144,6 +170,10 @@ def build_parser() -> argparse.ArgumentParser:
     opt.add_argument("--weights", default=None, help="comma-separated name=value response weight overrides for multi-objective scoring")
     opt.add_argument("--constraints", default=None, help="JSON constraint profile: {name, predictor_min/max, group_max, response_min/max}")
     opt.add_argument("--rounding", default=None, help="JSON dict of predictor -> practical increment for lab rounding")
+    opt.add_argument("--model", choices=("gp", "ensemble", "ensemble+rf"), default="gp",
+                     help="surrogate model: gp (default, single Matern-5/2 GP per response), "
+                          "ensemble (Matern-5/2 + Matern-3/2 + RBF kernel ensemble), "
+                          "ensemble+rf (kernel ensemble + random-forest second opinion)")
     opt.add_argument("--out", required=True, help="output CSV path for candidates")
     opt.set_defaults(func=cmd_optimize)
 

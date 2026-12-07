@@ -71,7 +71,9 @@ def test_ensemble_mean_is_weighted_average():
     mean, std = ens.predict(Xq)
     # weights normalize to [2/3, 1/3] -> mean = 2/3*1 + 1/3*3 = 5/3
     assert np.allclose(mean, 5.0 / 3.0)
-    assert np.allclose(std, 0.0)  # both members deterministic -> zero variance
+    # member stds are zero, but lambda=1 still inflates by disagreement:
+    # 2/3*(1-5/3)^2 + 1/3*(3-5/3)^2 = 8/27 + 16/27 = 8/9
+    assert np.allclose(std, np.sqrt(8.0 / 9.0))
 
 
 def test_ensemble_std_squared_formula():

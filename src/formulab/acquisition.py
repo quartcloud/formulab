@@ -2,19 +2,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 import numpy as np
 
 from formulab.candidates import expected_improvement  # noqa: F401  (re-exported)
-from formulab.model import ResponseModel
+from formulab.model import SurrogateModel
 from formulab.spec import ResponseSpec
 
 
-def _scale(model: ResponseModel) -> float:
+def _scale(model: SurrogateModel) -> float:
     ptp = float(np.ptp(model.y))
     return ptp if ptp > 1e-12 else 1.0
 
 
-def desirability(rspec: ResponseSpec, model: ResponseModel, mean: np.ndarray) -> np.ndarray:
+def desirability(rspec: ResponseSpec, model: SurrogateModel, mean: np.ndarray) -> np.ndarray:
     """Per-response desirability in [0, 1] from predicted means only.
 
     maximize/minimize: linear normalization against the observed data range.
@@ -43,7 +45,7 @@ def desirability(rspec: ResponseSpec, model: ResponseModel, mean: np.ndarray) ->
 
 
 def composite_desirability(
-    responses: list[ResponseSpec], models: dict[str, ResponseModel], Xq: np.ndarray
+    responses: list[ResponseSpec], models: Mapping[str, SurrogateModel], Xq: np.ndarray
 ) -> np.ndarray:
     """Weighted arithmetic mean of per-response desirabilities at query points.
 
@@ -65,7 +67,7 @@ def composite_desirability(
 
 def exploratory_score(
     responses: list[ResponseSpec],
-    models: dict[str, ResponseModel],
+    models: Mapping[str, SurrogateModel],
     Xq: np.ndarray,
     X_obs_enc: np.ndarray | None = None,
 ) -> np.ndarray:
@@ -75,14 +77,19 @@ def exploratory_score(
     kernel overconfident in data gaps (it assumes smoothness). The distance term
     (distance to nearest observation, in units of median NN spacing) guarantees
     that regions far from all data are always exploration-worthy.
+
+    For ensemble models the uncertainty term is the max across member stds
+    (``member_stds``): explore should chase regions where *any* member is
+    uncertain. Single-GP mode is unaffected (one member -> max is identity).
     """
     active = [r for r in responses if r.role == "optimize" and r.weight > 0]
     if not active:
         raise ValueError("no optimize-role responses with positive weight")
     out = np.zeros(len(Xq))
     for r in active:
-        _, std = models[r.name].predict(Xq)
-        out = np.maximum(out, std / _scale(models[r.name]))
+        model = models[r.name]
+        std = model.member_stds(Xq).max(axis=0)
+        out = np.maximum(out, std / _scale(model))
 
     if X_obs_enc is not None and len(X_obs_enc) >= 2:
         # median nearest-neighbor spacing of observations (standardized space)

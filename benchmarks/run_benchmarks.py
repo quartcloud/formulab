@@ -49,11 +49,14 @@ def global_best(name: str) -> tuple[float, float]:
     return best, float(col.max() - col.min())
 
 
-def run_one(name: str, method: str, seed: int) -> dict:
+def run_one(name: str, method: str, seed: int, model: str = "gp") -> dict:
     spec = bench.load_spec(name)
     df = bench.load_data(name)
     t0 = time.perf_counter()
-    stats = bench.simulate(spec, df, seed=seed, method=method, **PROTOCOL)
+    stats = bench.simulate(
+        spec, df, seed=seed, method=method,
+        model=model if method == "formulab" else "gp", **PROTOCOL,
+    )
     total_s = time.perf_counter() - t0
 
     gbest, grange = global_best(name)
@@ -76,6 +79,7 @@ def run_one(name: str, method: str, seed: int) -> dict:
     return {
         "dataset": name,
         "method": method,
+        "model": model if method == "formulab" else "-",
         "seed": seed,
         "n_predictors": len(spec.predictors),
         "n_responses": len(spec.response_names),
@@ -94,32 +98,38 @@ def run_one(name: str, method: str, seed: int) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--seeds", type=int, default=3, help="seeds per dataset x method")
+    ap.add_argument("--seeds", type=int, default=3, help="seeds per dataset x method x model")
     ap.add_argument("--datasets", nargs="*", default=list(bench.BENCHMARK_NAMES))
+    ap.add_argument("--models", nargs="+", default=["gp"],
+                    choices=["gp", "ensemble", "ensemble+rf"],
+                    help="surrogate model(s) to benchmark (formulab method only)")
+    ap.add_argument("--suffix", default="", help="output filename suffix, e.g. _m3")
     args = ap.parse_args()
 
     RESULTS.mkdir(parents=True, exist_ok=True)
     rows = []
     for name in args.datasets:
         for method in ("formulab", "random"):
-            for seed in range(args.seeds):
-                row = run_one(name, method, seed)
-                rows.append(row)
-                print(
-                    f"{name:18s} {method:9s} seed={seed}  "
-                    f"final={row['final_best']:.4g} (gap {row['final_gap_pct']:.2f}%)  "
-                    f"r90={row['rounds_to_90pct']} r95={row['rounds_to_95pct']}  "
-                    f"round={row['mean_round_s']:.2f}s  cvR2={row['final_cv_r2']:.3f}"
-                )
+            models = args.models if method == "formulab" else ["-"]
+            for model in models:
+                for seed in range(args.seeds):
+                    row = run_one(name, method, seed, model)
+                    rows.append(row)
+                    print(
+                        f"{name:18s} {method:9s} model={model:12s} seed={seed}  "
+                        f"final={row['final_best']:.4g} (gap {row['final_gap_pct']:.2f}%)  "
+                        f"r90={row['rounds_to_90pct']} r95={row['rounds_to_95pct']}  "
+                        f"round={row['mean_round_s']:.2f}s  cvR2={row['final_cv_r2']:.3f}"
+                    )
 
-    out = RESULTS / "results.csv"
+    out = RESULTS / f"results{args.suffix}.csv"
     pd.DataFrame(rows).to_csv(out, index=False)
     print(f"\nwrote {out} ({len(rows)} runs)")
 
-    # Aggregate summary: formulab vs random per dataset
+    # Aggregate summary: dataset x method x model
     df = pd.DataFrame(rows)
     agg = (
-        df.groupby(["dataset", "method"])
+        df.groupby(["dataset", "method", "model"])
         .agg(
             final_best=("final_best", "mean"),
             gap_pct=("final_gap_pct", "mean"),
@@ -132,7 +142,7 @@ def main() -> None:
     )
     print("\n=== summary (mean over seeds) ===")
     print(agg.to_string(index=False))
-    agg.to_csv(RESULTS / "summary.csv", index=False)
+    agg.to_csv(RESULTS / f"summary{args.suffix}.csv", index=False)
 
 
 if __name__ == "__main__":

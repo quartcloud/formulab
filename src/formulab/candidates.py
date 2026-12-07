@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -10,7 +11,7 @@ from scipy.stats import norm
 from formulab.constraints import ConstraintProfile
 from formulab.dataset import Dataset
 from formulab.encoding import Encoding
-from formulab.model import ResponseModel
+from formulab.model import SurrogateModel
 from formulab.spec import PredictorSpec, StudySpec
 
 
@@ -120,7 +121,7 @@ def round_to_increments(
 def generate_candidates(
     spec: StudySpec,
     dataset: Dataset,
-    models: dict[str, ResponseModel],
+    models: Mapping[str, SurrogateModel],
     n: int = 3,
     seed: int = 0,
     target: str | None = None,

@@ -33,7 +33,7 @@ from formulab.candidates import generate_candidates, sample_feasible_points
 from formulab.cli import spec_from_dict
 from formulab.dataset import Dataset, Run
 from formulab.encoding import Encoding
-from formulab.model import fit_response_models
+from formulab.model import fit_ensemble_response_models, fit_response_models
 from formulab.spec import PredictorSpec, ResponseSpec, StudySpec
 
 BENCH_DIR = Path(__file__).resolve().parents[2] / "benchmarks"
@@ -170,14 +170,20 @@ def simulate(
     seed: int = 0,
     oracle_k: int = 5,
     method: str = "formulab",
+    model: str = "gp",
 ) -> list[RoundStat]:
     """Run the simulated lab loop; return per-round statistics.
 
     ``method="formulab"`` uses the optimizer; ``method="random"`` samples
     uniformly feasible candidates under the identical protocol.
+    ``model="gp"`` fits one Matern-5/2 GP per response; ``model="ensemble"``
+    fits a kernel-family ensemble (M3); ``model="ensemble+rf"`` adds a
+    random-forest second opinion.
     """
     if method not in ("formulab", "random"):
         raise ValueError(f"unknown method {method!r}")
+    if model not in ("gp", "ensemble", "ensemble+rf"):
+        raise ValueError(f"unknown model {model!r} (expected gp, ensemble, or ensemble+rf)")
 
     rng = np.random.default_rng(seed)
     ds = Dataset(spec)
@@ -209,7 +215,14 @@ def simulate(
                 X = enc.encode_batch(rows)
                 if len(X):
                     data[rname] = (X, y[keep].to_numpy(dtype=float))
-            models = fit_response_models(data, random_state=seed + rnd, n_jobs=-1)
+            if model == "gp":
+                models = fit_response_models(data, random_state=seed + rnd, n_jobs=-1)
+            elif model == "ensemble":
+                models = fit_ensemble_response_models(data, random_state=seed + rnd, n_jobs=-1)
+            else:  # ensemble+rf
+                models = fit_ensemble_response_models(
+                    data, random_state=seed + rnd, include_rf=True, n_jobs=-1
+                )
             cands = generate_candidates(
                 spec, ds, models, n=n_optimal, n_explore=n_explore,
                 seed=seed + rnd, encoding=enc,
