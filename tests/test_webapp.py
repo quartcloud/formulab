@@ -2,9 +2,10 @@
 
 The app (src/formulab/webapp.py) is a pure UI layer over the existing engine
 seams: formulab.cli's optimize path and formulab.store. These tests pin the
-widget contract (stable keys) and the first-iteration behaviors: boot with no
-studies, create a study, request a candidate batch, ingest results, view
-convergence, archived = read-only.
+widget contract (stable keys) and the behaviors: boot with no studies, create
+a study, request a candidate batch, ingest results, view convergence, archived
+= read-only, seed-data upload, the Workflow splash landing page, and help
+tooltips on every input widget.
 
 Store-level archive enforcement is already covered by tests/test_store.py;
 here we assert the UI surfaces it (warning banner, disabled controls).
@@ -44,7 +45,33 @@ RUNS_CSV = (
     "r6,6.0,3.5,6.0\n"
 )
 
-PAGES = ["Overview", "New study", "Data", "Request candidates", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Request candidates", "Ingest results"]
+
+SEED_NO_RUNID_CSV = "x1,x2,y\n1.0,1.0,2.0\n2.0,2.0,3.5\n3.0,1.5,3.0\n"
+
+# input widgets that must carry a help tooltip (syntax/format guidance)
+HELPED_WIDGETS = {
+    "New study": ["new-study-name", "new-study-spec-file", "new-study-spec"],
+    "Seed data": ["seed-file", "seed-csv"],
+    "Request candidates": [
+        "req-n", "req-seed", "req-n-explore", "req-model",
+        "req-target", "req-weights", "req-constraints", "req-rounding",
+        "req-no-warm-start",
+    ],
+    "Ingest results": ["ingest-file", "ingest-csv"],
+}
+
+
+def widget_help(at: AppTest) -> dict:
+    """key -> help tooltip text for every input widget on the current page."""
+    out = {}
+    for coll in (
+        at.text_input, at.text_area, at.number_input, at.selectbox,
+        at.file_uploader, at.checkbox,
+    ):
+        for w in coll:
+            out[w.key] = getattr(w.proto, "help", "")
+    return out
 
 
 @pytest.fixture()
@@ -96,7 +123,10 @@ def seed_runs(name: str = "demo") -> None:
 
 def all_text(at: AppTest) -> str:
     parts = []
-    for coll in (at.markdown, at.caption, at.info, at.warning, at.success, at.error):
+    for coll in (
+        at.markdown, at.caption, at.info, at.warning, at.success, at.error,
+        at.header, at.subheader,
+    ):
         parts.extend(str(e.value) for e in coll)
     return " ".join(parts)
 
@@ -267,3 +297,109 @@ def test_overview_renders_categorical_predictor(home):
     )
     assert pred_table is not None
     assert set(pred_table["name"]) >= {"x1", "material"}
+
+
+# --------------------------------------------------------------------------
+# workflow splash page (the app's front door)
+# --------------------------------------------------------------------------
+
+
+def test_workflow_splash_is_the_landing_page(home):
+    at = boot()
+    no_exception(at)
+    # boot lands on Workflow, not Overview
+    assert at.get_by_key("nav-page").value == "Workflow"
+    text = all_text(at)
+    for step in ("New study", "Seed data", "Request candidates", "Ingest results"):
+        assert step in text
+
+
+def test_workflow_page_is_reachable_from_nav(home):
+    make_study()
+    at = boot()
+    goto(at, "Workflow")
+    no_exception(at)
+    assert "Workflow" in all_text(at)
+
+
+# --------------------------------------------------------------------------
+# seed data page
+# --------------------------------------------------------------------------
+
+
+def test_seed_page_pastes_csv_end_to_end(home):
+    make_study()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Seed data")
+    at.get_by_key("seed-csv").set_value(SEED_NO_RUNID_CSV)
+    at.get_by_key("seed-submit").click()
+    at.run(timeout=300)
+    no_exception(at)
+    eff = store.effective_runs("demo")
+    assert {r.run_id for r in eff} == {"s00000", "s00001", "s00002"}
+    assert any("3" in str(e.value) for e in at.success)
+
+
+def test_seed_page_uploads_csv_file(home):
+    make_study()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Seed data")
+    at.get_by_key("seed-file").set_value(
+        [("seed.csv", SEED_NO_RUNID_CSV.encode(), "text/csv")]
+    )
+    at.get_by_key("seed-submit").click()
+    at.run(timeout=300)
+    no_exception(at)
+    eff = store.effective_runs("demo")
+    assert len(eff) == 3
+
+
+def test_seed_page_rejects_invalid_rows_without_writing(home):
+    make_study()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Seed data")
+    # x1 = 99.0 is out of bounds [0, 10]
+    at.get_by_key("seed-csv").set_value("x1,x2,y\n99.0,1.0,2.0\n")
+    at.get_by_key("seed-submit").click()
+    at.run(timeout=300)
+    no_exception(at)  # the app surfaces the error, it does not crash
+    assert len(at.error) >= 1
+    assert len(store.effective_runs("demo")) == 0
+
+
+def test_seed_page_is_readonly_for_archived_study(home):
+    make_study()
+    store.archive_study("demo")
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Seed data")
+    no_exception(at)
+    assert "archived" in all_text(at).lower()
+    assert len(store.effective_runs("demo")) == 0
+
+
+def test_seed_page_shows_onboarding_when_no_studies(home):
+    at = boot()
+    goto(at, "Seed data")
+    no_exception(at)
+    assert "No studies" in all_text(at)
+
+
+# --------------------------------------------------------------------------
+# help tooltips (syntax/format guidance on every input widget)
+# --------------------------------------------------------------------------
+
+
+def test_every_input_widget_has_a_help_tooltip(home):
+    make_study()
+    at = boot()
+    for page, keys in HELPED_WIDGETS.items():
+        goto(at, page)
+        no_exception(at)
+        help_map = widget_help(at)
+        for key in keys:
+            assert key in help_map, f"{key} missing on page {page!r}"
+            assert help_map[key].strip(), f"{key} on {page!r} has no help text"
