@@ -250,20 +250,31 @@ def main() -> None:
             {"pool_method": "sobol", "refine_top_k": 3, "warm_start": False},
             {"pool_method": "sobol", "refine_top_k": 3, "warm_start": True},
         ]
-        rows = []
+        # Crash-resilience: append each dataset's rows as they complete and
+        # skip datasets already complete on disk (OOM kill loses only the
+        # dataset in flight, not the whole grid).
+        expected = len(configs) * args.seeds
+        completed = _completed_datasets(args.suffix, expected)
+        if completed:
+            print(f"resume: skipping {len(completed)} complete dataset(s): {sorted(completed)}", flush=True)
+        rows = _read_results(args.suffix)
         failures: list[tuple[str, str]] = []
         for name in args.datasets:
+            if name in completed:
+                continue
             try:
+                ds_rows: list[dict] = []
                 for cfg in configs:
                     for seed in range(args.seeds):
                         row = run_one(name, "formulab", seed, model="gp", **cfg)
-                        rows.append(row)
+                        ds_rows.append(row)
                         print(
                             f"{name:18s} pool={cfg['pool_method']:7s} "
                             f"refine={cfg['refine_top_k']} warm={cfg['warm_start']!s:5s} seed={seed}  "
                             f"final={row['final_best']:.4g} (gap {row['final_gap_pct']:.2f}%)  "
                             f"round={row['mean_round_s']:.2f}s"
                         )
+                _append_results(ds_rows, args.suffix)
             except Exception as exc:  # noqa: BLE001 - benchmark harness: one bad
                 failures.append((name, repr(exc)))  # dataset must not kill grid
                 print(f"{name:18s} FAILED: {exc!r}", flush=True)
@@ -303,6 +314,39 @@ def main() -> None:
                     )
 
     _write_and_summarize(rows, args.suffix)
+
+
+def _append_results(rows: list[dict], suffix: str) -> None:
+    """Durability: append one finished dataset's rows to results{suffix}.csv.
+
+    The 4 GB box OOM-killed the first full-MTR grid at 192/288 runs with
+    every result held in memory; appending per dataset bounds the loss to
+    the dataset in flight.
+    """
+    if not rows:
+        return
+    out = RESULTS / f"results{suffix}.csv"
+    pd.DataFrame(rows).to_csv(out, mode="a", header=not out.exists(), index=False)
+
+
+def _read_results(suffix: str) -> list[dict]:
+    out = RESULTS / f"results{suffix}.csv"
+    if not out.exists() or out.stat().st_size == 0:
+        return []
+    return pd.read_csv(out).to_dict("records")
+
+
+def _completed_datasets(suffix: str, expected: int) -> set[str]:
+    """Datasets whose on-disk row count is >= expected (resume support).
+
+    Resume assumes a fixed protocol per suffix (same configs x seeds);
+    use a new suffix to change the protocol.
+    """
+    out = RESULTS / f"results{suffix}.csv"
+    if not out.exists() or out.stat().st_size == 0:
+        return set()
+    counts = pd.read_csv(out).groupby("dataset").size()
+    return {str(name) for name, n in counts.items() if int(n) >= expected}
 
 
 def _write_and_summarize(rows: list[dict], suffix: str) -> None:
