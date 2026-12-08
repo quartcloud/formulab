@@ -495,7 +495,11 @@ def _refine_optimal(
 
         new_vals: dict[str, float | str] = dict(cat_fixed)
         for jj, nm in enumerate(cont):
-            new_vals[nm] = float(lo[jj] + U_ref[jj] * spans[jj])
+            # Clip the decode: lo + u*(hi-lo) at u==1.0 does not reproduce hi
+            # exactly in float64 (e.g. 46.807 + (234.821-46.807) =
+            # 234.82100000000003), which would violate the Dataset bounds
+            # contract. Refined values must stay within [min, max].
+            new_vals[nm] = float(np.clip(lo[jj] + U_ref[jj] * spans[jj], lo[jj], hi[jj]))
         X_new = encoding.encode_batch([new_vals])
         if single_objective:
             means, stds = models[target].predict(X_new)

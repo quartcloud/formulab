@@ -21,12 +21,25 @@ from __future__ import annotations
 import argparse
 import os
 import time
+import warnings
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.exceptions import ConvergenceWarning
 
 from formulab import benchmarks as bench
+
+# sklearn GP fits on high-dimensional sets (e.g. scm1d: 280 predictors) emit
+# thousands of ConvergenceWarnings per run; unfiltered they drown the run log
+# (217 MB observed on the 2026-12-08 MTR grid). They carry no signal for
+# benchmarking. The fits run in joblib/loky workers (n_jobs=-1), which are
+# fresh interpreters with default filters — PYTHONWARNINGS is the only
+# mechanism that reaches them, and the -W parser rejects dotted category
+# names ("invalid module name"), so workers ignore everything while the
+# parent filters precisely by category.
+os.environ.setdefault("PYTHONWARNINGS", "ignore")
+warnings.filterwarnings("ignore", category=ConvergenceWarning)
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
@@ -238,18 +251,25 @@ def main() -> None:
             {"pool_method": "sobol", "refine_top_k": 3, "warm_start": True},
         ]
         rows = []
+        failures: list[tuple[str, str]] = []
         for name in args.datasets:
-            for cfg in configs:
-                for seed in range(args.seeds):
-                    row = run_one(name, "formulab", seed, model="gp", **cfg)
-                    rows.append(row)
-                    print(
-                        f"{name:18s} pool={cfg['pool_method']:7s} "
-                        f"refine={cfg['refine_top_k']} warm={cfg['warm_start']!s:5s} seed={seed}  "
-                        f"final={row['final_best']:.4g} (gap {row['final_gap_pct']:.2f}%)  "
-                        f"round={row['mean_round_s']:.2f}s"
-                    )
+            try:
+                for cfg in configs:
+                    for seed in range(args.seeds):
+                        row = run_one(name, "formulab", seed, model="gp", **cfg)
+                        rows.append(row)
+                        print(
+                            f"{name:18s} pool={cfg['pool_method']:7s} "
+                            f"refine={cfg['refine_top_k']} warm={cfg['warm_start']!s:5s} seed={seed}  "
+                            f"final={row['final_best']:.4g} (gap {row['final_gap_pct']:.2f}%)  "
+                            f"round={row['mean_round_s']:.2f}s"
+                        )
+            except Exception as exc:  # noqa: BLE001 - benchmark harness: one bad
+                failures.append((name, repr(exc)))  # dataset must not kill grid
+                print(f"{name:18s} FAILED: {exc!r}", flush=True)
         _write_and_summarize(rows, args.suffix)
+        if failures:
+            print(f"\n{len(failures)} dataset(s) FAILED: {[n for n, _ in failures]}")
         return
 
     if args.loop:

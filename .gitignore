@@ -27,3 +27,4 @@ benchmarks/data/*.arff
 
 # benchmark study-loop store (run_benchmarks.py --loop)
 benchmarks/.formulab_home/
+benchmarks/results/run_log_mtr.txt
