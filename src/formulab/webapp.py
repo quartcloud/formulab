@@ -27,8 +27,50 @@ from formulab.cli import _cmd_optimize_study
 from formulab.convergence import convergence_report
 from formulab.spec import CategoricalSpec, spec_from_dict
 
-PAGES = ["Overview", "New study", "Data", "Request candidates", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Request candidates", "Ingest results"]
 MODELS = ["gp", "ensemble", "ensemble+rf"]
+
+# Syntax/format help copy (pinned by tests/test_webapp.py::test_every_input_widget_has_a_help_tooltip)
+HELP_SPEC = (
+    'StudySpec JSON: {"name": str, '
+    '"predictors": [{"name": str, "min": float, "max": float, "units"?: str} | '
+    '{"name": str, "levels": [str, ...], "ordered"?: bool}], '
+    '"responses": [{"name": str, "direction"?: "maximize"|"minimize"|"target", '
+    '"role"?: "optimize"|"monitor", "weight"?: float, "target"?: float, "band"?: float}], '
+    '"sum_groups"?: [{"name": str, "members": [str, ...], "cap": float}]. '
+    "Continuous predictors need min/max; categorical need levels; responses need a name."
+)
+HELP_SEED_CSV = (
+    "Seed CSV: one row per run. Must contain every predictor column from the study spec; "
+    "response columns are optional (empty cells mark the run failed); a run_id column is "
+    "optional — ids are generated as s00000, s00001, ... when absent. Extra columns are ignored."
+)
+HELP_INGEST_CSV = (
+    "Results CSV must include a run_id column matching requested candidates. Predictor columns "
+    "are optional (filled from study history); empty response cells mark the run failed."
+)
+HELP_WEIGHTS = (
+    "Comma-separated name=value pairs overriding response weights for multi-objective scoring, "
+    'e.g. yield=2,stability=1. Unknown response names raise an error.'
+)
+HELP_CONSTRAINTS = (
+    'Constraint profile JSON: {"name": str, "predictor_min": {predictor: value}, '
+    '"predictor_max": {predictor: value}, "group_max": {group: cap}, '
+    '"response_min": {response: value}, "response_max": {response: value}} — every map is '
+    "optional; unknown predictor/group names raise an error."
+)
+HELP_ROUNDING = (
+    'JSON dict of predictor -> practical increment, e.g. {"temp": 5.0} snaps candidates to '
+    "lab-feasible increments."
+)
+HELP_MODEL = (
+    "gp = Gaussian process per response (ARD Matérn-5/2, warm-startable). "
+    "ensemble = GP ensemble. ensemble+rf = ensemble including a random-forest member."
+)
+HELP_TARGET = (
+    "Response that drives the acquisition. (auto) = first optimize-role response; multiple "
+    "optimize responses are combined via their weights."
+)
 
 
 def main() -> None:
@@ -55,10 +97,14 @@ def main() -> None:
             st.session_state["flash"] = f"Archived study {selected.name!r}"
             st.rerun()
 
-    if page == "New study":
+    if page == "Workflow":
+        _page_workflow()
+    elif page == "New study":
         _page_new_study()
     elif page == "Overview":
         _page_overview(selected)
+    elif page == "Seed data":
+        _page_seed(selected)
     elif page == "Data":
         _page_data(selected)
     elif page == "Request candidates":
@@ -76,11 +122,46 @@ def _no_studies() -> None:
 # --------------------------------------------------------------------------- #
 
 
+def _page_workflow() -> None:
+    st.header("Workflow")
+    st.caption(
+        "FormuLab closes the loop between your experiment space and the surrogate model. "
+        "The cycle below repeats until the convergence report says **stable**."
+    )
+    steps = [
+        ("1. New study", "Define the experiment space: predictor bounds/levels, response directions, optional sum-group caps. Upload a spec JSON or paste one."),
+        ("2. Seed data", "Load your initial dataset — a CSV with one row per historical run. Run ids are generated (or taken from the file) and every row is validated against the spec."),
+        ("3. Request candidates", "The engine fits a surrogate (GP or ensemble) and proposes the next batch: optimal + optional exploratory points. Download the batch CSV."),
+        ("4. Run in the lab", "Execute the batch and record outcomes — including failures (empty response cells are kept for the audit trail)."),
+        ("5. Ingest results", "Upload results matched by run_id. Superseded runs are retained; the effective view is last-wins."),
+        ("6. Overview", "Watch convergence: best observed, stability streak, trajectory. Repeat 3–5 until stable."),
+    ]
+    for title, body in steps:
+        st.markdown(f"**{title}** — {body}")
+    st.caption("Every input on every page carries a help tooltip (?) with its exact syntax.")
+    if not store.list_studies():
+        _no_studies()
+
+
 def _page_new_study() -> None:
     st.header("New study")
-    name = st.text_input("Study name", key="new-study-name")
-    uploaded = st.file_uploader("Spec JSON file", type=["json"], key="new-study-spec-file")
-    spec_text = st.text_area("Spec JSON", key="new-study-spec", height=240)
+    name = st.text_input(
+        "Study name",
+        key="new-study-name",
+        help="Unique key for this study (no path separators). Used as the store directory name.",
+    )
+    uploaded = st.file_uploader(
+        "Spec JSON file",
+        type=["json"],
+        key="new-study-spec-file",
+        help="Upload a StudySpec JSON file. Shape: " + HELP_SPEC,
+    )
+    spec_text = st.text_area(
+        "Spec JSON",
+        key="new-study-spec",
+        height=240,
+        help="Paste a StudySpec JSON document. Shape: " + HELP_SPEC,
+    )
     if uploaded is not None:
         spec_text = uploaded.getvalue().decode("utf-8")
 
@@ -200,8 +281,17 @@ def _page_request(summary) -> None:
         value=3,
         key="req-n",
         disabled=disabled,
+        help="How many optimal (acquisition-driven) candidates to generate this round.",
     )
-    seed = st.number_input("Seed", min_value=0, value=0, step=1, key="req-seed", disabled=disabled)
+    seed = st.number_input(
+        "Seed",
+        min_value=0,
+        value=0,
+        step=1,
+        key="req-seed",
+        disabled=disabled,
+        help="RNG seed for reproducible candidate generation. Same seed + same data = same batch.",
+    )
     n_explore = st.number_input(
         "Exploratory candidates",
         min_value=0,
@@ -209,12 +299,29 @@ def _page_request(summary) -> None:
         value=0,
         key="req-n-explore",
         disabled=disabled,
+        help="Extra uncertainty-driven (exploratory) candidates appended after the optimal batch.",
     )
-    model = st.selectbox("Surrogate model", MODELS, key="req-model", disabled=disabled)
+    model = st.selectbox(
+        "Surrogate model",
+        MODELS,
+        key="req-model",
+        disabled=disabled,
+        help=HELP_MODEL,
+    )
     target_opts = ["(auto)"] + [r.name for r in spec.responses if r.role == "optimize"]
-    target = st.selectbox("Target response", target_opts, key="req-target", disabled=disabled)
+    target = st.selectbox(
+        "Target response",
+        target_opts,
+        key="req-target",
+        disabled=disabled,
+        help=HELP_TARGET,
+    )
     weights = st.text_input(
-        "Weight overrides (name=value,name=value)", value="", key="req-weights", disabled=disabled
+        "Weight overrides (name=value,name=value)",
+        value="",
+        key="req-weights",
+        disabled=disabled,
+        help=HELP_WEIGHTS,
     )
     constraints = st.text_area(
         "Constraint profile JSON (optional)",
@@ -222,6 +329,7 @@ def _page_request(summary) -> None:
         key="req-constraints",
         height=96,
         disabled=disabled,
+        help=HELP_CONSTRAINTS,
     )
     rounding = st.text_area(
         "Rounding increments JSON (optional)",
@@ -229,12 +337,14 @@ def _page_request(summary) -> None:
         key="req-rounding",
         height=96,
         disabled=disabled,
+        help=HELP_ROUNDING,
     )
     no_warm = st.checkbox(
         "Cold start (ignore warm-start theta)",
         value=False,
         key="req-no-warm-start",
         disabled=disabled,
+        help="Force a cold start: ignore the GP hyperparameters (theta) recorded in the last iteration's audit trail.",
     )
 
     if st.button("Generate batch", key="req-generate", type="primary", disabled=disabled):
@@ -300,6 +410,57 @@ def _generate(
     st.rerun()
 
 
+def _page_seed(summary) -> None:
+    st.header("Seed data")
+    st.caption("Load an initial dataset into the selected study — one row per historical run.")
+    if summary is None:
+        _no_studies()
+        return
+    name = summary.name
+    if summary.archived:
+        st.warning(f"Study {name!r} is archived — read-only.")
+        return
+
+    uploaded = st.file_uploader(
+        "Seed CSV file",
+        type=["csv"],
+        key="seed-file",
+        help=HELP_SEED_CSV,
+    )
+    text = st.text_area(
+        "…or paste CSV",
+        key="seed-csv",
+        height=200,
+        help=HELP_SEED_CSV,
+    )
+    if st.button("Seed study", key="seed-submit", type="primary"):
+        if uploaded is not None:
+            content = uploaded.getvalue()
+        else:
+            content = (text or "").encode("utf-8")
+        if not content.strip():
+            st.error("Nothing to seed: paste CSV or upload a file.")
+            return
+        fd, path = tempfile.mkstemp(prefix="formulab_seed_", suffix=".csv")
+        with os.fdopen(fd, "wb") as f:
+            f.write(content)
+        try:
+            s = store.seed_csv(name, path)
+        except (ValueError, KeyError, TypeError) as exc:
+            st.error(f"Seed failed: {exc}")
+            return
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+        st.session_state["flash"] = (
+            f"Seeded {s.n_appended} run(s) into {name!r}: "
+            f"{s.n_superseded} superseded, {s.n_failed} failed"
+        )
+        st.rerun()
+
+
 def _page_ingest(summary) -> None:
     st.header("Ingest results")
     if summary is None:
@@ -310,9 +471,17 @@ def _page_ingest(summary) -> None:
         st.warning(f"Study {name!r} is archived — read-only.")
         return
 
-    uploaded = st.file_uploader("Results CSV", type=["csv"], key="ingest-file")
+    uploaded = st.file_uploader(
+        "Results CSV",
+        type=["csv"],
+        key="ingest-file",
+        help=HELP_INGEST_CSV,
+    )
     text = st.text_area(
-        "…or paste CSV (must include a run_id column)", key="ingest-csv", height=200
+        "…or paste CSV (must include a run_id column)",
+        key="ingest-csv",
+        height=200,
+        help=HELP_INGEST_CSV,
     )
     if st.button("Ingest", key="ingest-submit", type="primary"):
         if uploaded is not None:

@@ -312,7 +312,6 @@ def seed_csv(name: str, path, id_prefix: str = "s") -> IngestSummary:
         raise ValueError(f"seed file not found: {p}")
     df = pd.read_csv(p, keep_default_na=True)
     spec = load_spec(name)
-    pnames = set(spec.predictor_names)
     missing = [c for c in spec.predictor_names if c not in df.columns]
     if missing:
         raise ValueError(f"seed CSV is missing predictor column(s): {missing}")
