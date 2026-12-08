@@ -216,7 +216,10 @@ commit lands.
 
 - **Phase 5 (M4): web UI** — Streamlit app over the study store
   (`src/formulab/webapp.py`). First iteration shipped 2026-12-08: study setup,
-  data table, candidate request, results ingest, convergence dashboard. Launch:
+  data table, candidate request, results ingest, convergence dashboard. Iteration
+  2 (2026-12-08): Workflow splash landing page, seed-data upload page
+  (`store.seed_csv` — run_id optional, validated, audited), and syntax/format
+  help tooltips on every input widget. Launch:
   `pip install -e ".[web]" && streamlit run src/formulab/webapp.py`.
 - **Per-study landscape probe (proposed, 2026-12-08):** the MO grid showed no
   problem-*shape* statistic predicts which search strategy wins — the deciding factor
