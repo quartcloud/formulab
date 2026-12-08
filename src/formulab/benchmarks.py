@@ -126,7 +126,7 @@ def knn_oracle(
     Distances are Euclidean in range-standardized encoded space (same space the
     candidate generator uses), so categorical level changes count as movement.
     """
-    X_all = enc.encode_batch(df.to_dict("records"))
+    X_all = enc.encode_frame(df)
     Xs_all, _ = _standardize(X_all)
     y_all = {name: df[name].to_numpy(dtype=float) for name in spec.response_names}
 
