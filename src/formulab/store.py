@@ -295,6 +295,60 @@ def ingest_csv(name: str, path) -> IngestSummary:
     )
 
 
+def seed_csv(name: str, path, id_prefix: str = "s") -> IngestSummary:
+    """Load an initial dataset (seed data) into a study.
+
+    Unlike :func:`ingest_csv` (which matches results against pending candidates
+    by run id), seed data is *new* initial data: every CSV row becomes a run.
+    The ``run_id`` column is optional — when absent, ids are generated as
+    ``{id_prefix}00000``… in file order; when present, they are used verbatim
+    (so re-seeding with known ids supersedes those runs).  All predictor columns
+    must be present and in bounds; extra columns are ignored.  Every row is
+    validated against the spec before anything is written (atomic).
+    """
+    require_active(name)
+    p = Path(path)
+    if not p.exists():
+        raise ValueError(f"seed file not found: {p}")
+    df = pd.read_csv(p, keep_default_na=True)
+    spec = load_spec(name)
+    pnames = set(spec.predictor_names)
+    missing = [c for c in spec.predictor_names if c not in df.columns]
+    if missing:
+        raise ValueError(f"seed CSV is missing predictor column(s): {missing}")
+
+    runs: list[Run] = []
+    for i, (_, row) in enumerate(df.iterrows()):
+        rid = str(row["run_id"]) if "run_id" in df.columns else f"{id_prefix}{i:05d}"
+        values: dict[str, float | str] = {}
+        for cname in spec.predictor_names:
+            p_spec = spec.predictor(cname)
+            v = row[cname]
+            values[cname] = str(v) if isinstance(p_spec, CategoricalSpec) else float(v)
+        responses: dict[str, float | None] = {}
+        for rname in spec.response_names:
+            if rname in df.columns:
+                v = row[rname]
+                responses[rname] = None if pd.isna(v) else float(v)
+            else:
+                responses[rname] = None
+        status = "completed" if any(v is not None for v in responses.values()) else "failed"
+        runs.append(Run(run_id=rid, values=values, responses=responses, status=status))
+
+    for run in runs:
+        validate_run(spec, run)
+
+    before = {r.run_id for r in effective_runs(name)}
+    with open(study_dir(name) / "runs.jsonl", "a") as f:
+        for run in runs:
+            f.write(_run_line(run, f"seed:{p.name}") + "\n")
+    return IngestSummary(
+        n_appended=len(runs),
+        n_superseded=sum(1 for run in runs if run.run_id in before),
+        n_failed=sum(1 for run in runs if not run.has_response_data()),
+    )
+
+
 # --------------------------------------------------------------------------- #
 # iterations (audit trail, NFR-4 / FR-12)
 # --------------------------------------------------------------------------- #
