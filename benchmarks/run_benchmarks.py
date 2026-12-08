@@ -50,6 +50,23 @@ def global_best(name: str) -> tuple[float, float]:
     return best, float(col.max() - col.min())
 
 
+def per_target_gbest(name: str) -> dict[str, float]:
+    """Dataset optimum (in each response's own direction) per optimize response.
+
+    Used for the multi-objective "full picture" metric: the mean of per-target
+    final gap % across ALL optimize responses, not just the primary one.
+    """
+    spec = bench.load_spec(name)
+    df = bench.load_data(name)
+    out: dict[str, float] = {}
+    for r in spec.responses:
+        if r.role != "optimize":
+            continue
+        col = df[r.name]
+        out[r.name] = float(col.max() if r.direction == "maximize" else col.min())
+    return out
+
+
 def run_one(
     name: str,
     method: str,
@@ -92,6 +109,14 @@ def run_one(
 
     final = stats[-1]
     cv = [s.cv_r2 for s in stats if s.cv_r2 is not None]
+    # Multi-objective "full picture": mean of per-target final gap % across all
+    # optimize responses (equals final_gap_pct for single-target datasets).
+    tgbest = per_target_gbest(name)
+    gaps_all = []
+    for rname, gbest_t in tgbest.items():
+        final_t = final.cumulative_best_all.get(rname, float("nan"))
+        if not np.isnan(final_t):
+            gaps_all.append(abs(final_t - gbest_t) / abs(gbest_t) * 100 if gbest_t else 0.0)
     return {
         "dataset": name,
         "method": method,
@@ -105,6 +130,7 @@ def run_one(
         "global_best": gbest,
         "final_best": final.cumulative_best,
         "final_gap_pct": abs(final.cumulative_best - gbest) / abs(gbest) * 100 if gbest else 0.0,
+        "mean_gap_pct_all": float(np.mean(gaps_all)) if gaps_all else 0.0,
         "rounds_to_90pct": reached(0.90),
         "rounds_to_95pct": reached(0.95),
         "mean_round_s": float(np.mean([s.wall_s for s in stats])),
@@ -256,14 +282,15 @@ def main() -> None:
                         f"round={row['mean_round_s']:.2f}s  cvR2={row['final_cv_r2']:.3f}"
                     )
 
-    out = RESULTS / f"results{args.suffix}.csv"
-    pd.DataFrame(rows).to_csv(out, index=False)
-    print(f"\nwrote {out} ({len(rows)} runs)")
-
     _write_and_summarize(rows, args.suffix)
 
 
 def _write_and_summarize(rows: list[dict], suffix: str) -> None:
+    # Raw per-run results first, then the aggregate summary.
+    out = RESULTS / f"results{suffix}.csv"
+    pd.DataFrame(rows).to_csv(out, index=False)
+    print(f"\nwrote {out} ({len(rows)} runs)")
+
     # Aggregate summary: dataset x method x model x Phase 4.5 knobs
     df = pd.DataFrame(rows)
     group_cols = ["dataset", "method", "model"]
@@ -274,6 +301,7 @@ def _write_and_summarize(rows: list[dict], suffix: str) -> None:
         .agg(
             final_best=("final_best", "mean"),
             gap_pct=("final_gap_pct", "mean"),
+            gap_all_pct=("mean_gap_pct_all", "mean"),
             r90=("rounds_to_90pct", lambda s: s.mean(skipna=True)),
             r95=("rounds_to_95pct", lambda s: s.mean(skipna=True)),
             round_s=("mean_round_s", "mean"),

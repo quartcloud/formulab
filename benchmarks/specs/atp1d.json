@@ -1,0 +1,1882 @@
+{
+  "name": "atp1d",
+  "predictors": [
+    {
+      "name": "departwb",
+      "min": 72.0,
+      "max": 233.0
+    },
+    {
+      "name": "fetchdays",
+      "min": 69.0,
+      "max": 144.0
+    },
+    {
+      "name": "fetchdow",
+      "min": 1.0,
+      "max": 7.0
+    },
+    {
+      "name": "dtd",
+      "min": 1.0,
+      "max": 92.0
+    },
+    {
+      "name": "ALLminpA",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "ALLminpAl1",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "ALLminpAl2",
+      "min": 199.0,
+      "max": 640.0
+    },
+    {
+      "name": "ALLminpAl7",
+      "min": 171.0,
+      "max": 456.0
+    },
+    {
+      "name": "ALLavgpA",
+      "min": 355.06,
+      "max": 1104.36
+    },
+    {
+      "name": "ALLavgpAl1",
+      "min": 355.06,
+      "max": 1023.44
+    },
+    {
+      "name": "ALLavgpAl2",
+      "min": 355.06,
+      "max": 914.99
+    },
+    {
+      "name": "ALLavgpAl7",
+      "min": 355.06,
+      "max": 668.2
+    },
+    {
+      "name": "ALLnumquotesA",
+      "min": 198.0,
+      "max": 2236.0
+    },
+    {
+      "name": "ALLnumquotesAl1",
+      "min": 198.0,
+      "max": 1225.0
+    },
+    {
+      "name": "ALLnumquotesAl2",
+      "min": 200.0,
+      "max": 1225.0
+    },
+    {
+      "name": "ALLnumquotesAl7",
+      "min": 247.0,
+      "max": 3573.0
+    },
+    {
+      "name": "ALLminp0",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "ALLminp0l1",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "ALLminp0l2",
+      "min": 199.0,
+      "max": 1187.0
+    },
+    {
+      "name": "ALLavgp0",
+      "min": 308.6,
+      "max": 1364.71
+    },
+    {
+      "name": "ALLavgp0l1",
+      "min": 308.6,
+      "max": 1362.72
+    },
+    {
+      "name": "ALLavgp0l2",
+      "min": 372.12,
+      "max": 1208.67
+    },
+    {
+      "name": "ALLnumquotes0",
+      "min": 3.0,
+      "max": 274.0
+    },
+    {
+      "name": "ALLnumquotes0l1",
+      "min": 3.0,
+      "max": 145.0
+    },
+    {
+      "name": "ALLnumquotes0l2",
+      "min": 17.0,
+      "max": 145.0
+    },
+    {
+      "name": "ALLminp2",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "ALLminp2l1",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "ALLminp2l2",
+      "min": 260.0,
+      "max": 959.0
+    },
+    {
+      "name": "ALLavgp2",
+      "min": 327.19,
+      "max": 1202.11
+    },
+    {
+      "name": "ALLavgp2l1",
+      "min": 327.19,
+      "max": 1194.09
+    },
+    {
+      "name": "ALLavgp2l2",
+      "min": 327.19,
+      "max": 1113.83
+    },
+    {
+      "name": "ALLnumquotes2",
+      "min": 22.0,
+      "max": 1194.0
+    },
+    {
+      "name": "ALLnumquotes2l1",
+      "min": 22.0,
+      "max": 745.0
+    },
+    {
+      "name": "ALLnumquotes2l2",
+      "min": 38.0,
+      "max": 745.0
+    },
+    {
+      "name": "ALLminp4",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "ALLminp4l1",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "ALLminp4l2",
+      "min": 218.0,
+      "max": 640.0
+    },
+    {
+      "name": "ALLavgp4",
+      "min": 346.0,
+      "max": 1040.81
+    },
+    {
+      "name": "ALLavgp4l1",
+      "min": 346.0,
+      "max": 930.38
+    },
+    {
+      "name": "ALLavgp4l2",
+      "min": 344.94,
+      "max": 876.45
+    },
+    {
+      "name": "ALLnumquotes4",
+      "min": 60.0,
+      "max": 1094.0
+    },
+    {
+      "name": "ALLnumquotes4l1",
+      "min": 60.0,
+      "max": 1094.0
+    },
+    {
+      "name": "ALLnumquotes4l2",
+      "min": 67.0,
+      "max": 1094.0
+    },
+    {
+      "name": "aAAminpA",
+      "min": 198.0,
+      "max": 873.0
+    },
+    {
+      "name": "aAAminpAl1",
+      "min": 198.0,
+      "max": 873.0
+    },
+    {
+      "name": "aAAminpAl2",
+      "min": 199.0,
+      "max": 780.0
+    },
+    {
+      "name": "aAAavgpA",
+      "min": 322.6,
+      "max": 1004.92
+    },
+    {
+      "name": "aAAavgpAl1",
+      "min": 322.6,
+      "max": 989.8
+    },
+    {
+      "name": "aAAavgpAl2",
+      "min": 322.6,
+      "max": 889.54
+    },
+    {
+      "name": "aAAnumquotesA",
+      "min": 50.0,
+      "max": 242.0
+    },
+    {
+      "name": "aAAnumquotesAl1",
+      "min": 50.0,
+      "max": 242.0
+    },
+    {
+      "name": "aAAminp0",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aAAminp0l1",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aAAminp0l2",
+      "min": 199.0,
+      "max": 1202.0
+    },
+    {
+      "name": "aAAavgp0",
+      "min": 249.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aAAavgp0l1",
+      "min": 249.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aAAavgp0l2",
+      "min": 249.0,
+      "max": 1202.0
+    },
+    {
+      "name": "aAAnumquotes0",
+      "min": 0.0,
+      "max": 28.0
+    },
+    {
+      "name": "aAAnumquotes0l1",
+      "min": 0.0,
+      "max": 16.0
+    },
+    {
+      "name": "aAAnumquotes0l2",
+      "min": 9.0,
+      "max": 16.0
+    },
+    {
+      "name": "aAAminp2",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aAAminp2l1",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aAAminp2l2",
+      "min": 260.0,
+      "max": 959.0
+    },
+    {
+      "name": "aAAavgp2",
+      "min": 357.24,
+      "max": 1227.0
+    },
+    {
+      "name": "aAAavgp2l1",
+      "min": 357.24,
+      "max": 1227.0
+    },
+    {
+      "name": "aAAavgp2l2",
+      "min": 357.24,
+      "max": 1075.0
+    },
+    {
+      "name": "aAAnumquotes2",
+      "min": 0.0,
+      "max": 64.0
+    },
+    {
+      "name": "aAAnumquotes2l1",
+      "min": 0.0,
+      "max": 36.0
+    },
+    {
+      "name": "aAAnumquotes2l2",
+      "min": 2.0,
+      "max": 36.0
+    },
+    {
+      "name": "aAAminp4",
+      "min": 198.0,
+      "max": 873.0
+    },
+    {
+      "name": "aAAminp4l1",
+      "min": 198.0,
+      "max": 873.0
+    },
+    {
+      "name": "aAAminp4l2",
+      "min": 243.0,
+      "max": 780.0
+    },
+    {
+      "name": "aAAavgp4",
+      "min": 329.3,
+      "max": 898.71
+    },
+    {
+      "name": "aAAavgp4l1",
+      "min": 329.3,
+      "max": 893.0
+    },
+    {
+      "name": "aAAavgp4l2",
+      "min": 329.3,
+      "max": 801.56
+    },
+    {
+      "name": "aAAnumquotes4",
+      "min": 0.0,
+      "max": 39.0
+    },
+    {
+      "name": "aAAnumquotes4l1",
+      "min": 0.0,
+      "max": 39.0
+    },
+    {
+      "name": "aAAnumquotes4l2",
+      "min": 0.0,
+      "max": 39.0
+    },
+    {
+      "name": "aCOminpA",
+      "min": 299.0,
+      "max": 973.0
+    },
+    {
+      "name": "aCOminpAl1",
+      "min": 299.0,
+      "max": 873.0
+    },
+    {
+      "name": "aCOminpAl2",
+      "min": 299.0,
+      "max": 779.0
+    },
+    {
+      "name": "aCOavgpA",
+      "min": 349.45,
+      "max": 1121.91
+    },
+    {
+      "name": "aCOavgpAl1",
+      "min": 349.45,
+      "max": 1031.87
+    },
+    {
+      "name": "aCOavgpAl2",
+      "min": 349.45,
+      "max": 989.12
+    },
+    {
+      "name": "aCOnumquotesA",
+      "min": 25.0,
+      "max": 581.0
+    },
+    {
+      "name": "aCOnumquotesAl1",
+      "min": 25.0,
+      "max": 581.0
+    },
+    {
+      "name": "aCOnumquotesAl2",
+      "min": 25.0,
+      "max": 581.0
+    },
+    {
+      "name": "aCOminp0",
+      "min": 299.0,
+      "max": 1419.0
+    },
+    {
+      "name": "aCOminp0l1",
+      "min": 299.0,
+      "max": 1419.0
+    },
+    {
+      "name": "aCOminp0l2",
+      "min": 299.0,
+      "max": 1257.0
+    },
+    {
+      "name": "aCOavgp0",
+      "min": 299.0,
+      "max": 1419.0
+    },
+    {
+      "name": "aCOavgp0l1",
+      "min": 299.0,
+      "max": 1419.0
+    },
+    {
+      "name": "aCOavgp0l2",
+      "min": 299.0,
+      "max": 1257.0
+    },
+    {
+      "name": "aCOnumquotes0",
+      "min": 1.0,
+      "max": 10.0
+    },
+    {
+      "name": "aCOnumquotes0l1",
+      "min": 1.0,
+      "max": 10.0
+    },
+    {
+      "name": "aCOnumquotes0l2",
+      "min": 2.0,
+      "max": 10.0
+    },
+    {
+      "name": "aCOminp2",
+      "min": 348.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aCOminp2l1",
+      "min": 348.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aCOminp2l2",
+      "min": 348.0,
+      "max": 987.0
+    },
+    {
+      "name": "aCOavgp2",
+      "min": 353.44,
+      "max": 1237.31
+    },
+    {
+      "name": "aCOavgp2l1",
+      "min": 353.44,
+      "max": 1219.23
+    },
+    {
+      "name": "aCOavgp2l2",
+      "min": 353.44,
+      "max": 1184.52
+    },
+    {
+      "name": "aCOnumquotes2",
+      "min": 20.0,
+      "max": 168.0
+    },
+    {
+      "name": "aCOnumquotes2l1",
+      "min": 20.0,
+      "max": 168.0
+    },
+    {
+      "name": "aCOnumquotes2l2",
+      "min": 20.0,
+      "max": 168.0
+    },
+    {
+      "name": "aCOminp4",
+      "min": 198.0,
+      "max": 973.0
+    },
+    {
+      "name": "aCOminp4l1",
+      "min": 198.0,
+      "max": 873.0
+    },
+    {
+      "name": "aCOminp4l2",
+      "min": 301.0,
+      "max": 779.0
+    },
+    {
+      "name": "aCOavgp4",
+      "min": 301.0,
+      "max": 1078.44
+    },
+    {
+      "name": "aCOavgp4l1",
+      "min": 301.0,
+      "max": 954.41
+    },
+    {
+      "name": "aCOavgp4l2",
+      "min": 301.0,
+      "max": 887.78
+    },
+    {
+      "name": "aCOnumquotes4",
+      "min": 0.0,
+      "max": 461.0
+    },
+    {
+      "name": "aCOnumquotes4l1",
+      "min": 0.0,
+      "max": 461.0
+    },
+    {
+      "name": "aCOnumquotes4l2",
+      "min": 1.0,
+      "max": 461.0
+    },
+    {
+      "name": "aDLminpA",
+      "min": 198.0,
+      "max": 1101.0
+    },
+    {
+      "name": "aDLminpAl1",
+      "min": 198.0,
+      "max": 1053.0
+    },
+    {
+      "name": "aDLminpAl2",
+      "min": 199.0,
+      "max": 953.0
+    },
+    {
+      "name": "aDLavgpA",
+      "min": 365.55,
+      "max": 1297.33
+    },
+    {
+      "name": "aDLavgpAl1",
+      "min": 365.55,
+      "max": 1296.57
+    },
+    {
+      "name": "aDLavgpAl2",
+      "min": 365.55,
+      "max": 1167.98
+    },
+    {
+      "name": "aDLnumquotesA",
+      "min": 42.0,
+      "max": 798.0
+    },
+    {
+      "name": "aDLnumquotesAl1",
+      "min": 42.0,
+      "max": 591.0
+    },
+    {
+      "name": "aDLnumquotesAl2",
+      "min": 42.0,
+      "max": 591.0
+    },
+    {
+      "name": "aDLminp0",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aDLminp0l1",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aDLminp0l2",
+      "min": 199.0,
+      "max": 1197.0
+    },
+    {
+      "name": "aDLavgp0",
+      "min": 308.6,
+      "max": 1358.09
+    },
+    {
+      "name": "aDLavgp0l1",
+      "min": 308.6,
+      "max": 1354.65
+    },
+    {
+      "name": "aDLavgp0l2",
+      "min": 369.25,
+      "max": 1200.75
+    },
+    {
+      "name": "aDLnumquotes0",
+      "min": 0.0,
+      "max": 180.0
+    },
+    {
+      "name": "aDLnumquotes0l1",
+      "min": 0.0,
+      "max": 105.0
+    },
+    {
+      "name": "aDLnumquotes0l2",
+      "min": 0.0,
+      "max": 105.0
+    },
+    {
+      "name": "aDLminp2",
+      "min": 290.0,
+      "max": 1171.0
+    },
+    {
+      "name": "aDLminp2l1",
+      "min": 290.0,
+      "max": 1171.0
+    },
+    {
+      "name": "aDLminp2l2",
+      "min": 290.0,
+      "max": 1033.0
+    },
+    {
+      "name": "aDLavgp2",
+      "min": 314.68,
+      "max": 1252.7
+    },
+    {
+      "name": "aDLavgp2l1",
+      "min": 314.68,
+      "max": 1217.93
+    },
+    {
+      "name": "aDLavgp2l2",
+      "min": 314.68,
+      "max": 1123.13
+    },
+    {
+      "name": "aDLnumquotes2",
+      "min": 0.0,
+      "max": 618.0
+    },
+    {
+      "name": "aDLnumquotes2l1",
+      "min": 0.0,
+      "max": 421.0
+    },
+    {
+      "name": "aDLnumquotes2l2",
+      "min": 0.0,
+      "max": 421.0
+    },
+    {
+      "name": "aDLminp4",
+      "min": 198.0,
+      "max": 1112.0
+    },
+    {
+      "name": "aDLminp4l1",
+      "min": 198.0,
+      "max": 1053.0
+    },
+    {
+      "name": "aDLminp4l2",
+      "min": 243.0,
+      "max": 953.0
+    },
+    {
+      "name": "aDLavgp4",
+      "min": 301.0,
+      "max": 1141.8
+    },
+    {
+      "name": "aDLavgp4l1",
+      "min": 301.0,
+      "max": 1076.75
+    },
+    {
+      "name": "aDLavgp4l2",
+      "min": 301.0,
+      "max": 998.5
+    },
+    {
+      "name": "aDLnumquotes4",
+      "min": 0.0,
+      "max": 148.0
+    },
+    {
+      "name": "aDLnumquotes4l1",
+      "min": 0.0,
+      "max": 155.0
+    },
+    {
+      "name": "aDLnumquotes4l2",
+      "min": 0.0,
+      "max": 155.0
+    },
+    {
+      "name": "aF9minpA",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "aF9minpAl1",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "aF9minpAl2",
+      "min": 248.0,
+      "max": 768.0
+    },
+    {
+      "name": "aF9avgpA",
+      "min": 279.22,
+      "max": 1104.36
+    },
+    {
+      "name": "aF9avgpAl1",
+      "min": 279.22,
+      "max": 1023.44
+    },
+    {
+      "name": "aF9avgpAl2",
+      "min": 289.49,
+      "max": 894.56
+    },
+    {
+      "name": "aF9numquotesA",
+      "min": 2.0,
+      "max": 1226.0
+    },
+    {
+      "name": "aF9numquotesAl1",
+      "min": 2.0,
+      "max": 1210.0
+    },
+    {
+      "name": "aF9numquotesAl2",
+      "min": 2.0,
+      "max": 1181.0
+    },
+    {
+      "name": "aF9minp0",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aF9minp0l1",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aF9minp0l2",
+      "min": 199.0,
+      "max": 1187.0
+    },
+    {
+      "name": "aF9avgp0",
+      "min": 308.6,
+      "max": 1364.71
+    },
+    {
+      "name": "aF9avgp0l1",
+      "min": 308.6,
+      "max": 1362.72
+    },
+    {
+      "name": "aF9avgp0l2",
+      "min": 372.12,
+      "max": 1208.67
+    },
+    {
+      "name": "aF9minp2",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aF9minp2l1",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aF9minp2l2",
+      "min": 260.0,
+      "max": 959.0
+    },
+    {
+      "name": "aF9avgp2",
+      "min": 327.19,
+      "max": 1202.11
+    },
+    {
+      "name": "aF9avgp2l1",
+      "min": 327.19,
+      "max": 1194.09
+    },
+    {
+      "name": "aF9avgp2l2",
+      "min": 327.19,
+      "max": 1113.83
+    },
+    {
+      "name": "aF9minp4",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "aF9minp4l1",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "aF9minp4l2",
+      "min": 248.0,
+      "max": 768.0
+    },
+    {
+      "name": "aF9avgp4",
+      "min": 279.22,
+      "max": 1040.81
+    },
+    {
+      "name": "aF9avgp4l1",
+      "min": 279.22,
+      "max": 930.38
+    },
+    {
+      "name": "aF9avgp4l2",
+      "min": 289.49,
+      "max": 838.5
+    },
+    {
+      "name": "aF9numquotes4",
+      "min": 0.0,
+      "max": 72.0
+    },
+    {
+      "name": "aF9numquotes4l1",
+      "min": 0.0,
+      "max": 46.0
+    },
+    {
+      "name": "aF9numquotes4l2",
+      "min": 0.0,
+      "max": 46.0
+    },
+    {
+      "name": "aFLminpA",
+      "min": 218.0,
+      "max": 794.0
+    },
+    {
+      "name": "aFLminpAl1",
+      "min": 218.0,
+      "max": 788.0
+    },
+    {
+      "name": "aFLminpAl2",
+      "min": 218.0,
+      "max": 685.0
+    },
+    {
+      "name": "aFLavgpA",
+      "min": 253.96,
+      "max": 882.09
+    },
+    {
+      "name": "aFLavgpAl1",
+      "min": 248.43,
+      "max": 843.35
+    },
+    {
+      "name": "aFLavgpAl2",
+      "min": 248.43,
+      "max": 782.17
+    },
+    {
+      "name": "aFLnumquotesA",
+      "min": 11.0,
+      "max": 112.0
+    },
+    {
+      "name": "aFLnumquotesAl1",
+      "min": 11.0,
+      "max": 100.0
+    },
+    {
+      "name": "aFLnumquotesAl2",
+      "min": 11.0,
+      "max": 100.0
+    },
+    {
+      "name": "aFLminp0",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aFLminp0l1",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aFLminp0l2",
+      "min": 199.0,
+      "max": 1187.0
+    },
+    {
+      "name": "aFLavgp0",
+      "min": 308.6,
+      "max": 1364.71
+    },
+    {
+      "name": "aFLavgp0l1",
+      "min": 308.6,
+      "max": 1362.72
+    },
+    {
+      "name": "aFLavgp0l2",
+      "min": 372.12,
+      "max": 1208.67
+    },
+    {
+      "name": "aFLminp2",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aFLminp2l1",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aFLminp2l2",
+      "min": 260.0,
+      "max": 959.0
+    },
+    {
+      "name": "aFLavgp2",
+      "min": 327.19,
+      "max": 1202.11
+    },
+    {
+      "name": "aFLavgp2l1",
+      "min": 327.19,
+      "max": 1194.09
+    },
+    {
+      "name": "aFLavgp2l2",
+      "min": 327.19,
+      "max": 1113.83
+    },
+    {
+      "name": "aFLminp4",
+      "min": 218.0,
+      "max": 794.0
+    },
+    {
+      "name": "aFLminp4l1",
+      "min": 218.0,
+      "max": 788.0
+    },
+    {
+      "name": "aFLminp4l2",
+      "min": 218.0,
+      "max": 685.0
+    },
+    {
+      "name": "aFLavgp4",
+      "min": 253.96,
+      "max": 882.09
+    },
+    {
+      "name": "aFLavgp4l1",
+      "min": 248.43,
+      "max": 843.35
+    },
+    {
+      "name": "aFLavgp4l2",
+      "min": 248.43,
+      "max": 782.17
+    },
+    {
+      "name": "aFLnumquotes4",
+      "min": 11.0,
+      "max": 112.0
+    },
+    {
+      "name": "aFLnumquotes4l1",
+      "min": 11.0,
+      "max": 100.0
+    },
+    {
+      "name": "aFLnumquotes4l2",
+      "min": 11.0,
+      "max": 100.0
+    },
+    {
+      "name": "aMULTminpA",
+      "min": 871.0,
+      "max": 2598.0
+    },
+    {
+      "name": "aMULTminpAl1",
+      "min": 871.0,
+      "max": 2598.0
+    },
+    {
+      "name": "aMULTminpAl2",
+      "min": 286.0,
+      "max": 2422.0
+    },
+    {
+      "name": "aMULTavgpA",
+      "min": 871.0,
+      "max": 2800.67
+    },
+    {
+      "name": "aMULTavgpAl1",
+      "min": 871.0,
+      "max": 2800.67
+    },
+    {
+      "name": "aMULTavgpAl2",
+      "min": 419.84,
+      "max": 2542.33
+    },
+    {
+      "name": "aMULTnumquotesA",
+      "min": 1.0,
+      "max": 26.0
+    },
+    {
+      "name": "aMULTnumquotesAl1",
+      "min": 1.0,
+      "max": 13.0
+    },
+    {
+      "name": "aMULTnumquotesAl2",
+      "min": 1.0,
+      "max": 445.0
+    },
+    {
+      "name": "aMULTminp0",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aMULTminp0l1",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aMULTminp0l2",
+      "min": 199.0,
+      "max": 1187.0
+    },
+    {
+      "name": "aMULTavgp0",
+      "min": 308.6,
+      "max": 1364.71
+    },
+    {
+      "name": "aMULTavgp0l1",
+      "min": 308.6,
+      "max": 1362.72
+    },
+    {
+      "name": "aMULTavgp0l2",
+      "min": 372.12,
+      "max": 1208.67
+    },
+    {
+      "name": "aMULTminp2",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aMULTminp2l1",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aMULTminp2l2",
+      "min": 260.0,
+      "max": 959.0
+    },
+    {
+      "name": "aMULTavgp2",
+      "min": 327.19,
+      "max": 1202.11
+    },
+    {
+      "name": "aMULTavgp2l1",
+      "min": 327.19,
+      "max": 1194.09
+    },
+    {
+      "name": "aMULTavgp2l2",
+      "min": 327.19,
+      "max": 1113.83
+    },
+    {
+      "name": "aMULTminp4",
+      "min": 871.0,
+      "max": 2598.0
+    },
+    {
+      "name": "aMULTminp4l1",
+      "min": 871.0,
+      "max": 2598.0
+    },
+    {
+      "name": "aMULTminp4l2",
+      "min": 286.0,
+      "max": 2422.0
+    },
+    {
+      "name": "aMULTavgp4",
+      "min": 871.0,
+      "max": 2800.67
+    },
+    {
+      "name": "aMULTavgp4l1",
+      "min": 871.0,
+      "max": 2800.67
+    },
+    {
+      "name": "aMULTavgp4l2",
+      "min": 344.94,
+      "max": 2542.33
+    },
+    {
+      "name": "aMULTnumquotes4",
+      "min": 1.0,
+      "max": 26.0
+    },
+    {
+      "name": "aMULTnumquotes4l1",
+      "min": 1.0,
+      "max": 13.0
+    },
+    {
+      "name": "aMULTnumquotes4l2",
+      "min": 0.0,
+      "max": 13.0
+    },
+    {
+      "name": "aSYminpA",
+      "min": 279.0,
+      "max": 1019.0
+    },
+    {
+      "name": "aSYminpAl1",
+      "min": 279.0,
+      "max": 1019.0
+    },
+    {
+      "name": "aSYminpAl2",
+      "min": 279.0,
+      "max": 1019.0
+    },
+    {
+      "name": "aSYavgpA",
+      "min": 279.0,
+      "max": 1023.44
+    },
+    {
+      "name": "aSYavgpAl1",
+      "min": 279.0,
+      "max": 1023.44
+    },
+    {
+      "name": "aSYavgpAl2",
+      "min": 279.0,
+      "max": 1019.0
+    },
+    {
+      "name": "aSYnumquotesA",
+      "min": 1.0,
+      "max": 1196.0
+    },
+    {
+      "name": "aSYnumquotesAl1",
+      "min": 1.0,
+      "max": 1196.0
+    },
+    {
+      "name": "aSYnumquotesAl2",
+      "min": 1.0,
+      "max": 1178.0
+    },
+    {
+      "name": "aSYminp0",
+      "min": 279.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aSYminp0l1",
+      "min": 279.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aSYminp0l2",
+      "min": 279.0,
+      "max": 1187.0
+    },
+    {
+      "name": "aSYavgp0",
+      "min": 279.0,
+      "max": 1364.71
+    },
+    {
+      "name": "aSYavgp0l1",
+      "min": 279.0,
+      "max": 1362.72
+    },
+    {
+      "name": "aSYavgp0l2",
+      "min": 279.0,
+      "max": 1208.67
+    },
+    {
+      "name": "aSYnumquotes0",
+      "min": 0.0,
+      "max": 8.0
+    },
+    {
+      "name": "aSYnumquotes0l1",
+      "min": 0.0,
+      "max": 4.0
+    },
+    {
+      "name": "aSYnumquotes0l2",
+      "min": 0.0,
+      "max": 4.0
+    },
+    {
+      "name": "aSYminp2",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aSYminp2l1",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aSYminp2l2",
+      "min": 260.0,
+      "max": 959.0
+    },
+    {
+      "name": "aSYavgp2",
+      "min": 327.19,
+      "max": 1202.11
+    },
+    {
+      "name": "aSYavgp2l1",
+      "min": 327.19,
+      "max": 1194.09
+    },
+    {
+      "name": "aSYavgp2l2",
+      "min": 327.19,
+      "max": 1113.83
+    },
+    {
+      "name": "aSYminp4",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "aSYminp4l1",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "aSYminp4l2",
+      "min": 218.0,
+      "max": 640.0
+    },
+    {
+      "name": "aSYavgp4",
+      "min": 346.0,
+      "max": 1040.81
+    },
+    {
+      "name": "aSYavgp4l1",
+      "min": 346.0,
+      "max": 930.38
+    },
+    {
+      "name": "aSYavgp4l2",
+      "min": 344.94,
+      "max": 876.45
+    },
+    {
+      "name": "aUAminpA",
+      "min": 278.0,
+      "max": 1088.0
+    },
+    {
+      "name": "aUAminpAl1",
+      "min": 278.0,
+      "max": 879.0
+    },
+    {
+      "name": "aUAminpAl2",
+      "min": 278.0,
+      "max": 779.0
+    },
+    {
+      "name": "aUAavgpA",
+      "min": 315.78,
+      "max": 1204.95
+    },
+    {
+      "name": "aUAavgpAl1",
+      "min": 315.78,
+      "max": 965.78
+    },
+    {
+      "name": "aUAavgpAl2",
+      "min": 315.78,
+      "max": 896.09
+    },
+    {
+      "name": "aUAnumquotesA",
+      "min": 18.0,
+      "max": 916.0
+    },
+    {
+      "name": "aUAnumquotesAl1",
+      "min": 18.0,
+      "max": 586.0
+    },
+    {
+      "name": "aUAnumquotesAl2",
+      "min": 27.0,
+      "max": 586.0
+    },
+    {
+      "name": "aUAminp0",
+      "min": 299.0,
+      "max": 1419.0
+    },
+    {
+      "name": "aUAminp0l1",
+      "min": 299.0,
+      "max": 1419.0
+    },
+    {
+      "name": "aUAminp0l2",
+      "min": 299.0,
+      "max": 1257.0
+    },
+    {
+      "name": "aUAavgp0",
+      "min": 299.0,
+      "max": 1419.0
+    },
+    {
+      "name": "aUAavgp0l1",
+      "min": 299.0,
+      "max": 1419.0
+    },
+    {
+      "name": "aUAavgp0l2",
+      "min": 299.0,
+      "max": 1257.0
+    },
+    {
+      "name": "aUAnumquotes0",
+      "min": 1.0,
+      "max": 50.0
+    },
+    {
+      "name": "aUAnumquotes0l1",
+      "min": 1.0,
+      "max": 25.0
+    },
+    {
+      "name": "aUAnumquotes0l2",
+      "min": 1.0,
+      "max": 25.0
+    },
+    {
+      "name": "aUAminp2",
+      "min": 278.0,
+      "max": 1249.0
+    },
+    {
+      "name": "aUAminp2l1",
+      "min": 278.0,
+      "max": 1249.0
+    },
+    {
+      "name": "aUAminp2l2",
+      "min": 278.0,
+      "max": 987.0
+    },
+    {
+      "name": "aUAavgp2",
+      "min": 319.22,
+      "max": 1249.0
+    },
+    {
+      "name": "aUAavgp2l1",
+      "min": 319.22,
+      "max": 1249.0
+    },
+    {
+      "name": "aUAavgp2l2",
+      "min": 319.22,
+      "max": 1113.83
+    },
+    {
+      "name": "aUAnumquotes2",
+      "min": 2.0,
+      "max": 390.0
+    },
+    {
+      "name": "aUAnumquotes2l1",
+      "min": 2.0,
+      "max": 254.0
+    },
+    {
+      "name": "aUAnumquotes2l2",
+      "min": 0.0,
+      "max": 254.0
+    },
+    {
+      "name": "aUAminp4",
+      "min": 198.0,
+      "max": 1088.0
+    },
+    {
+      "name": "aUAminp4l1",
+      "min": 198.0,
+      "max": 879.0
+    },
+    {
+      "name": "aUAminp4l2",
+      "min": 294.0,
+      "max": 779.0
+    },
+    {
+      "name": "aUAavgp4",
+      "min": 295.0,
+      "max": 1146.51
+    },
+    {
+      "name": "aUAavgp4l1",
+      "min": 295.0,
+      "max": 937.8
+    },
+    {
+      "name": "aUAavgp4l2",
+      "min": 295.0,
+      "max": 844.43
+    },
+    {
+      "name": "aUAnumquotes4",
+      "min": 0.0,
+      "max": 534.0
+    },
+    {
+      "name": "aUAnumquotes4l1",
+      "min": 0.0,
+      "max": 534.0
+    },
+    {
+      "name": "aUAnumquotes4l2",
+      "min": 1.0,
+      "max": 449.0
+    },
+    {
+      "name": "aUSminpA",
+      "min": 199.0,
+      "max": 875.0
+    },
+    {
+      "name": "aUSminpAl1",
+      "min": 199.0,
+      "max": 875.0
+    },
+    {
+      "name": "aUSminpAl2",
+      "min": 199.0,
+      "max": 740.0
+    },
+    {
+      "name": "aUSavgpA",
+      "min": 341.11,
+      "max": 999.33
+    },
+    {
+      "name": "aUSavgpAl1",
+      "min": 341.11,
+      "max": 999.33
+    },
+    {
+      "name": "aUSavgpAl2",
+      "min": 341.11,
+      "max": 914.99
+    },
+    {
+      "name": "aUSnumquotesA",
+      "min": 14.0,
+      "max": 497.0
+    },
+    {
+      "name": "aUSnumquotesAl1",
+      "min": 14.0,
+      "max": 497.0
+    },
+    {
+      "name": "aUSnumquotesAl2",
+      "min": 14.0,
+      "max": 431.0
+    },
+    {
+      "name": "aUSminp0",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aUSminp0l1",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aUSminp0l2",
+      "min": 199.0,
+      "max": 1187.0
+    },
+    {
+      "name": "aUSavgp0",
+      "min": 308.6,
+      "max": 1364.71
+    },
+    {
+      "name": "aUSavgp0l1",
+      "min": 308.6,
+      "max": 1362.72
+    },
+    {
+      "name": "aUSavgp0l2",
+      "min": 372.12,
+      "max": 1208.67
+    },
+    {
+      "name": "aUSminp2",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aUSminp2l1",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aUSminp2l2",
+      "min": 260.0,
+      "max": 959.0
+    },
+    {
+      "name": "aUSavgp2",
+      "min": 327.19,
+      "max": 1202.11
+    },
+    {
+      "name": "aUSavgp2l1",
+      "min": 327.19,
+      "max": 1194.09
+    },
+    {
+      "name": "aUSavgp2l2",
+      "min": 327.19,
+      "max": 1113.83
+    },
+    {
+      "name": "aUSminp4",
+      "min": 233.0,
+      "max": 875.0
+    },
+    {
+      "name": "aUSminp4l1",
+      "min": 233.0,
+      "max": 875.0
+    },
+    {
+      "name": "aUSminp4l2",
+      "min": 233.0,
+      "max": 740.0
+    },
+    {
+      "name": "aUSavgp4",
+      "min": 341.11,
+      "max": 999.33
+    },
+    {
+      "name": "aUSavgp4l1",
+      "min": 341.11,
+      "max": 999.33
+    },
+    {
+      "name": "aUSavgp4l2",
+      "min": 341.11,
+      "max": 876.45
+    },
+    {
+      "name": "aUSnumquotes4",
+      "min": 0.0,
+      "max": 497.0
+    },
+    {
+      "name": "aUSnumquotes4l1",
+      "min": 0.0,
+      "max": 497.0
+    },
+    {
+      "name": "aUSnumquotes4l2",
+      "min": 0.0,
+      "max": 431.0
+    },
+    {
+      "name": "aOTHERminpA",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "aOTHERminpAl1",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "aOTHERminpAl2",
+      "min": 199.0,
+      "max": 640.0
+    },
+    {
+      "name": "aOTHERavgpA",
+      "min": 355.06,
+      "max": 1104.36
+    },
+    {
+      "name": "aOTHERavgpAl1",
+      "min": 355.06,
+      "max": 1023.44
+    },
+    {
+      "name": "aOTHERavgpAl2",
+      "min": 355.06,
+      "max": 914.99
+    },
+    {
+      "name": "aOTHERnumquotesA",
+      "min": 198.0,
+      "max": 2236.0
+    },
+    {
+      "name": "aOTHERnumquotesAl1",
+      "min": 198.0,
+      "max": 1225.0
+    },
+    {
+      "name": "aOTHERnumquotesAl2",
+      "min": 200.0,
+      "max": 1225.0
+    },
+    {
+      "name": "aOTHERminp0",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aOTHERminp0l1",
+      "min": 199.0,
+      "max": 1349.0
+    },
+    {
+      "name": "aOTHERminp0l2",
+      "min": 199.0,
+      "max": 1187.0
+    },
+    {
+      "name": "aOTHERavgp0",
+      "min": 308.6,
+      "max": 1364.71
+    },
+    {
+      "name": "aOTHERavgp0l1",
+      "min": 308.6,
+      "max": 1362.72
+    },
+    {
+      "name": "aOTHERavgp0l2",
+      "min": 372.12,
+      "max": 1208.67
+    },
+    {
+      "name": "aOTHERminp2",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aOTHERminp2l1",
+      "min": 260.0,
+      "max": 1141.0
+    },
+    {
+      "name": "aOTHERminp2l2",
+      "min": 260.0,
+      "max": 959.0
+    },
+    {
+      "name": "aOTHERavgp2",
+      "min": 327.19,
+      "max": 1202.11
+    },
+    {
+      "name": "aOTHERavgp2l1",
+      "min": 327.19,
+      "max": 1194.09
+    },
+    {
+      "name": "aOTHERavgp2l2",
+      "min": 327.19,
+      "max": 1113.83
+    },
+    {
+      "name": "aOTHERminp4",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "aOTHERminp4l1",
+      "min": 198.0,
+      "max": 788.0
+    },
+    {
+      "name": "aOTHERminp4l2",
+      "min": 218.0,
+      "max": 640.0
+    },
+    {
+      "name": "aOTHERavgp4",
+      "min": 346.0,
+      "max": 1040.81
+    },
+    {
+      "name": "aOTHERavgp4l1",
+      "min": 346.0,
+      "max": 930.38
+    },
+    {
+      "name": "aOTHERavgp4l2",
+      "min": 344.94,
+      "max": 876.45
+    },
+    {
+      "name": "fdisoweekday1",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "fdisoweekday2",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "fdisoweekday3",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "fdisoweekday4",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "fdisoweekday5",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "fdisoweekday6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "fdisoweekday7",
+      "min": 0.0,
+      "max": 1.0
+    }
+  ],
+  "responses": [
+    {
+      "name": "LBL_ALLminpA_fut_001",
+      "direction": "minimize"
+    },
+    {
+      "name": "LBL_ALLminp0_fut_001",
+      "direction": "minimize"
+    },
+    {
+      "name": "LBL_aDLminpA_fut_001",
+      "direction": "minimize"
+    },
+    {
+      "name": "LBL_aCOminpA_fut_001",
+      "direction": "minimize"
+    },
+    {
+      "name": "LBL_aFLminpA_fut_001",
+      "direction": "minimize"
+    },
+    {
+      "name": "LBL_aUAminpA_fut_001",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

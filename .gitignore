@@ -21,6 +21,7 @@ data/
 benchmarks/data/*.zip
 benchmarks/data/*.data
 benchmarks/data/*.csv
+benchmarks/data/*.arff
 
 .DS_Store
 

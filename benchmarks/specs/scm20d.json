@@ -1,0 +1,377 @@
+{
+  "name": "scm20d",
+  "predictors": [
+    {
+      "name": "timeunit",
+      "min": 9.0,
+      "max": 196.0
+    },
+    {
+      "name": "storageCost",
+      "min": 25.0,
+      "max": 50.0
+    },
+    {
+      "name": "interestRate",
+      "min": 6.0,
+      "max": 12.0
+    },
+    {
+      "name": "compidx0lt2",
+      "min": 513.0,
+      "max": 2350.0
+    },
+    {
+      "name": "compidx4lt2",
+      "min": 117.079,
+      "max": 2490.0
+    },
+    {
+      "name": "compidx6lt2",
+      "min": 111.152,
+      "max": 714.0
+    },
+    {
+      "name": "compidx8lt2",
+      "min": 51.0,
+      "max": 663.0
+    },
+    {
+      "name": "compidx10lt2",
+      "min": 49.197,
+      "max": 450.0
+    },
+    {
+      "name": "compidx12lt2",
+      "min": 153.984,
+      "max": 811.0
+    },
+    {
+      "name": "compidx14lt2",
+      "min": 142.116,
+      "max": 1321.392
+    },
+    {
+      "name": "compidx0lt6",
+      "min": 471.794,
+      "max": 1322.681
+    },
+    {
+      "name": "compidx4lt6",
+      "min": 115.591,
+      "max": 733.798
+    },
+    {
+      "name": "compidx6lt6",
+      "min": 118.264,
+      "max": 358.147
+    },
+    {
+      "name": "compidx8lt6",
+      "min": 44.182,
+      "max": 286.477
+    },
+    {
+      "name": "compidx10lt6",
+      "min": 47.975,
+      "max": 212.559
+    },
+    {
+      "name": "compidx12lt6",
+      "min": 141.005,
+      "max": 424.557
+    },
+    {
+      "name": "compidx14lt6",
+      "min": 140.09,
+      "max": 771.571
+    },
+    {
+      "name": "compidx0lt10",
+      "min": 446.662,
+      "max": 1179.367
+    },
+    {
+      "name": "compidx4lt10",
+      "min": 108.707,
+      "max": 526.882
+    },
+    {
+      "name": "compidx6lt10",
+      "min": 118.331,
+      "max": 315.0
+    },
+    {
+      "name": "compidx8lt10",
+      "min": 45.568,
+      "max": 177.827
+    },
+    {
+      "name": "compidx10lt10",
+      "min": 43.467,
+      "max": 165.324
+    },
+    {
+      "name": "compidx12lt10",
+      "min": 135.137,
+      "max": 369.01
+    },
+    {
+      "name": "compidx14lt10",
+      "min": 145.892,
+      "max": 570.724
+    },
+    {
+      "name": "compidx0lt20",
+      "min": 464.589,
+      "max": 1071.0
+    },
+    {
+      "name": "compidx4lt20",
+      "min": 109.709,
+      "max": 377.646
+    },
+    {
+      "name": "compidx6lt20",
+      "min": 115.364,
+      "max": 281.297
+    },
+    {
+      "name": "compidx8lt20",
+      "min": 47.151,
+      "max": 130.012
+    },
+    {
+      "name": "compidx10lt20",
+      "min": 45.62,
+      "max": 129.657
+    },
+    {
+      "name": "compidx12lt20",
+      "min": 139.676,
+      "max": 330.286
+    },
+    {
+      "name": "compidx14lt20",
+      "min": 144.67,
+      "max": 428.438
+    },
+    {
+      "name": "compidx0lt30",
+      "min": 468.835,
+      "max": 1171.63
+    },
+    {
+      "name": "compidx4lt30",
+      "min": 117.475,
+      "max": 475.404
+    },
+    {
+      "name": "compidx6lt30",
+      "min": 118.105,
+      "max": 285.06
+    },
+    {
+      "name": "compidx8lt30",
+      "min": 47.14,
+      "max": 154.787
+    },
+    {
+      "name": "compidx10lt30",
+      "min": 43.084,
+      "max": 140.64
+    },
+    {
+      "name": "compidx12lt30",
+      "min": 137.591,
+      "max": 360.823
+    },
+    {
+      "name": "compidx14lt30",
+      "min": 134.336,
+      "max": 387.89
+    },
+    {
+      "name": "sku1",
+      "min": 739.0,
+      "max": 1996.0
+    },
+    {
+      "name": "sku10",
+      "min": 873.0,
+      "max": 2187.0
+    },
+    {
+      "name": "sku11",
+      "min": 821.0,
+      "max": 2135.0
+    },
+    {
+      "name": "sku12",
+      "min": 592.0,
+      "max": 2298.0
+    },
+    {
+      "name": "sku13",
+      "min": 903.0,
+      "max": 2656.0
+    },
+    {
+      "name": "sku14",
+      "min": 959.0,
+      "max": 2812.0
+    },
+    {
+      "name": "sku15",
+      "min": 1041.0,
+      "max": 2744.0
+    },
+    {
+      "name": "sku16",
+      "min": 948.0,
+      "max": 2852.0
+    },
+    {
+      "name": "demandseg1",
+      "min": 12.0,
+      "max": 127.0
+    },
+    {
+      "name": "demandseg1l1",
+      "min": 12.0,
+      "max": 127.0
+    },
+    {
+      "name": "demandseg1l2",
+      "min": 12.0,
+      "max": 127.0
+    },
+    {
+      "name": "demandseg1l4",
+      "min": 12.0,
+      "max": 127.0
+    },
+    {
+      "name": "demandseg1l8",
+      "min": 12.0,
+      "max": 127.0
+    },
+    {
+      "name": "demandseg2",
+      "min": 13.0,
+      "max": 154.0
+    },
+    {
+      "name": "demandseg2l1",
+      "min": 13.0,
+      "max": 154.0
+    },
+    {
+      "name": "demandseg2l2",
+      "min": 13.0,
+      "max": 154.0
+    },
+    {
+      "name": "demandseg2l4",
+      "min": 13.0,
+      "max": 154.0
+    },
+    {
+      "name": "demandseg2l8",
+      "min": 13.0,
+      "max": 154.0
+    },
+    {
+      "name": "demandseg3",
+      "min": 13.0,
+      "max": 131.0
+    },
+    {
+      "name": "demandseg3l1",
+      "min": 13.0,
+      "max": 131.0
+    },
+    {
+      "name": "demandseg3l2",
+      "min": 13.0,
+      "max": 131.0
+    },
+    {
+      "name": "demandseg3l4",
+      "min": 12.0,
+      "max": 131.0
+    },
+    {
+      "name": "demandseg3l8",
+      "min": 12.0,
+      "max": 131.0
+    }
+  ],
+  "responses": [
+    {
+      "name": "LBL",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp2A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp3A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp4A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp5A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp6A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp7A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp8A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp9A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp10A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp11A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp12A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp13A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp14A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp15A",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp16A",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

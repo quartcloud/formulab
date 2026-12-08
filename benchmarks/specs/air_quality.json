@@ -1,0 +1,68 @@
+{
+  "name": "air_quality",
+  "predictors": [
+    {
+      "name": "PT08.S1(CO)",
+      "min": 753.0,
+      "max": 2040.0
+    },
+    {
+      "name": "PT08.S2(NMHC)",
+      "min": 448.0,
+      "max": 1754.0
+    },
+    {
+      "name": "PT08.S3(NOx)",
+      "min": 461.0,
+      "max": 1935.0
+    },
+    {
+      "name": "PT08.S4(NO2)",
+      "min": 955.0,
+      "max": 2679.0
+    },
+    {
+      "name": "PT08.S5(O3)",
+      "min": 263.0,
+      "max": 2359.0
+    },
+    {
+      "name": "T",
+      "min": 6.3,
+      "max": 30.0
+    },
+    {
+      "name": "RH",
+      "min": 14.9,
+      "max": 83.2
+    },
+    {
+      "name": "AH",
+      "min": 0.4023,
+      "max": 1.4852
+    }
+  ],
+  "responses": [
+    {
+      "name": "CO(GT)",
+      "direction": "minimize"
+    },
+    {
+      "name": "NMHC(GT)",
+      "direction": "minimize"
+    },
+    {
+      "name": "C6H6(GT)",
+      "direction": "minimize"
+    },
+    {
+      "name": "NOx(GT)",
+      "direction": "minimize"
+    },
+    {
+      "name": "NO2(GT)",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

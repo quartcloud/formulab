@@ -1,0 +1,135 @@
+{
+  "name": "scpf",
+  "predictors": [
+    {
+      "name": "daysUntilLastIssue",
+      "min": 259.0,
+      "max": 623.0
+    },
+    {
+      "name": "source_city_initiated",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "source_android",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "source_remote_api_created",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "source_new_map_widget",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "source_iphone",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "tag_type_tree",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "tag_type_street_light",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "tag_type_graffiti",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "tag_type_pothole",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "tag_type_signs",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "tag_type_overgrowth",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "tag_type_traffic",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "tag_type_trash",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "tag_type_blighted_property",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "tag_type_sidewalk",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "latitude",
+      "min": 37.462115,
+      "max": 42.020392
+    },
+    {
+      "name": "longitude",
+      "min": -122.301062,
+      "max": -72.866249
+    },
+    {
+      "name": "city_Oakland",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "city_Chicago",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "city_NH",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "city_Richmond",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "distanceFromCenter",
+      "min": 0.003926,
+      "max": 0.870937
+    }
+  ],
+  "responses": [
+    {
+      "name": "num_views",
+      "direction": "minimize"
+    },
+    {
+      "name": "num_votes",
+      "direction": "minimize"
+    },
+    {
+      "name": "num_comments",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

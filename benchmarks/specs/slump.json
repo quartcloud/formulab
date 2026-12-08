@@ -1,0 +1,55 @@
+{
+  "name": "slump",
+  "predictors": [
+    {
+      "name": "Cemment",
+      "min": 137.0,
+      "max": 374.0
+    },
+    {
+      "name": "Slag",
+      "min": 0.0,
+      "max": 193.0
+    },
+    {
+      "name": "Fly_ash",
+      "min": 0.0,
+      "max": 260.0
+    },
+    {
+      "name": "Water",
+      "min": 160.0,
+      "max": 240.0
+    },
+    {
+      "name": "SP",
+      "min": 4.4,
+      "max": 19.0
+    },
+    {
+      "name": "Coarse_Aggr",
+      "min": 708.0,
+      "max": 1049.9
+    },
+    {
+      "name": "Fine_Aggr",
+      "min": 640.6,
+      "max": 902.0
+    }
+  ],
+  "responses": [
+    {
+      "name": "SLUMP_cm",
+      "direction": "minimize"
+    },
+    {
+      "name": "FLOW_cm",
+      "direction": "minimize"
+    },
+    {
+      "name": "Compressive_Strength_Mpa",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

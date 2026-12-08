@@ -1,0 +1,146 @@
+{
+  "name": "appliances",
+  "predictors": [
+    {
+      "name": "T1",
+      "min": 16.79,
+      "max": 26.26
+    },
+    {
+      "name": "RH_1",
+      "min": 27.02333333,
+      "max": 63.36
+    },
+    {
+      "name": "T2",
+      "min": 16.1,
+      "max": 29.85666667
+    },
+    {
+      "name": "RH_2",
+      "min": 20.46333333,
+      "max": 56.02666667
+    },
+    {
+      "name": "T3",
+      "min": 17.2,
+      "max": 29.236
+    },
+    {
+      "name": "RH_3",
+      "min": 28.76666667,
+      "max": 50.16333333
+    },
+    {
+      "name": "T4",
+      "min": 15.1,
+      "max": 26.2
+    },
+    {
+      "name": "RH_4",
+      "min": 27.66,
+      "max": 51.09
+    },
+    {
+      "name": "T5",
+      "min": 15.33,
+      "max": 25.795
+    },
+    {
+      "name": "RH_5",
+      "min": 29.815,
+      "max": 96.32166667
+    },
+    {
+      "name": "T6",
+      "min": -6.065,
+      "max": 28.29
+    },
+    {
+      "name": "RH_6",
+      "min": 1.0,
+      "max": 99.9
+    },
+    {
+      "name": "T7",
+      "min": 15.39,
+      "max": 26.0
+    },
+    {
+      "name": "RH_7",
+      "min": 23.2,
+      "max": 51.4
+    },
+    {
+      "name": "T8",
+      "min": 16.30666667,
+      "max": 27.23
+    },
+    {
+      "name": "RH_8",
+      "min": 29.6,
+      "max": 58.78
+    },
+    {
+      "name": "T9",
+      "min": 14.89,
+      "max": 24.5
+    },
+    {
+      "name": "RH_9",
+      "min": 29.16666667,
+      "max": 53.32666667
+    },
+    {
+      "name": "T_out",
+      "min": -5.0,
+      "max": 26.1
+    },
+    {
+      "name": "Press_mm_hg",
+      "min": 729.3,
+      "max": 772.3
+    },
+    {
+      "name": "RH_out",
+      "min": 24.0,
+      "max": 100.0
+    },
+    {
+      "name": "Windspeed",
+      "min": 0.0,
+      "max": 14.0
+    },
+    {
+      "name": "Visibility",
+      "min": 1.0,
+      "max": 66.0
+    },
+    {
+      "name": "Tdewpoint",
+      "min": -6.6,
+      "max": 15.5
+    },
+    {
+      "name": "rv1",
+      "min": 0.005321682,
+      "max": 49.99652968
+    },
+    {
+      "name": "rv2",
+      "min": 0.005321682,
+      "max": 49.99652968
+    }
+  ],
+  "responses": [
+    {
+      "name": "Appliances",
+      "direction": "minimize"
+    },
+    {
+      "name": "lights",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

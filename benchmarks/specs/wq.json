@@ -1,0 +1,144 @@
+{
+  "name": "wq",
+  "predictors": [
+    {
+      "name": "std_temp",
+      "min": 0.0584384584925064,
+      "max": 5.35685869514642
+    },
+    {
+      "name": "std_pH",
+      "min": 21.0195402697224,
+      "max": 27.9259606440598
+    },
+    {
+      "name": "conduct",
+      "min": 0.966303282423049,
+      "max": 12.4225720057655
+    },
+    {
+      "name": "o2",
+      "min": 0.0414240760821028,
+      "max": 8.49193559683106
+    },
+    {
+      "name": "o2sat",
+      "min": 0.048963857959615,
+      "max": 10.5806445790914
+    },
+    {
+      "name": "co2",
+      "min": 0.0,
+      "max": 9.55686650863253
+    },
+    {
+      "name": "hardness",
+      "min": 1.69440686971582,
+      "max": 9.93001235275318
+    },
+    {
+      "name": "no2",
+      "min": 0.0,
+      "max": 8.75187955522379
+    },
+    {
+      "name": "no3",
+      "min": 0.0,
+      "max": 18.8057409953617
+    },
+    {
+      "name": "nh4",
+      "min": 0.0126569216784798,
+      "max": 17.0868442659477
+    },
+    {
+      "name": "po4",
+      "min": 0.0,
+      "max": 12.3149295331804
+    },
+    {
+      "name": "cl",
+      "min": 0.06210779843128,
+      "max": 6.56272403423859
+    },
+    {
+      "name": "sio2",
+      "min": 0.069305165286209,
+      "max": 6.61864328483296
+    },
+    {
+      "name": "kmno4",
+      "min": 0.0135130318469578,
+      "max": 19.1074270315983
+    },
+    {
+      "name": "k2cr2o7",
+      "min": 0.0621636638148331,
+      "max": 14.9670975184944
+    },
+    {
+      "name": "bod",
+      "min": 0.0177039719266778,
+      "max": 7.08158877067114
+    }
+  ],
+  "responses": [
+    {
+      "name": "x25400",
+      "direction": "minimize"
+    },
+    {
+      "name": "x29600",
+      "direction": "minimize"
+    },
+    {
+      "name": "x30400",
+      "direction": "minimize"
+    },
+    {
+      "name": "x33400",
+      "direction": "minimize"
+    },
+    {
+      "name": "x17300",
+      "direction": "minimize"
+    },
+    {
+      "name": "x19400",
+      "direction": "minimize"
+    },
+    {
+      "name": "x34500",
+      "direction": "minimize"
+    },
+    {
+      "name": "x38100",
+      "direction": "minimize"
+    },
+    {
+      "name": "x49700",
+      "direction": "minimize"
+    },
+    {
+      "name": "x50390",
+      "direction": "minimize"
+    },
+    {
+      "name": "x55800",
+      "direction": "minimize"
+    },
+    {
+      "name": "x57500",
+      "direction": "minimize"
+    },
+    {
+      "name": "x59300",
+      "direction": "minimize"
+    },
+    {
+      "name": "x37880",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

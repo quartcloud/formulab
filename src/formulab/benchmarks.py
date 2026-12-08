@@ -53,6 +53,26 @@ BENCHMARK_NAMES = (
     "energy_efficiency",
     "auto_mpg",
     "stress_d15_m10",
+    # MTR family (Spyromitros-Xioufis et al. 2016, via OpenML)
+    "andro",
+    "atp1d",
+    "atp7d",
+    "edm",
+    "enb",
+    "jura",
+    "osales",
+    "rf1",
+    "rf2",
+    "scm1d",
+    "scm20d",
+    "scpf",
+    "sf1",
+    "sf2",
+    "slump",
+    "wq",
+    # UCI multi-objective sets
+    "air_quality",
+    "appliances",
 )
 
 
@@ -137,6 +157,7 @@ class RoundStat:
     cumulative_best: float
     cv_r2: float | None
     wall_s: float
+    cumulative_best_all: dict[str, float] = field(default_factory=dict)
     candidates: list[dict[str, float | str]] = field(default_factory=list)
 
 
@@ -220,6 +241,8 @@ def simulate(
     maximize = direction == "maximize"
 
     cumulative: float | None = None
+    cumulative_all: dict[str, float] = {}
+    opt_dirs = {r.name: r.direction for r in spec.responses if r.role == "optimize"}
     stats: list[RoundStat] = []
     theta_prev: dict[str, np.ndarray] | None = None  # warm-start carry-over
 
@@ -268,7 +291,8 @@ def simulate(
             responses = {name: float(oracle[name][i]) for name in spec.response_names}
             ds.add_run(Run(run_id=f"r{rnd}_{i}", values=dict(row), responses=responses))
 
-        # Track the primary response trajectory.
+        # Track the primary response trajectory (scalar, backward compatible)
+        # plus per-target cumulative bests, each in its own direction.
         if cand_rows:
             primary_oracle = np.array([oracle[primary][i] for i in range(len(cand_rows))])
             best_round = (
@@ -276,10 +300,24 @@ def simulate(
             )
         else:
             best_round = float("nan")
-        init_best = ds.to_frame()[primary]
+        frame = ds.to_frame()
+        init_best = frame[primary]
         first_best = float(np.max(init_best)) if maximize else float(np.min(init_best))
         cumulative = first_best if cumulative is None else cumulative
         cumulative = max(cumulative, best_round) if maximize else min(cumulative, best_round)
+        for rname, dirn in opt_dirs.items():
+            maximize_t = dirn == "maximize"
+            if rname not in cumulative_all:
+                col = frame[rname]
+                cumulative_all[rname] = float(np.max(col)) if maximize_t else float(np.min(col))
+            if cand_rows:
+                arr = np.array([oracle[rname][i] for i in range(len(cand_rows))])
+                best_t = float(np.max(arr)) if maximize_t else float(np.min(arr))
+                cumulative_all[rname] = (
+                    max(cumulative_all[rname], best_t)
+                    if maximize_t
+                    else min(cumulative_all[rname], best_t)
+                )
 
         cv_r2: float | None = None
         if method == "formulab":
@@ -299,6 +337,7 @@ def simulate(
                 n_train=len(ds.runs),
                 best_true=best_round,
                 cumulative_best=cumulative,
+                cumulative_best_all=dict(cumulative_all),
                 cv_r2=cv_r2,
                 wall_s=wall,
                 candidates=[dict(r) for r in cand_rows],

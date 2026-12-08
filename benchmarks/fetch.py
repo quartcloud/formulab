@@ -14,6 +14,25 @@ Sources (all public, no auth):
   8 predictors (2 categorical/ordinal), 2 load responses (multi-objective).
 - auto_mpg: UCI 10 — real EPA fuel-economy data with categorical factors
   (cylinders, origin, model year); 6 rows with missing horsepower dropped.
+- MTR family (16 sets): Spyromitros-Xioufis et al. 2016 multi-target
+  regression suite via OpenML (ARFF downloads by file_id). Ranges from
+  2-target (edm, enb) to 16-target (scm1d, scm20d) problems.
+- air_quality: UCI 360 — 5 gas-concentration targets; missing values are
+  encoded as -200 and converted to NaN, then rows are dropped (827 survive).
+- appliances: UCI 374 — 2 targets (Appliances energy, lights); date column
+  dropped; rv1/rv2 kept as predictors.
+
+Cleaning rules applied to the new sets (deterministic, documented):
+- atp1d/atp7d: constant feature columns dropped (41 each; PredictorSpec
+  requires min < max, so constants cannot be predictors).
+- osales/scpf: missing values in feature columns (osales: every row; scpf:
+  994/1137 rows' source_*/tag_type_* flags) -> median-impute features.
+- rf1/rf2: rows with missing feature values dropped (120 / 1446 rows).
+- sf1/sf2: 10 nominal feature columns kept as categorical predictors with
+  string levels; sf2's area_largest is constant -> dropped.
+- slump: source misspelling 'Ccement' renamed to 'cement'.
+- All new responses use direction=minimize for cross-dataset comparability
+  (the benchmark gap metric is absolute; direction only orients the optimizer).
 """
 
 from __future__ import annotations
@@ -23,6 +42,7 @@ import json
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
@@ -35,12 +55,91 @@ URLS = {
     "concrete": "https://archive.ics.uci.edu/static/public/165/concrete+compressive+strength.zip",
     "energy_efficiency": "https://archive.ics.uci.edu/static/public/242/data.csv",
     "auto_mpg": "https://archive.ics.uci.edu/ml/machine-learning-databases/auto-mpg/auto-mpg.data",
+    "air_quality": "https://archive.ics.uci.edu/static/public/360/data.csv",
+    "appliances": "https://archive.ics.uci.edu/static/public/374/data.csv",
+}
+
+# OpenML dataset ids: name -> (dataset_id, file_id). The OpenML v1 name-search
+# API is deprecated; these ids were verified by scanning the active dataset
+# list (2026-12-08) and downloading each file_id directly.
+OPENML_IDS = {
+    "andro": (41549, 21241893),
+    "atp1d": (41550, 21241894),
+    "atp7d": (41551, 21241895),
+    "edm": (41552, 21241896),
+    "enb": (41553, 21241897),
+    "jura": (41554, 21241898),
+    "osales": (41482, 21230439),
+    "rf1": (41483, 21230440),
+    "rf2": (41484, 21230441),
+    "scm1d": (41485, 21230442),
+    "scm20d": (41486, 21230443),
+    "scpf": (41555, 21241899),
+    "sf1": (41556, 21241900),
+    "sf2": (41557, 21241901),
+    "slump": (41558, 21241902),
+    "wq": (41491, 21230448),
+}
+
+# Target (response) columns per dataset, verified against the ARFF headers.
+MTR_TARGETS = {
+    "andro": ["Target", "Target_2", "Target_3", "Target_4", "Target_5", "Target_6"],
+    "atp1d": [
+        "LBL_ALLminpA_fut_001", "LBL_ALLminp0_fut_001", "LBL_aDLminpA_fut_001",
+        "LBL_aCOminpA_fut_001", "LBL_aFLminpA_fut_001", "LBL_aUAminpA_fut_001",
+    ],
+    "atp7d": [
+        "LBL_ALLminpA_bt7d_000", "LBL_ALLminp0_bt7d_000", "LBL_aDLminpA_bt7d_000",
+        "LBL_aCOminpA_bt7d_000", "LBL_aFLminpA_bt7d_000", "LBL_aUAminpA_bt7d_000",
+    ],
+    "edm": ["DFlow", "DGap"],
+    "enb": ["Y1", "Y2"],
+    "jura": ["Cr", "Ni", "Pb", "Zn", "Cd", "Co", "Cu"],
+    "osales": [f"Outcome_M{i}" for i in range(1, 13)],
+    "rf1": [
+        "CHSI2_48H__0", "NASI2_48H__0", "EADM7_48H__0", "SCLM7_48H__0",
+        "CLKM7_48H__0", "VALI2_48H__0", "NAPM7_48H__0", "DLDI4_48H__0",
+    ],
+    "rf2": [
+        "CHSI2_48H__0", "NASI2_48H__0", "EADM7_48H__0", "SCLM7_48H__0",
+        "CLKM7_48H__0", "VALI2_48H__0", "NAPM7_48H__0", "DLDI4_48H__0",
+    ],
+    "scm1d": ["LBL"] + [f"MTLp{i}" for i in range(2, 17)],
+    "scm20d": ["LBL"] + [f"MTLp{i}A" for i in range(2, 17)],
+    "scpf": ["num_views", "num_votes", "num_comments"],
+    "sf1": ["c_class", "m_class", "x_class"],
+    "sf2": ["c_class", "m_class", "x_class"],
+    "slump": ["SLUMP_cm", "FLOW_cm", "Compressive_Strength_Mpa"],
+    "wq": [
+        "x25400", "x29600", "x30400", "x33400", "x17300", "x19400", "x34500",
+        "x38100", "x49700", "x50390", "x55800", "x57500", "x59300", "x37880",
+    ],
+}
+
+# UCI multi-objective sets: target column names (exact source headers).
+UCI_TARGETS = {
+    "air_quality": ["CO(GT)", "NMHC(GT)", "C6H6(GT)", "NOx(GT)", "NO2(GT)"],
+    "appliances": ["Appliances", "lights"],
 }
 
 # Categorical columns per dataset (post-rename names): name -> ordered?
 CATEGORICAL_COLS = {
     "energy_efficiency": {"orientation": False, "glazing_distribution": True},
     "auto_mpg": {"cylinders": False, "origin": False, "model_year": True},
+    # sf1/sf2: 10 nominal feature columns (string levels like 'B'/'C' or
+    # numeric-string levels like '1'/'2'); kept as categorical predictors.
+    "sf1": {
+        "mod_zurich_class": False, "largest_spot_size": False, "spot_distribution": False,
+        "activity": False, "evolution": False, "previous_day_activity": False,
+        "hist_complex": False, "become_hist_complex": False, "area": False,
+        "area_largest": False,
+    },
+    "sf2": {
+        "mod_zurich_class": False, "largest_spot_size": False, "spot_distribution": False,
+        "activity": False, "evolution": False, "previous_day_activity": False,
+        "hist_complex": False, "become_hist_complex": False, "area": False,
+        "area_largest": False,
+    },
 }
 
 RENAME = {
@@ -73,6 +172,7 @@ RENAME = {
         "horsepower": "horsepower", "weight": "weight", "acceleration": "acceleration",
         "model_year": "model_year", "origin": "origin", "car_name": "car_name",
     },
+    "slump": {"Ccement": "cement"},
 }
 
 
@@ -119,10 +219,93 @@ def _read_auto_mpg(path: Path) -> pd.DataFrame:
     return df.dropna()  # 6 rows with missing horsepower
 
 
+def _read_openml_arff(path: Path) -> pd.DataFrame:
+    """Parse an OpenML ARFF download into a DataFrame (column order preserved).
+
+    scipy renders missing numeric values ('?') as NaN and nominal values as
+    bytes/str; bytes are decoded to str here so downstream code sees plain
+    strings for categorical columns.
+    """
+    from scipy.io.arff import loadarff
+
+    data, _meta = loadarff(str(path))
+    df = pd.DataFrame({name: data[name] for name in data.dtype.names})
+    for col in df.columns:
+        if df[col].dtype == object:
+            df[col] = df[col].map(lambda v: v.decode() if isinstance(v, bytes) else v)
+    return df
+
+
+def _level_label(v) -> str:
+    """Canonical string label for a categorical value (bytes/str/int-safe)."""
+    if isinstance(v, bytes):
+        v = v.decode()
+    if isinstance(v, str):
+        s = v.strip()
+        if s.lstrip("-").isdigit():
+            return str(int(s))
+        return s
+    return str(int(v))
+
+
 def _cast_cats(df: pd.DataFrame, name: str) -> pd.DataFrame:
-    """Write categorical columns as their integer-string level labels."""
+    """Write categorical columns as their canonical string level labels.
+
+    Columns may already be gone (constant features are dropped by cleaning);
+    missing columns are skipped.
+    """
     for col in CATEGORICAL_COLS.get(name, {}):
-        df[col] = df[col].map(lambda v: str(int(v)))
+        if col in df.columns:
+            df[col] = df[col].map(_level_label)
+    return df
+
+
+def _drop_constant_features(df: pd.DataFrame, targets: list[str]) -> pd.DataFrame:
+    """Drop non-target columns with <=1 unique value (constants carry no
+    information and PredictorSpec requires min < max). Targets are never dropped."""
+    drop = [c for c in df.columns if c not in targets and df[c].nunique() <= 1]
+    return df.drop(columns=drop)
+
+
+def _impute_median_features(df: pd.DataFrame, targets: list[str]) -> pd.DataFrame:
+    """Median-impute missing values in non-target columns (osales has missing
+    values in every row, so row-dropping is not an option)."""
+    df = df.copy()
+    for col in df.columns:
+        if col in targets:
+            continue
+        if df[col].isna().any():
+            median = df[col].median()
+            df[col] = df[col].fillna(0.0 if pd.isna(median) else median)
+    return df
+
+
+def _sentinel_to_nan(df: pd.DataFrame, value: float) -> pd.DataFrame:
+    """Replace a sentinel missing-value encoding (air quality uses -200)."""
+    return df.replace(value, np.nan)
+
+
+def _clean_mtr(name: str, df: pd.DataFrame) -> pd.DataFrame:
+    """Per-dataset cleaning for the MTR family (rules documented in module docstring)."""
+    targets = MTR_TARGETS[name]
+    df = df.rename(columns=RENAME.get(name, {}))
+    df = df.drop(columns=[c for c in ("date", "Date", "Time") if c in df.columns])
+    df = _drop_constant_features(df, targets)
+    if name in ("osales", "scpf"):
+        # osales: missing in every row; scpf: missing in 994/1137 rows'
+        # source_*/tag_type_* flag columns -> median-impute features
+        df = _impute_median_features(df, targets)
+    if name in ("rf1", "rf2"):
+        df = df.dropna()  # 120 / 1446 rows with missing feature values
+    return df
+
+
+def _clean_uci(name: str, df: pd.DataFrame) -> pd.DataFrame:
+    """Cleaning for the new UCI multi-objective sets."""
+    df = df.drop(columns=[c for c in ("date", "Date", "Time") if c in df.columns])
+    if name == "air_quality":
+        df = _sentinel_to_nan(df, -200)
+        df = df.dropna()  # 827 rows survive the sentinel cleanup
     return df
 
 
@@ -157,8 +340,30 @@ def main() -> None:
     df.to_csv(NORMALIZED / "auto_mpg.csv", index=False)
     print(f"auto_mpg: {df.shape}")
 
+    # --- MTR family (OpenML ARFF) ---
+    for name in sorted(OPENML_IDS):
+        _did, file_id = OPENML_IDS[name]
+        arff_path = _download(
+            f"https://www.openml.org/data/download/{file_id}", RAW / f"{name}.arff"
+        )
+        df = _clean_mtr(name, _read_openml_arff(arff_path))
+        df = _cast_cats(df, name)
+        df.to_csv(NORMALIZED / f"{name}.csv", index=False)
+        print(f"{name}: {df.shape}")
+
+    # --- new UCI multi-objective sets ---
+    for name in ("air_quality", "appliances"):
+        raw = _download(URLS[name], RAW / f"{name}.csv")
+        df = _clean_uci(name, pd.read_csv(raw))
+        df.to_csv(NORMALIZED / f"{name}.csv", index=False)
+        print(f"{name}: {df.shape}")
+
     # --- study specs (bounds from data; categorical levels from uniques) ---
-    for name in ("wine_red", "wine_white", "concrete", "energy_efficiency", "auto_mpg"):
+    all_names = (
+        "wine_red", "wine_white", "concrete", "energy_efficiency", "auto_mpg",
+        *sorted(OPENML_IDS), "air_quality", "appliances",
+    )
+    for name in all_names:
         df = pd.read_csv(NORMALIZED / f"{name}.csv")
         spec = build_spec(name, df)
         (SPECS / f"{name}.json").write_text(json.dumps(spec, indent=2) + "\n")
@@ -173,7 +378,7 @@ def build_spec(name: str, df: pd.DataFrame) -> dict:
         if col == "car_name":
             continue  # identity column, not a formulation factor
         if col in cats:
-            levels = sorted({str(int(v)) for v in df[col].unique()})
+            levels = sorted({str(v) for v in df[col].unique()})
             predictors.append({"name": col, "levels": levels, "ordered": bool(cats[col])})
         elif _is_response(df, col, name):
             continue  # responses handled separately
@@ -192,6 +397,10 @@ def build_spec(name: str, df: pd.DataFrame) -> dict:
         ]
     elif name == "auto_mpg":
         responses = [{"name": "mpg", "direction": "maximize"}]
+    elif name in MTR_TARGETS:
+        responses = [{"name": t, "direction": "minimize"} for t in MTR_TARGETS[name]]
+    elif name in UCI_TARGETS:
+        responses = [{"name": t, "direction": "minimize"} for t in UCI_TARGETS[name]]
 
     return {"name": name, "predictors": predictors, "responses": responses, "sum_groups": []}
 
@@ -202,6 +411,8 @@ def _is_response(df: pd.DataFrame, col: str, name: str) -> bool:
         "concrete": ["strength"],
         "energy_efficiency": ["heating_load", "cooling_load"],
         "auto_mpg": ["mpg"],
+        **MTR_TARGETS,
+        **UCI_TARGETS,
     }
     return col in response_cols.get(name, [])
 

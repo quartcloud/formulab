@@ -1,0 +1,96 @@
+{
+  "name": "edm",
+  "predictors": [
+    {
+      "name": "ASM_A_MeanT",
+      "min": -4.96,
+      "max": -4.38
+    },
+    {
+      "name": "ASD_A_SDevT",
+      "min": 0.0,
+      "max": 0.39
+    },
+    {
+      "name": "BSM_B_MeanT",
+      "min": 0.04,
+      "max": 1.14
+    },
+    {
+      "name": "BSD_B_SDevT",
+      "min": 0.0,
+      "max": 0.45
+    },
+    {
+      "name": "CSM_C_MeanT",
+      "min": 5.1,
+      "max": 6.1
+    },
+    {
+      "name": "CSD_C_SDevT",
+      "min": 0.0,
+      "max": 0.38
+    },
+    {
+      "name": "ISM_I_MeanT",
+      "min": 0.81,
+      "max": 2.91
+    },
+    {
+      "name": "ISD_I_SDevT",
+      "min": 0.0,
+      "max": 0.77
+    },
+    {
+      "name": "ALM_A_MeanT",
+      "min": -4.85,
+      "max": -4.5
+    },
+    {
+      "name": "ALD_A_SDevT",
+      "min": 0.01,
+      "max": 0.26
+    },
+    {
+      "name": "BLM_B_MeanT",
+      "min": 0.27,
+      "max": 1.14
+    },
+    {
+      "name": "BLD_B_SDevT",
+      "min": 0.0,
+      "max": 0.47
+    },
+    {
+      "name": "CLM_C_MeanT",
+      "min": 5.12,
+      "max": 5.87
+    },
+    {
+      "name": "CLD_C_SDevT",
+      "min": 0.0,
+      "max": 0.37
+    },
+    {
+      "name": "ILM_I_MeanT",
+      "min": 1.07,
+      "max": 2.79
+    },
+    {
+      "name": "ILD_I_SDevT",
+      "min": 0.03,
+      "max": 0.94
+    }
+  ],
+  "responses": [
+    {
+      "name": "DFlow",
+      "direction": "minimize"
+    },
+    {
+      "name": "DGap",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

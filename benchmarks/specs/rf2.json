@@ -1,0 +1,2920 @@
+{
+  "name": "rf2",
+  "predictors": [
+    {
+      "name": "CHSI2__0",
+      "min": 68.3,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__0",
+      "min": 1.5,
+      "max": 5.62
+    },
+    {
+      "name": "EADM7__0",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__0",
+      "min": 43.9,
+      "max": 184.0
+    },
+    {
+      "name": "CLKM7__0",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__0",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__0",
+      "min": 37.2,
+      "max": 128.0
+    },
+    {
+      "name": "DLDI4__0",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n6",
+      "min": 68.3,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__n6",
+      "min": 1.5,
+      "max": 5.62
+    },
+    {
+      "name": "EADM7__n6",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__n6",
+      "min": 43.8,
+      "max": 186.0
+    },
+    {
+      "name": "CLKM7__n6",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n6",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n6",
+      "min": 37.2,
+      "max": 128.0
+    },
+    {
+      "name": "DLDI4__n6",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n12",
+      "min": 68.3,
+      "max": 349.0
+    },
+    {
+      "name": "NASI2__n12",
+      "min": 1.5,
+      "max": 5.62
+    },
+    {
+      "name": "EADM7__n12",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__n12",
+      "min": 43.8,
+      "max": 187.0
+    },
+    {
+      "name": "CLKM7__n12",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n12",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n12",
+      "min": 37.2,
+      "max": 128.0
+    },
+    {
+      "name": "DLDI4__n12",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n18",
+      "min": 68.3,
+      "max": 349.0
+    },
+    {
+      "name": "NASI2__n18",
+      "min": 1.5,
+      "max": 5.62
+    },
+    {
+      "name": "EADM7__n18",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__n18",
+      "min": 43.8,
+      "max": 187.0
+    },
+    {
+      "name": "CLKM7__n18",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n18",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n18",
+      "min": 37.2,
+      "max": 128.0
+    },
+    {
+      "name": "DLDI4__n18",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n24",
+      "min": 68.3,
+      "max": 348.0
+    },
+    {
+      "name": "NASI2__n24",
+      "min": 1.5,
+      "max": 5.62
+    },
+    {
+      "name": "EADM7__n24",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__n24",
+      "min": 43.8,
+      "max": 187.0
+    },
+    {
+      "name": "CLKM7__n24",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n24",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n24",
+      "min": 37.2,
+      "max": 128.0
+    },
+    {
+      "name": "DLDI4__n24",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n36",
+      "min": 68.3,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__n36",
+      "min": 1.5,
+      "max": 5.62
+    },
+    {
+      "name": "EADM7__n36",
+      "min": 83.3,
+      "max": 322.0
+    },
+    {
+      "name": "SCLM7__n36",
+      "min": 43.8,
+      "max": 187.0
+    },
+    {
+      "name": "CLKM7__n36",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n36",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n36",
+      "min": 37.2,
+      "max": 129.0
+    },
+    {
+      "name": "DLDI4__n36",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n48",
+      "min": 68.3,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__n48",
+      "min": 1.5,
+      "max": 5.62
+    },
+    {
+      "name": "EADM7__n48",
+      "min": 83.3,
+      "max": 322.0
+    },
+    {
+      "name": "SCLM7__n48",
+      "min": 43.8,
+      "max": 187.0
+    },
+    {
+      "name": "CLKM7__n48",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n48",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n48",
+      "min": 37.2,
+      "max": 131.0
+    },
+    {
+      "name": "DLDI4__n48",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n60",
+      "min": 68.8,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__n60",
+      "min": 1.5,
+      "max": 5.62
+    },
+    {
+      "name": "EADM7__n60",
+      "min": 83.3,
+      "max": 322.0
+    },
+    {
+      "name": "SCLM7__n60",
+      "min": 43.8,
+      "max": 187.0
+    },
+    {
+      "name": "CLKM7__n60",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n60",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n60",
+      "min": 37.2,
+      "max": 132.0
+    },
+    {
+      "name": "DLDI4__n60",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "chsi2_0to6hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_0to6hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_0to6hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_0to6hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_0to6hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_0to6hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_0to6hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_0to6hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_6to12hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_6to12hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_6to12hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_6to12hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_6to12hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_6to12hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_6to12hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_6to12hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_12to18hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_12to18hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_12to18hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_12to18hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_12to18hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_12to18hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_12to18hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_12to18hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_18to24hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_18to24hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_18to24hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_18to24hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_18to24hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_18to24hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_18to24hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_18to24hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_24to30hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_24to30hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_24to30hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_24to30hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_24to30hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_24to30hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_24to30hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_24to30hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_30to36hr__0",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "nasi2_30to36hr__0",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "eadm7_30to36hr__0",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_30to36hr__0",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_30to36hr__0",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_30to36hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_30to36hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_30to36hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_36to42hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_36to42hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_36to42hr__0",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_36to42hr__0",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_36to42hr__0",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_36to42hr__0",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_36to42hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_36to42hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_42to48hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_42to48hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_42to48hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "sclm7_42to48hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "clkm7_42to48hr__0",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_42to48hr__0",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_42to48hr__0",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "dldi4_42to48hr__0",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_0to6hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_0to6hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_0to6hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_0to6hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_0to6hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_0to6hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_0to6hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_0to6hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_6to12hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_6to12hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_6to12hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_6to12hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_6to12hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_6to12hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_6to12hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_6to12hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_12to18hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_12to18hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_12to18hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_12to18hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_12to18hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_12to18hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_12to18hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_12to18hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_18to24hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_18to24hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_18to24hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_18to24hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_18to24hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_18to24hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_18to24hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_18to24hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_24to30hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_24to30hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_24to30hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_24to30hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_24to30hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_24to30hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_24to30hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_24to30hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_30to36hr__n6",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "nasi2_30to36hr__n6",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "eadm7_30to36hr__n6",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_30to36hr__n6",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_30to36hr__n6",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_30to36hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_30to36hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_30to36hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_36to42hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_36to42hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_36to42hr__n6",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_36to42hr__n6",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_36to42hr__n6",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_36to42hr__n6",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_36to42hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_36to42hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_42to48hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_42to48hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_42to48hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "sclm7_42to48hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "clkm7_42to48hr__n6",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_42to48hr__n6",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_42to48hr__n6",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "dldi4_42to48hr__n6",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_0to6hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_0to6hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_0to6hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_0to6hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_0to6hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_0to6hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_0to6hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_0to6hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_6to12hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_6to12hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_6to12hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_6to12hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_6to12hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_6to12hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_6to12hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_6to12hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_12to18hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_12to18hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_12to18hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_12to18hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_12to18hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_12to18hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_12to18hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_12to18hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_18to24hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_18to24hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_18to24hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_18to24hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_18to24hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_18to24hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_18to24hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_18to24hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_24to30hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_24to30hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_24to30hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_24to30hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_24to30hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_24to30hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_24to30hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_24to30hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_30to36hr__n12",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "nasi2_30to36hr__n12",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "eadm7_30to36hr__n12",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_30to36hr__n12",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_30to36hr__n12",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_30to36hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_30to36hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_30to36hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_36to42hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_36to42hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_36to42hr__n12",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_36to42hr__n12",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_36to42hr__n12",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_36to42hr__n12",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_36to42hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_36to42hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_42to48hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_42to48hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_42to48hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "sclm7_42to48hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "clkm7_42to48hr__n12",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_42to48hr__n12",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_42to48hr__n12",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "dldi4_42to48hr__n12",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_0to6hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_0to6hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_0to6hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_0to6hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_0to6hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_0to6hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_0to6hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_0to6hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_6to12hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_6to12hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_6to12hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_6to12hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_6to12hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_6to12hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_6to12hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_6to12hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_12to18hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_12to18hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_12to18hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_12to18hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_12to18hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_12to18hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_12to18hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_12to18hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_18to24hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_18to24hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_18to24hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_18to24hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_18to24hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_18to24hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_18to24hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_18to24hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_24to30hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_24to30hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_24to30hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_24to30hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_24to30hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_24to30hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_24to30hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_24to30hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_30to36hr__n18",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "nasi2_30to36hr__n18",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "eadm7_30to36hr__n18",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_30to36hr__n18",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_30to36hr__n18",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_30to36hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_30to36hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_30to36hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_36to42hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_36to42hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_36to42hr__n18",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_36to42hr__n18",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_36to42hr__n18",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_36to42hr__n18",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_36to42hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_36to42hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_42to48hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_42to48hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_42to48hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "sclm7_42to48hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "clkm7_42to48hr__n18",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_42to48hr__n18",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_42to48hr__n18",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "dldi4_42to48hr__n18",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_0to6hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_0to6hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_0to6hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_0to6hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_0to6hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_0to6hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_0to6hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_0to6hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_6to12hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_6to12hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_6to12hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_6to12hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_6to12hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_6to12hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_6to12hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_6to12hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_12to18hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_12to18hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_12to18hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_12to18hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_12to18hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_12to18hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_12to18hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_12to18hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_18to24hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_18to24hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_18to24hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_18to24hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_18to24hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_18to24hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_18to24hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_18to24hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_24to30hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_24to30hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_24to30hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_24to30hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_24to30hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_24to30hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_24to30hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_24to30hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_30to36hr__n24",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "nasi2_30to36hr__n24",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "eadm7_30to36hr__n24",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_30to36hr__n24",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_30to36hr__n24",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_30to36hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_30to36hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_30to36hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_36to42hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_36to42hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_36to42hr__n24",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_36to42hr__n24",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_36to42hr__n24",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_36to42hr__n24",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_36to42hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_36to42hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_42to48hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_42to48hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_42to48hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "sclm7_42to48hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "clkm7_42to48hr__n24",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_42to48hr__n24",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_42to48hr__n24",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "dldi4_42to48hr__n24",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_0to6hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_0to6hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_0to6hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_0to6hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_0to6hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_0to6hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_0to6hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_0to6hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_6to12hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_6to12hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_6to12hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_6to12hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_6to12hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_6to12hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_6to12hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_6to12hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_12to18hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_12to18hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_12to18hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_12to18hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_12to18hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_12to18hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_12to18hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_12to18hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_18to24hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_18to24hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_18to24hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_18to24hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_18to24hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_18to24hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_18to24hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_18to24hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_24to30hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_24to30hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_24to30hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_24to30hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_24to30hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_24to30hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_24to30hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_24to30hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_30to36hr__n36",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "nasi2_30to36hr__n36",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "eadm7_30to36hr__n36",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_30to36hr__n36",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_30to36hr__n36",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_30to36hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_30to36hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_30to36hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_36to42hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_36to42hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_36to42hr__n36",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_36to42hr__n36",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_36to42hr__n36",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_36to42hr__n36",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_36to42hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_36to42hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_42to48hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_42to48hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_42to48hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "sclm7_42to48hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "clkm7_42to48hr__n36",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_42to48hr__n36",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_42to48hr__n36",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "dldi4_42to48hr__n36",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_0to6hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_0to6hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_0to6hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_0to6hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_0to6hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_0to6hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_0to6hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_0to6hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_6to12hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_6to12hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_6to12hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_6to12hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_6to12hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_6to12hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_6to12hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_6to12hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_12to18hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_12to18hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_12to18hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_12to18hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_12to18hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_12to18hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_12to18hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_12to18hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_18to24hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_18to24hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_18to24hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_18to24hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_18to24hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_18to24hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_18to24hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_18to24hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_24to30hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_24to30hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_24to30hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_24to30hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_24to30hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_24to30hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_24to30hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_24to30hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_30to36hr__n48",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "nasi2_30to36hr__n48",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "eadm7_30to36hr__n48",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_30to36hr__n48",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_30to36hr__n48",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_30to36hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_30to36hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_30to36hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_36to42hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_36to42hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_36to42hr__n48",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_36to42hr__n48",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_36to42hr__n48",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_36to42hr__n48",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_36to42hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_36to42hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_42to48hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_42to48hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_42to48hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "sclm7_42to48hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "clkm7_42to48hr__n48",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_42to48hr__n48",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_42to48hr__n48",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "dldi4_42to48hr__n48",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_0to6hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_0to6hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_0to6hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_0to6hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_0to6hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_0to6hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_0to6hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_0to6hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_6to12hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_6to12hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_6to12hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_6to12hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_6to12hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_6to12hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_6to12hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "dldi4_6to12hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_12to18hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_12to18hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_12to18hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_12to18hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_12to18hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_12to18hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_12to18hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_12to18hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_18to24hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_18to24hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_18to24hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_18to24hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_18to24hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_18to24hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_18to24hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_18to24hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_24to30hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_24to30hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_24to30hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "sclm7_24to30hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "clkm7_24to30hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_24to30hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_24to30hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_24to30hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_30to36hr__n60",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "nasi2_30to36hr__n60",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "eadm7_30to36hr__n60",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_30to36hr__n60",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_30to36hr__n60",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_30to36hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "napm7_30to36hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_30to36hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_36to42hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_36to42hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_36to42hr__n60",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "sclm7_36to42hr__n60",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "clkm7_36to42hr__n60",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "vali2_36to42hr__n60",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_36to42hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "dldi4_36to42hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "chsi2_42to48hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "nasi2_42to48hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "eadm7_42to48hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "sclm7_42to48hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    },
+    {
+      "name": "clkm7_42to48hr__n60",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "vali2_42to48hr__n60",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "napm7_42to48hr__n60",
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "dldi4_42to48hr__n60",
+      "min": 0.0,
+      "max": 0.5
+    }
+  ],
+  "responses": [
+    {
+      "name": "CHSI2_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "NASI2_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "EADM7_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "SCLM7_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "CLKM7_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "VALI2_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "NAPM7_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "DLDI4_48H__0",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

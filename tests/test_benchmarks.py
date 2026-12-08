@@ -15,7 +15,12 @@ from formulab.spec import CategoricalSpec
 def test_all_public_specs_load_and_validate():
     """Every public benchmark spec loads and every dataset row validates against it."""
     names = [n for n in bench.BENCHMARK_NAMES if n != "stress_d15_m10"]
-    assert set(names) == {"wine_red", "wine_white", "concrete", "energy_efficiency", "auto_mpg"}
+    assert set(names) == {
+        "wine_red", "wine_white", "concrete", "energy_efficiency", "auto_mpg",
+        "andro", "atp1d", "atp7d", "edm", "enb", "jura", "osales",
+        "rf1", "rf2", "scm1d", "scm20d", "scpf", "sf1", "sf2",
+        "slump", "wq", "air_quality", "appliances",
+    }
     for name in names:
         spec = bench.load_spec(name)
         df = bench.load_data(name)

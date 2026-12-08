@@ -1,0 +1,1472 @@
+{
+  "name": "scm1d",
+  "predictors": [
+    {
+      "name": "timeunit",
+      "min": 9.0,
+      "max": 216.0
+    },
+    {
+      "name": "storageCost",
+      "min": 25.0,
+      "max": 50.0
+    },
+    {
+      "name": "interestRate",
+      "min": 6.0,
+      "max": 12.0
+    },
+    {
+      "name": "compidx0lt2",
+      "min": 500.0,
+      "max": 10960.0
+    },
+    {
+      "name": "compidx0lt2l1",
+      "min": 500.0,
+      "max": 10960.0
+    },
+    {
+      "name": "compidx0lt2l2",
+      "min": 513.0,
+      "max": 10960.0
+    },
+    {
+      "name": "compidx0lt2l4",
+      "min": 513.0,
+      "max": 10960.0
+    },
+    {
+      "name": "compidx0lt2l8",
+      "min": 513.0,
+      "max": 10960.0
+    },
+    {
+      "name": "compidx1lt2",
+      "min": 750.0,
+      "max": 9925.0
+    },
+    {
+      "name": "compidx2lt2",
+      "min": 500.0,
+      "max": 6887.551
+    },
+    {
+      "name": "compidx3lt2",
+      "min": 742.007,
+      "max": 5647.0
+    },
+    {
+      "name": "compidx4lt2",
+      "min": 117.079,
+      "max": 2490.0
+    },
+    {
+      "name": "compidx4lt2l1",
+      "min": 117.079,
+      "max": 2490.0
+    },
+    {
+      "name": "compidx4lt2l2",
+      "min": 117.079,
+      "max": 2490.0
+    },
+    {
+      "name": "compidx4lt2l4",
+      "min": 117.079,
+      "max": 2490.0
+    },
+    {
+      "name": "compidx4lt2l8",
+      "min": 117.079,
+      "max": 2490.0
+    },
+    {
+      "name": "compidx5lt2",
+      "min": 124.919,
+      "max": 1160.0
+    },
+    {
+      "name": "compidx6lt2",
+      "min": 111.152,
+      "max": 1730.0
+    },
+    {
+      "name": "compidx6lt2l1",
+      "min": 111.152,
+      "max": 1730.0
+    },
+    {
+      "name": "compidx6lt2l2",
+      "min": 111.152,
+      "max": 1730.0
+    },
+    {
+      "name": "compidx6lt2l4",
+      "min": 111.152,
+      "max": 1730.0
+    },
+    {
+      "name": "compidx6lt2l8",
+      "min": 111.152,
+      "max": 1730.0
+    },
+    {
+      "name": "compidx7lt2",
+      "min": 122.671,
+      "max": 1484.0
+    },
+    {
+      "name": "compidx8lt2",
+      "min": 50.0,
+      "max": 680.0
+    },
+    {
+      "name": "compidx8lt2l1",
+      "min": 50.0,
+      "max": 680.0
+    },
+    {
+      "name": "compidx8lt2l2",
+      "min": 51.0,
+      "max": 680.0
+    },
+    {
+      "name": "compidx8lt2l4",
+      "min": 51.0,
+      "max": 680.0
+    },
+    {
+      "name": "compidx8lt2l8",
+      "min": 51.0,
+      "max": 663.0
+    },
+    {
+      "name": "compidx9lt2",
+      "min": 100.0,
+      "max": 1187.0
+    },
+    {
+      "name": "compidx10lt2",
+      "min": 49.197,
+      "max": 592.0
+    },
+    {
+      "name": "compidx10lt2l1",
+      "min": 49.197,
+      "max": 576.0
+    },
+    {
+      "name": "compidx10lt2l2",
+      "min": 49.197,
+      "max": 592.0
+    },
+    {
+      "name": "compidx10lt2l4",
+      "min": 49.197,
+      "max": 592.0
+    },
+    {
+      "name": "compidx10lt2l8",
+      "min": 49.197,
+      "max": 540.0
+    },
+    {
+      "name": "compidx11lt2",
+      "min": 95.654,
+      "max": 1045.0
+    },
+    {
+      "name": "compidx12lt2",
+      "min": 150.0,
+      "max": 1361.0
+    },
+    {
+      "name": "compidx12lt2l1",
+      "min": 150.0,
+      "max": 1361.0
+    },
+    {
+      "name": "compidx12lt2l2",
+      "min": 153.984,
+      "max": 1361.0
+    },
+    {
+      "name": "compidx12lt2l4",
+      "min": 153.984,
+      "max": 1361.0
+    },
+    {
+      "name": "compidx12lt2l8",
+      "min": 153.984,
+      "max": 1314.0
+    },
+    {
+      "name": "compidx13lt2",
+      "min": 200.0,
+      "max": 1983.0
+    },
+    {
+      "name": "compidx14lt2",
+      "min": 142.116,
+      "max": 2635.0
+    },
+    {
+      "name": "compidx14lt2l1",
+      "min": 142.116,
+      "max": 2635.0
+    },
+    {
+      "name": "compidx14lt2l2",
+      "min": 142.116,
+      "max": 2635.0
+    },
+    {
+      "name": "compidx14lt2l4",
+      "min": 142.116,
+      "max": 2635.0
+    },
+    {
+      "name": "compidx14lt2l8",
+      "min": 142.116,
+      "max": 2449.0
+    },
+    {
+      "name": "compidx15lt2",
+      "min": 193.186,
+      "max": 2647.0
+    },
+    {
+      "name": "compidx0lt6",
+      "min": 456.413,
+      "max": 2568.844
+    },
+    {
+      "name": "compidx0lt6l1",
+      "min": 456.413,
+      "max": 2568.844
+    },
+    {
+      "name": "compidx0lt6l2",
+      "min": 456.413,
+      "max": 2568.844
+    },
+    {
+      "name": "compidx0lt6l4",
+      "min": 456.413,
+      "max": 2568.844
+    },
+    {
+      "name": "compidx0lt6l8",
+      "min": 471.794,
+      "max": 2568.844
+    },
+    {
+      "name": "compidx1lt6",
+      "min": 678.33,
+      "max": 2745.0
+    },
+    {
+      "name": "compidx2lt6",
+      "min": 423.571,
+      "max": 3863.538
+    },
+    {
+      "name": "compidx3lt6",
+      "min": 669.18,
+      "max": 2223.503
+    },
+    {
+      "name": "compidx4lt6",
+      "min": 115.591,
+      "max": 733.798
+    },
+    {
+      "name": "compidx4lt6l1",
+      "min": 115.591,
+      "max": 733.798
+    },
+    {
+      "name": "compidx4lt6l2",
+      "min": 115.591,
+      "max": 733.798
+    },
+    {
+      "name": "compidx4lt6l4",
+      "min": 115.591,
+      "max": 733.798
+    },
+    {
+      "name": "compidx4lt6l8",
+      "min": 115.591,
+      "max": 733.798
+    },
+    {
+      "name": "compidx5lt6",
+      "min": 118.3,
+      "max": 475.336
+    },
+    {
+      "name": "compidx6lt6",
+      "min": 118.264,
+      "max": 474.981
+    },
+    {
+      "name": "compidx6lt6l1",
+      "min": 118.264,
+      "max": 474.981
+    },
+    {
+      "name": "compidx6lt6l2",
+      "min": 118.264,
+      "max": 474.981
+    },
+    {
+      "name": "compidx6lt6l4",
+      "min": 118.264,
+      "max": 467.805
+    },
+    {
+      "name": "compidx6lt6l8",
+      "min": 118.264,
+      "max": 409.036
+    },
+    {
+      "name": "compidx7lt6",
+      "min": 116.82,
+      "max": 520.637
+    },
+    {
+      "name": "compidx8lt6",
+      "min": 44.182,
+      "max": 286.477
+    },
+    {
+      "name": "compidx8lt6l1",
+      "min": 44.182,
+      "max": 286.477
+    },
+    {
+      "name": "compidx8lt6l2",
+      "min": 44.182,
+      "max": 286.477
+    },
+    {
+      "name": "compidx8lt6l4",
+      "min": 44.182,
+      "max": 286.477
+    },
+    {
+      "name": "compidx8lt6l8",
+      "min": 44.182,
+      "max": 286.477
+    },
+    {
+      "name": "compidx9lt6",
+      "min": 95.295,
+      "max": 472.069
+    },
+    {
+      "name": "compidx10lt6",
+      "min": 47.218,
+      "max": 252.907
+    },
+    {
+      "name": "compidx10lt6l1",
+      "min": 47.231,
+      "max": 243.837
+    },
+    {
+      "name": "compidx10lt6l2",
+      "min": 46.807,
+      "max": 234.821
+    },
+    {
+      "name": "compidx10lt6l4",
+      "min": 47.975,
+      "max": 216.934
+    },
+    {
+      "name": "compidx10lt6l8",
+      "min": 47.975,
+      "max": 212.559
+    },
+    {
+      "name": "compidx11lt6",
+      "min": 94.4,
+      "max": 542.808
+    },
+    {
+      "name": "compidx12lt6",
+      "min": 141.005,
+      "max": 494.385
+    },
+    {
+      "name": "compidx12lt6l1",
+      "min": 141.005,
+      "max": 470.005
+    },
+    {
+      "name": "compidx12lt6l2",
+      "min": 141.005,
+      "max": 470.005
+    },
+    {
+      "name": "compidx12lt6l4",
+      "min": 141.005,
+      "max": 470.005
+    },
+    {
+      "name": "compidx12lt6l8",
+      "min": 141.005,
+      "max": 424.557
+    },
+    {
+      "name": "compidx13lt6",
+      "min": 178.511,
+      "max": 623.498
+    },
+    {
+      "name": "compidx14lt6",
+      "min": 116.094,
+      "max": 771.571
+    },
+    {
+      "name": "compidx14lt6l1",
+      "min": 116.824,
+      "max": 771.571
+    },
+    {
+      "name": "compidx14lt6l2",
+      "min": 116.824,
+      "max": 771.571
+    },
+    {
+      "name": "compidx14lt6l4",
+      "min": 140.09,
+      "max": 771.571
+    },
+    {
+      "name": "compidx14lt6l8",
+      "min": 140.09,
+      "max": 771.571
+    },
+    {
+      "name": "compidx15lt6",
+      "min": 184.47,
+      "max": 839.552
+    },
+    {
+      "name": "compidx0lt10",
+      "min": 446.662,
+      "max": 2107.0
+    },
+    {
+      "name": "compidx0lt10l1",
+      "min": 446.662,
+      "max": 2107.0
+    },
+    {
+      "name": "compidx0lt10l2",
+      "min": 446.662,
+      "max": 2107.0
+    },
+    {
+      "name": "compidx0lt10l4",
+      "min": 446.662,
+      "max": 2107.0
+    },
+    {
+      "name": "compidx0lt10l8",
+      "min": 446.662,
+      "max": 2107.0
+    },
+    {
+      "name": "compidx1lt10",
+      "min": 543.581,
+      "max": 1946.0
+    },
+    {
+      "name": "compidx2lt10",
+      "min": 457.949,
+      "max": 2524.041
+    },
+    {
+      "name": "compidx3lt10",
+      "min": 679.892,
+      "max": 2014.98
+    },
+    {
+      "name": "compidx4lt10",
+      "min": 108.707,
+      "max": 526.882
+    },
+    {
+      "name": "compidx4lt10l1",
+      "min": 108.707,
+      "max": 526.882
+    },
+    {
+      "name": "compidx4lt10l2",
+      "min": 108.707,
+      "max": 526.882
+    },
+    {
+      "name": "compidx4lt10l4",
+      "min": 108.707,
+      "max": 526.882
+    },
+    {
+      "name": "compidx4lt10l8",
+      "min": 108.707,
+      "max": 526.882
+    },
+    {
+      "name": "compidx5lt10",
+      "min": 103.457,
+      "max": 388.826
+    },
+    {
+      "name": "compidx6lt10",
+      "min": 118.331,
+      "max": 451.264
+    },
+    {
+      "name": "compidx6lt10l1",
+      "min": 118.331,
+      "max": 451.264
+    },
+    {
+      "name": "compidx6lt10l2",
+      "min": 118.331,
+      "max": 451.264
+    },
+    {
+      "name": "compidx6lt10l4",
+      "min": 118.331,
+      "max": 405.709
+    },
+    {
+      "name": "compidx6lt10l8",
+      "min": 118.331,
+      "max": 317.0
+    },
+    {
+      "name": "compidx7lt10",
+      "min": 118.132,
+      "max": 454.734
+    },
+    {
+      "name": "compidx8lt10",
+      "min": 45.568,
+      "max": 228.095
+    },
+    {
+      "name": "compidx8lt10l1",
+      "min": 45.568,
+      "max": 219.094
+    },
+    {
+      "name": "compidx8lt10l2",
+      "min": 45.568,
+      "max": 217.139
+    },
+    {
+      "name": "compidx8lt10l4",
+      "min": 45.568,
+      "max": 202.947
+    },
+    {
+      "name": "compidx8lt10l8",
+      "min": 45.568,
+      "max": 177.827
+    },
+    {
+      "name": "compidx9lt10",
+      "min": 92.38,
+      "max": 388.326
+    },
+    {
+      "name": "compidx10lt10",
+      "min": 43.467,
+      "max": 256.106
+    },
+    {
+      "name": "compidx10lt10l1",
+      "min": 43.467,
+      "max": 248.345
+    },
+    {
+      "name": "compidx10lt10l2",
+      "min": 43.467,
+      "max": 216.36
+    },
+    {
+      "name": "compidx10lt10l4",
+      "min": 43.467,
+      "max": 199.596
+    },
+    {
+      "name": "compidx10lt10l8",
+      "min": 43.467,
+      "max": 165.324
+    },
+    {
+      "name": "compidx11lt10",
+      "min": 94.578,
+      "max": 350.404
+    },
+    {
+      "name": "compidx12lt10",
+      "min": 135.137,
+      "max": 469.6
+    },
+    {
+      "name": "compidx12lt10l1",
+      "min": 135.137,
+      "max": 441.196
+    },
+    {
+      "name": "compidx12lt10l2",
+      "min": 135.137,
+      "max": 405.525
+    },
+    {
+      "name": "compidx12lt10l4",
+      "min": 135.137,
+      "max": 405.525
+    },
+    {
+      "name": "compidx12lt10l8",
+      "min": 135.137,
+      "max": 369.01
+    },
+    {
+      "name": "compidx13lt10",
+      "min": 175.867,
+      "max": 610.711
+    },
+    {
+      "name": "compidx14lt10",
+      "min": 145.892,
+      "max": 616.223
+    },
+    {
+      "name": "compidx14lt10l1",
+      "min": 145.892,
+      "max": 616.223
+    },
+    {
+      "name": "compidx14lt10l2",
+      "min": 145.892,
+      "max": 616.223
+    },
+    {
+      "name": "compidx14lt10l4",
+      "min": 145.892,
+      "max": 616.223
+    },
+    {
+      "name": "compidx14lt10l8",
+      "min": 145.892,
+      "max": 570.724
+    },
+    {
+      "name": "compidx15lt10",
+      "min": 181.583,
+      "max": 826.048
+    },
+    {
+      "name": "compidx0lt20",
+      "min": 464.589,
+      "max": 3730.472
+    },
+    {
+      "name": "compidx0lt20l1",
+      "min": 464.589,
+      "max": 3730.472
+    },
+    {
+      "name": "compidx0lt20l2",
+      "min": 464.589,
+      "max": 3730.472
+    },
+    {
+      "name": "compidx0lt20l4",
+      "min": 464.589,
+      "max": 3730.472
+    },
+    {
+      "name": "compidx0lt20l8",
+      "min": 464.589,
+      "max": 3730.472
+    },
+    {
+      "name": "compidx1lt20",
+      "min": 710.68,
+      "max": 3179.033
+    },
+    {
+      "name": "compidx2lt20",
+      "min": 457.88,
+      "max": 1820.007
+    },
+    {
+      "name": "compidx3lt20",
+      "min": 695.193,
+      "max": 2789.655
+    },
+    {
+      "name": "compidx4lt20",
+      "min": 109.709,
+      "max": 814.17
+    },
+    {
+      "name": "compidx4lt20l1",
+      "min": 109.709,
+      "max": 814.17
+    },
+    {
+      "name": "compidx4lt20l2",
+      "min": 109.709,
+      "max": 695.698
+    },
+    {
+      "name": "compidx4lt20l4",
+      "min": 109.709,
+      "max": 666.972
+    },
+    {
+      "name": "compidx4lt20l8",
+      "min": 109.709,
+      "max": 945.392
+    },
+    {
+      "name": "compidx5lt20",
+      "min": 117.827,
+      "max": 714.807
+    },
+    {
+      "name": "compidx6lt20",
+      "min": 87.216,
+      "max": 777.719
+    },
+    {
+      "name": "compidx6lt20l1",
+      "min": 87.216,
+      "max": 777.719
+    },
+    {
+      "name": "compidx6lt20l2",
+      "min": 115.364,
+      "max": 777.719
+    },
+    {
+      "name": "compidx6lt20l4",
+      "min": 115.364,
+      "max": 708.919
+    },
+    {
+      "name": "compidx6lt20l8",
+      "min": 115.364,
+      "max": 915.71
+    },
+    {
+      "name": "compidx7lt20",
+      "min": 88.457,
+      "max": 763.021
+    },
+    {
+      "name": "compidx8lt20",
+      "min": 47.151,
+      "max": 367.932
+    },
+    {
+      "name": "compidx8lt20l1",
+      "min": 47.151,
+      "max": 387.836
+    },
+    {
+      "name": "compidx8lt20l2",
+      "min": 47.151,
+      "max": 387.836
+    },
+    {
+      "name": "compidx8lt20l4",
+      "min": 47.151,
+      "max": 367.932
+    },
+    {
+      "name": "compidx8lt20l8",
+      "min": 47.151,
+      "max": 398.786
+    },
+    {
+      "name": "compidx9lt20",
+      "min": 93.569,
+      "max": 695.634
+    },
+    {
+      "name": "compidx10lt20",
+      "min": 45.62,
+      "max": 460.306
+    },
+    {
+      "name": "compidx10lt20l1",
+      "min": 45.62,
+      "max": 460.306
+    },
+    {
+      "name": "compidx10lt20l2",
+      "min": 45.62,
+      "max": 369.733
+    },
+    {
+      "name": "compidx10lt20l4",
+      "min": 45.62,
+      "max": 366.919
+    },
+    {
+      "name": "compidx10lt20l8",
+      "min": 45.62,
+      "max": 431.809
+    },
+    {
+      "name": "compidx11lt20",
+      "min": 95.187,
+      "max": 601.951
+    },
+    {
+      "name": "compidx12lt20",
+      "min": 139.676,
+      "max": 783.07
+    },
+    {
+      "name": "compidx12lt20l1",
+      "min": 139.676,
+      "max": 830.038
+    },
+    {
+      "name": "compidx12lt20l2",
+      "min": 139.676,
+      "max": 783.07
+    },
+    {
+      "name": "compidx12lt20l4",
+      "min": 139.676,
+      "max": 783.07
+    },
+    {
+      "name": "compidx12lt20l8",
+      "min": 139.676,
+      "max": 1213.234
+    },
+    {
+      "name": "compidx13lt20",
+      "min": 190.893,
+      "max": 1017.722
+    },
+    {
+      "name": "compidx14lt20",
+      "min": 102.912,
+      "max": 1228.409
+    },
+    {
+      "name": "compidx14lt20l1",
+      "min": 102.912,
+      "max": 1228.409
+    },
+    {
+      "name": "compidx14lt20l2",
+      "min": 102.912,
+      "max": 1228.409
+    },
+    {
+      "name": "compidx14lt20l4",
+      "min": 144.67,
+      "max": 1228.409
+    },
+    {
+      "name": "compidx14lt20l8",
+      "min": 144.67,
+      "max": 1108.106
+    },
+    {
+      "name": "compidx15lt20",
+      "min": 187.8,
+      "max": 1397.149
+    },
+    {
+      "name": "compidx0lt30",
+      "min": 468.835,
+      "max": 7846.26
+    },
+    {
+      "name": "compidx0lt30l1",
+      "min": 468.835,
+      "max": 7846.26
+    },
+    {
+      "name": "compidx0lt30l2",
+      "min": 468.835,
+      "max": 7846.26
+    },
+    {
+      "name": "compidx0lt30l4",
+      "min": 468.835,
+      "max": 7846.26
+    },
+    {
+      "name": "compidx0lt30l8",
+      "min": 468.835,
+      "max": 7846.26
+    },
+    {
+      "name": "compidx1lt30",
+      "min": 706.057,
+      "max": 6480.487
+    },
+    {
+      "name": "compidx2lt30",
+      "min": 465.651,
+      "max": 3412.402
+    },
+    {
+      "name": "compidx3lt30",
+      "min": 740.64,
+      "max": 5446.18
+    },
+    {
+      "name": "compidx4lt30",
+      "min": 117.475,
+      "max": 1409.267
+    },
+    {
+      "name": "compidx4lt30l1",
+      "min": 117.475,
+      "max": 1409.267
+    },
+    {
+      "name": "compidx4lt30l2",
+      "min": 117.475,
+      "max": 1229.08
+    },
+    {
+      "name": "compidx4lt30l4",
+      "min": 117.475,
+      "max": 1229.08
+    },
+    {
+      "name": "compidx4lt30l8",
+      "min": 117.475,
+      "max": 1601.476
+    },
+    {
+      "name": "compidx5lt30",
+      "min": 118.006,
+      "max": 1253.059
+    },
+    {
+      "name": "compidx6lt30",
+      "min": 118.105,
+      "max": 1442.687
+    },
+    {
+      "name": "compidx6lt30l1",
+      "min": 118.105,
+      "max": 1442.687
+    },
+    {
+      "name": "compidx6lt30l2",
+      "min": 118.105,
+      "max": 1442.687
+    },
+    {
+      "name": "compidx6lt30l4",
+      "min": 118.105,
+      "max": 1335.744
+    },
+    {
+      "name": "compidx6lt30l8",
+      "min": 118.105,
+      "max": 1556.793
+    },
+    {
+      "name": "compidx7lt30",
+      "min": 113.267,
+      "max": 1360.558
+    },
+    {
+      "name": "compidx8lt30",
+      "min": 47.14,
+      "max": 713.445
+    },
+    {
+      "name": "compidx8lt30l1",
+      "min": 47.14,
+      "max": 713.445
+    },
+    {
+      "name": "compidx8lt30l2",
+      "min": 47.14,
+      "max": 713.445
+    },
+    {
+      "name": "compidx8lt30l4",
+      "min": 47.14,
+      "max": 713.445
+    },
+    {
+      "name": "compidx8lt30l8",
+      "min": 47.14,
+      "max": 677.399
+    },
+    {
+      "name": "compidx9lt30",
+      "min": 94.596,
+      "max": 1258.839
+    },
+    {
+      "name": "compidx10lt30",
+      "min": 43.084,
+      "max": 802.871
+    },
+    {
+      "name": "compidx10lt30l1",
+      "min": 43.084,
+      "max": 802.871
+    },
+    {
+      "name": "compidx10lt30l2",
+      "min": 43.084,
+      "max": 676.486
+    },
+    {
+      "name": "compidx10lt30l4",
+      "min": 43.084,
+      "max": 676.486
+    },
+    {
+      "name": "compidx10lt30l8",
+      "min": 43.084,
+      "max": 738.947
+    },
+    {
+      "name": "compidx11lt30",
+      "min": 95.762,
+      "max": 1071.546
+    },
+    {
+      "name": "compidx12lt30",
+      "min": 137.591,
+      "max": 1399.079
+    },
+    {
+      "name": "compidx12lt30l1",
+      "min": 137.591,
+      "max": 1399.079
+    },
+    {
+      "name": "compidx12lt30l2",
+      "min": 137.591,
+      "max": 1399.079
+    },
+    {
+      "name": "compidx12lt30l4",
+      "min": 137.591,
+      "max": 1399.079
+    },
+    {
+      "name": "compidx12lt30l8",
+      "min": 137.591,
+      "max": 2085.992
+    },
+    {
+      "name": "compidx13lt30",
+      "min": 178.498,
+      "max": 1757.509
+    },
+    {
+      "name": "compidx14lt30",
+      "min": 134.336,
+      "max": 2330.341
+    },
+    {
+      "name": "compidx14lt30l1",
+      "min": 134.336,
+      "max": 2330.341
+    },
+    {
+      "name": "compidx14lt30l2",
+      "min": 134.336,
+      "max": 2330.341
+    },
+    {
+      "name": "compidx14lt30l4",
+      "min": 134.336,
+      "max": 2330.341
+    },
+    {
+      "name": "compidx14lt30l8",
+      "min": 134.336,
+      "max": 1868.321
+    },
+    {
+      "name": "compidx15lt30",
+      "min": 192.779,
+      "max": 2471.774
+    },
+    {
+      "name": "sku1",
+      "min": 413.0,
+      "max": 2046.0
+    },
+    {
+      "name": "sku1l1",
+      "min": 526.0,
+      "max": 2046.0
+    },
+    {
+      "name": "sku1l2",
+      "min": 526.0,
+      "max": 2046.0
+    },
+    {
+      "name": "sku1l4",
+      "min": 548.0,
+      "max": 1996.0
+    },
+    {
+      "name": "sku1l8",
+      "min": 548.0,
+      "max": 2013.0
+    },
+    {
+      "name": "sku2",
+      "min": 435.0,
+      "max": 2095.0
+    },
+    {
+      "name": "sku9",
+      "min": 490.0,
+      "max": 2062.0
+    },
+    {
+      "name": "sku10",
+      "min": 421.0,
+      "max": 2187.0
+    },
+    {
+      "name": "sku10l1",
+      "min": 476.0,
+      "max": 2187.0
+    },
+    {
+      "name": "sku10l2",
+      "min": 476.0,
+      "max": 2187.0
+    },
+    {
+      "name": "sku10l4",
+      "min": 476.0,
+      "max": 2187.0
+    },
+    {
+      "name": "sku10l8",
+      "min": 476.0,
+      "max": 2187.0
+    },
+    {
+      "name": "sku11",
+      "min": 405.0,
+      "max": 2187.0
+    },
+    {
+      "name": "sku11l1",
+      "min": 405.0,
+      "max": 2135.0
+    },
+    {
+      "name": "sku11l2",
+      "min": 405.0,
+      "max": 2135.0
+    },
+    {
+      "name": "sku11l4",
+      "min": 405.0,
+      "max": 2135.0
+    },
+    {
+      "name": "sku11l8",
+      "min": 454.0,
+      "max": 2135.0
+    },
+    {
+      "name": "sku12",
+      "min": 417.0,
+      "max": 2298.0
+    },
+    {
+      "name": "sku12l1",
+      "min": 417.0,
+      "max": 2298.0
+    },
+    {
+      "name": "sku12l2",
+      "min": 417.0,
+      "max": 2298.0
+    },
+    {
+      "name": "sku12l4",
+      "min": 510.0,
+      "max": 2298.0
+    },
+    {
+      "name": "sku12l8",
+      "min": 510.0,
+      "max": 2298.0
+    },
+    {
+      "name": "sku13",
+      "min": 687.0,
+      "max": 2673.0
+    },
+    {
+      "name": "sku13l1",
+      "min": 687.0,
+      "max": 2656.0
+    },
+    {
+      "name": "sku13l2",
+      "min": 687.0,
+      "max": 2656.0
+    },
+    {
+      "name": "sku13l4",
+      "min": 687.0,
+      "max": 2656.0
+    },
+    {
+      "name": "sku13l8",
+      "min": 687.0,
+      "max": 2656.0
+    },
+    {
+      "name": "sku14",
+      "min": 98.0,
+      "max": 2812.0
+    },
+    {
+      "name": "sku14l1",
+      "min": 98.0,
+      "max": 2812.0
+    },
+    {
+      "name": "sku14l2",
+      "min": 569.0,
+      "max": 2812.0
+    },
+    {
+      "name": "sku14l4",
+      "min": 569.0,
+      "max": 2812.0
+    },
+    {
+      "name": "sku14l8",
+      "min": 680.0,
+      "max": 2812.0
+    },
+    {
+      "name": "sku15",
+      "min": 790.0,
+      "max": 2797.0
+    },
+    {
+      "name": "sku15l1",
+      "min": 790.0,
+      "max": 2758.0
+    },
+    {
+      "name": "sku15l2",
+      "min": 790.0,
+      "max": 2753.0
+    },
+    {
+      "name": "sku15l4",
+      "min": 790.0,
+      "max": 2753.0
+    },
+    {
+      "name": "sku15l8",
+      "min": 790.0,
+      "max": 2753.0
+    },
+    {
+      "name": "sku16",
+      "min": 837.0,
+      "max": 2852.0
+    },
+    {
+      "name": "sku16l1",
+      "min": 841.0,
+      "max": 2852.0
+    },
+    {
+      "name": "sku16l2",
+      "min": 841.0,
+      "max": 2852.0
+    },
+    {
+      "name": "sku16l4",
+      "min": 866.0,
+      "max": 2852.0
+    },
+    {
+      "name": "sku16l8",
+      "min": 866.0,
+      "max": 2852.0
+    },
+    {
+      "name": "demandseg1",
+      "min": 9.0,
+      "max": 127.0
+    },
+    {
+      "name": "demandseg1l1",
+      "min": 9.0,
+      "max": 127.0
+    },
+    {
+      "name": "demandseg1l2",
+      "min": 9.0,
+      "max": 127.0
+    },
+    {
+      "name": "demandseg1l4",
+      "min": 9.0,
+      "max": 127.0
+    },
+    {
+      "name": "demandseg1l8",
+      "min": 12.0,
+      "max": 127.0
+    },
+    {
+      "name": "demandseg2",
+      "min": 13.0,
+      "max": 154.0
+    },
+    {
+      "name": "demandseg2l1",
+      "min": 13.0,
+      "max": 154.0
+    },
+    {
+      "name": "demandseg2l2",
+      "min": 13.0,
+      "max": 154.0
+    },
+    {
+      "name": "demandseg2l4",
+      "min": 13.0,
+      "max": 154.0
+    },
+    {
+      "name": "demandseg2l8",
+      "min": 13.0,
+      "max": 154.0
+    },
+    {
+      "name": "demandseg3",
+      "min": 13.0,
+      "max": 131.0
+    },
+    {
+      "name": "demandseg3l1",
+      "min": 13.0,
+      "max": 131.0
+    },
+    {
+      "name": "demandseg3l2",
+      "min": 13.0,
+      "max": 131.0
+    },
+    {
+      "name": "demandseg3l4",
+      "min": 13.0,
+      "max": 131.0
+    },
+    {
+      "name": "demandseg3l8",
+      "min": 13.0,
+      "max": 131.0
+    }
+  ],
+  "responses": [
+    {
+      "name": "LBL",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp2",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp3",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp4",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp5",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp6",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp7",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp8",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp9",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp10",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp11",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp12",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp13",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp14",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp15",
+      "direction": "minimize"
+    },
+    {
+      "name": "MTLp16",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

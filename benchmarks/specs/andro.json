@@ -1,0 +1,182 @@
+{
+  "name": "andro",
+  "predictors": [
+    {
+      "name": "Window0_Att0",
+      "min": 11.84,
+      "max": 24.59
+    },
+    {
+      "name": "Window0_Att1",
+      "min": 5.08,
+      "max": 6.715
+    },
+    {
+      "name": "Window0_Att2",
+      "min": 42.3,
+      "max": 52.6
+    },
+    {
+      "name": "Window0_Att3",
+      "min": 27.2,
+      "max": 34.7
+    },
+    {
+      "name": "Window0_Att4",
+      "min": 8.6,
+      "max": 130.5
+    },
+    {
+      "name": "Window0_Att5",
+      "min": 0.71,
+      "max": 9.14
+    },
+    {
+      "name": "Window1_Att0",
+      "min": 12.01,
+      "max": 24.59
+    },
+    {
+      "name": "Window1_Att1",
+      "min": 5.09,
+      "max": 6.715
+    },
+    {
+      "name": "Window1_Att2",
+      "min": 42.3,
+      "max": 52.6
+    },
+    {
+      "name": "Window1_Att3",
+      "min": 27.2,
+      "max": 34.7
+    },
+    {
+      "name": "Window1_Att4",
+      "min": 8.6,
+      "max": 130.5
+    },
+    {
+      "name": "Window1_Att5",
+      "min": 0.71,
+      "max": 9.14
+    },
+    {
+      "name": "Window2_Att0",
+      "min": 12.89,
+      "max": 24.59
+    },
+    {
+      "name": "Window2_Att1",
+      "min": 5.1,
+      "max": 6.715
+    },
+    {
+      "name": "Window2_Att2",
+      "min": 42.3,
+      "max": 52.6
+    },
+    {
+      "name": "Window2_Att3",
+      "min": 27.2,
+      "max": 34.7
+    },
+    {
+      "name": "Window2_Att4",
+      "min": 8.6,
+      "max": 130.5
+    },
+    {
+      "name": "Window2_Att5",
+      "min": 0.71,
+      "max": 9.14
+    },
+    {
+      "name": "Window3_Att0",
+      "min": 13.34,
+      "max": 24.59
+    },
+    {
+      "name": "Window3_Att1",
+      "min": 5.1,
+      "max": 6.715
+    },
+    {
+      "name": "Window3_Att2",
+      "min": 42.3,
+      "max": 52.6
+    },
+    {
+      "name": "Window3_Att3",
+      "min": 27.2,
+      "max": 34.7
+    },
+    {
+      "name": "Window3_Att4",
+      "min": 20.2,
+      "max": 130.5
+    },
+    {
+      "name": "Window3_Att5",
+      "min": 1.64,
+      "max": 9.14
+    },
+    {
+      "name": "Window4_Att0",
+      "min": 13.34,
+      "max": 25.69
+    },
+    {
+      "name": "Window4_Att1",
+      "min": 5.1,
+      "max": 6.715
+    },
+    {
+      "name": "Window4_Att2",
+      "min": 41.8,
+      "max": 52.6
+    },
+    {
+      "name": "Window4_Att3",
+      "min": 26.9,
+      "max": 34.7
+    },
+    {
+      "name": "Window4_Att4",
+      "min": 38.5,
+      "max": 130.5
+    },
+    {
+      "name": "Window4_Att5",
+      "min": 3.27,
+      "max": 9.14
+    }
+  ],
+  "responses": [
+    {
+      "name": "Target",
+      "direction": "minimize"
+    },
+    {
+      "name": "Target_2",
+      "direction": "minimize"
+    },
+    {
+      "name": "Target_3",
+      "direction": "minimize"
+    },
+    {
+      "name": "Target_4",
+      "direction": "minimize"
+    },
+    {
+      "name": "Target_5",
+      "direction": "minimize"
+    },
+    {
+      "name": "Target_6",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

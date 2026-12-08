@@ -1,0 +1,56 @@
+{
+  "name": "enb",
+  "predictors": [
+    {
+      "name": "Relative_compactness",
+      "min": 0.62,
+      "max": 0.98
+    },
+    {
+      "name": "X1",
+      "min": 514.5,
+      "max": 808.5
+    },
+    {
+      "name": "X3",
+      "min": 245.0,
+      "max": 416.5
+    },
+    {
+      "name": "X4",
+      "min": 110.25,
+      "max": 220.5
+    },
+    {
+      "name": "X5",
+      "min": 3.5,
+      "max": 7.0
+    },
+    {
+      "name": "X6",
+      "min": 2.0,
+      "max": 5.0
+    },
+    {
+      "name": "X7",
+      "min": 0.0,
+      "max": 0.4
+    },
+    {
+      "name": "X8",
+      "min": 0.0,
+      "max": 5.0
+    }
+  ],
+  "responses": [
+    {
+      "name": "Y1",
+      "direction": "minimize"
+    },
+    {
+      "name": "Y2",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

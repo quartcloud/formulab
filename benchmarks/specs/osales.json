@@ -1,0 +1,2061 @@
+{
+  "name": "osales",
+  "predictors": [
+    {
+      "name": "Cat_1",
+      "min": 1.0,
+      "max": 2.0
+    },
+    {
+      "name": "Date_1",
+      "min": 1420.0,
+      "max": 3374.0
+    },
+    {
+      "name": "Quan_1",
+      "min": 31600.0,
+      "max": 4308600.0
+    },
+    {
+      "name": "Quan_2",
+      "min": 1600.0,
+      "max": 9700.0
+    },
+    {
+      "name": "Quan_3",
+      "min": 1.0,
+      "max": 185.0
+    },
+    {
+      "name": "Quan_4",
+      "min": 14.0,
+      "max": 5417231.0
+    },
+    {
+      "name": "Date_2",
+      "min": 365.0,
+      "max": 3090.0
+    },
+    {
+      "name": "Quan_5",
+      "min": 0.0,
+      "max": 313.0
+    },
+    {
+      "name": "Quan_6",
+      "min": 0.0,
+      "max": 73.0
+    },
+    {
+      "name": "Quan_7",
+      "min": 0.0,
+      "max": 273.0
+    },
+    {
+      "name": "Quan_8",
+      "min": 0.0,
+      "max": 313.0
+    },
+    {
+      "name": "Quan_9",
+      "min": 0.0,
+      "max": 313.0
+    },
+    {
+      "name": "Quan_10",
+      "min": 0.0,
+      "max": 288.0
+    },
+    {
+      "name": "Quan_11",
+      "min": 0.0,
+      "max": 46.0
+    },
+    {
+      "name": "Quan_12",
+      "min": 0.0,
+      "max": 265.0
+    },
+    {
+      "name": "Quan_13",
+      "min": 0.0,
+      "max": 288.0
+    },
+    {
+      "name": "Quan_14",
+      "min": 0.0,
+      "max": 288.0
+    },
+    {
+      "name": "Cat_2",
+      "min": 1.0,
+      "max": 236.0
+    },
+    {
+      "name": "Cat_3",
+      "min": 1.0,
+      "max": 663.0
+    },
+    {
+      "name": "Cat_4",
+      "min": 1.0,
+      "max": 1388.0
+    },
+    {
+      "name": "Cat_5",
+      "min": 1.0,
+      "max": 13.0
+    },
+    {
+      "name": "Cat_6",
+      "min": 0.0,
+      "max": 85.0
+    },
+    {
+      "name": "Cat_7",
+      "min": 0.0,
+      "max": 22.0
+    },
+    {
+      "name": "Cat_8",
+      "min": 0.0,
+      "max": 49.0
+    },
+    {
+      "name": "Cat_9",
+      "min": 0.0,
+      "max": 13.0
+    },
+    {
+      "name": "Cat_10",
+      "min": 0.0,
+      "max": 4.0
+    },
+    {
+      "name": "Cat_11",
+      "min": 1.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_12",
+      "min": 0.0,
+      "max": 3.0
+    },
+    {
+      "name": "Cat_13",
+      "min": 1.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_15",
+      "min": 1.0,
+      "max": 20.0
+    },
+    {
+      "name": "Cat_16",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Quan_15",
+      "min": 16.0,
+      "max": 16777216.0
+    },
+    {
+      "name": "Cat_17",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_18",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_19",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_22",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_23",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_27",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_29",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_38",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_41",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_42",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_43",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_44",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_47",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_51",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_52",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_59",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_66",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_67",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_68",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_69",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_70",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_73",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_78",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_79",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_80",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_81",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_83",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_84",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_88",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_97",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_98",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_102",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Quan_16",
+      "min": 2.0,
+      "max": 256.0
+    },
+    {
+      "name": "Quan_17",
+      "min": 2.0,
+      "max": 16.0
+    },
+    {
+      "name": "Quan_18",
+      "min": 2.0,
+      "max": 24.0
+    },
+    {
+      "name": "Cat_110",
+      "min": 0.0,
+      "max": 4.0
+    },
+    {
+      "name": "Cat_111",
+      "min": 1.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_112",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_113",
+      "min": 0.0,
+      "max": 40.0
+    },
+    {
+      "name": "Cat_114",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_115",
+      "min": 0.0,
+      "max": 4.0
+    },
+    {
+      "name": "Cat_116",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_117",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_118",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_119",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_120",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_121",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_122",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_123",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_125",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_126",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_128",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_129",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_130",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_131",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_132",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_133",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_134",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_135",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_136",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_137",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_138",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_139",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_140",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_141",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_142",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_143",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_144",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_145",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_146",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_147",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_148",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_149",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_150",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_151",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_154",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_156",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_157",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_159",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_162",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_164",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_165",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_166",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_168",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_171",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_172",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_173",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_174",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_175",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_176",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_177",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_178",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_180",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_182",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_183",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_184",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_186",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_187",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_188",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_191",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_192",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_193",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_195",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_197",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_198",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_200",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_203",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_204",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_205",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_206",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_207",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_209",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_210",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_213",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_214",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_215",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_216",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_217",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_218",
+      "min": 0.0,
+      "max": 182.0
+    },
+    {
+      "name": "Cat_219",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_220",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_221",
+      "min": 0.0,
+      "max": 156.0
+    },
+    {
+      "name": "Cat_222",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_223",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_224",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_225",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_226",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_227",
+      "min": 0.0,
+      "max": 91.0
+    },
+    {
+      "name": "Cat_228",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_229",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_230",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_231",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_232",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_233",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_234",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_235",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_236",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_237",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_238",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_239",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_240",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_241",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_242",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_243",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_244",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_245",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_246",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_247",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_248",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_249",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_250",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_251",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_253",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_254",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_255",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_256",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_258",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_259",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_260",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_261",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_262",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_263",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_265",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_267",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_273",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_275",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_276",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_277",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_278",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_280",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_281",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_282",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_283",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_284",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_287",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_288",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_289",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_290",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_291",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_292",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_293",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_294",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_295",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_296",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_297",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_298",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_299",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_300",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_301",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_302",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_303",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_304",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_305",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_306",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_307",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_308",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_309",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_311",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_312",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_313",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_314",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_315",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_316",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_317",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_318",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_319",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_320",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_321",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_323",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_326",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_328",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_331",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_332",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_333",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_334",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_335",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_336",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_337",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_338",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_339",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_340",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_341",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_342",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_343",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_346",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_347",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_348",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_349",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_350",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_351",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_352",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_353",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_354",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_355",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_356",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_357",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_358",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_359",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_361",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_362",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_363",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_366",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_367",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_370",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_371",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_373",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_374",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_375",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_376",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_377",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_379",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_380",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_381",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Quan_19",
+      "min": 1.0,
+      "max": 18.0
+    },
+    {
+      "name": "Cat_382",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_383",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_384",
+      "min": 0.0,
+      "max": 2410.0
+    },
+    {
+      "name": "Quan_20",
+      "min": 1.0,
+      "max": 68.0
+    },
+    {
+      "name": "Cat_385",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_386",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_387",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_388",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_389",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_390",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_391",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Quan_21",
+      "min": 1.0,
+      "max": 55.0
+    },
+    {
+      "name": "Cat_392",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_393",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_394",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_395",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_396",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Quan_22",
+      "min": 1.0,
+      "max": 47.0
+    },
+    {
+      "name": "Cat_397",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_398",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_399",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_400",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_402",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_403",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_404",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_406",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_408",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_412",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_413",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_414",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_415",
+      "min": 0.0,
+      "max": 3.0
+    },
+    {
+      "name": "Cat_417",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_418",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_419",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_420",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_421",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_422",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_423",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_424",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_425",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_426",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_427",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_429",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_430",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_432",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_433",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_434",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_435",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_436",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_437",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_438",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_439",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_440",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_441",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_442",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_443",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_444",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_445",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_446",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_447",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_448",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_449",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_450",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_451",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_452",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_453",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_454",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_455",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_456",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_457",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Quant_22",
+      "min": 2.0,
+      "max": 63.0
+    },
+    {
+      "name": "Cat_458",
+      "min": 0.0,
+      "max": 755.0
+    },
+    {
+      "name": "Quant_23",
+      "min": 2.0,
+      "max": 16.0
+    },
+    {
+      "name": "Cat_459",
+      "min": 0.0,
+      "max": 7.0
+    },
+    {
+      "name": "Quant_24",
+      "min": 2.0,
+      "max": 1039.0
+    },
+    {
+      "name": "Cat_460",
+      "min": 0.0,
+      "max": 15.0
+    },
+    {
+      "name": "Quant_25",
+      "min": 2.0,
+      "max": 1039.0
+    },
+    {
+      "name": "Cat_461",
+      "min": 0.0,
+      "max": 15.0
+    },
+    {
+      "name": "Cat_462",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_463",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_465",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_466",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_467",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_468",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_469",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_470",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_471",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_472",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_474",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_475",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_476",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_477",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_478",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_481",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_482",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_483",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_484",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_489",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_490",
+      "min": 0.0,
+      "max": 12.0
+    },
+    {
+      "name": "Cat_491",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_492",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_493",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_494",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_495",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_497",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_498",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_499",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_501",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_502",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Quan_27",
+      "min": 0.0,
+      "max": 16.0
+    },
+    {
+      "name": "Quan_28",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_510",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_511",
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Cat_512",
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Cat_513",
+      "min": 0.0,
+      "max": 2.0
+    }
+  ],
+  "responses": [
+    {
+      "name": "Outcome_M1",
+      "direction": "minimize"
+    },
+    {
+      "name": "Outcome_M2",
+      "direction": "minimize"
+    },
+    {
+      "name": "Outcome_M3",
+      "direction": "minimize"
+    },
+    {
+      "name": "Outcome_M4",
+      "direction": "minimize"
+    },
+    {
+      "name": "Outcome_M5",
+      "direction": "minimize"
+    },
+    {
+      "name": "Outcome_M6",
+      "direction": "minimize"
+    },
+    {
+      "name": "Outcome_M7",
+      "direction": "minimize"
+    },
+    {
+      "name": "Outcome_M8",
+      "direction": "minimize"
+    },
+    {
+      "name": "Outcome_M9",
+      "direction": "minimize"
+    },
+    {
+      "name": "Outcome_M10",
+      "direction": "minimize"
+    },
+    {
+      "name": "Outcome_M11",
+      "direction": "minimize"
+    },
+    {
+      "name": "Outcome_M12",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}

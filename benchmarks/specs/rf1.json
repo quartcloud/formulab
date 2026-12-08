@@ -1,0 +1,360 @@
+{
+  "name": "rf1",
+  "predictors": [
+    {
+      "name": "CHSI2__0",
+      "min": 68.3,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__0",
+      "min": 1.5,
+      "max": 78.9
+    },
+    {
+      "name": "EADM7__0",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__0",
+      "min": 43.8,
+      "max": 187.0
+    },
+    {
+      "name": "CLKM7__0",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__0",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__0",
+      "min": 37.2,
+      "max": 157.0
+    },
+    {
+      "name": "DLDI4__0",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n6",
+      "min": 68.3,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__n6",
+      "min": 1.5,
+      "max": 78.9
+    },
+    {
+      "name": "EADM7__n6",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__n6",
+      "min": 43.8,
+      "max": 187.0
+    },
+    {
+      "name": "CLKM7__n6",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n6",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n6",
+      "min": 37.2,
+      "max": 157.0
+    },
+    {
+      "name": "DLDI4__n6",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n12",
+      "min": 68.3,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__n12",
+      "min": 1.5,
+      "max": 78.9
+    },
+    {
+      "name": "EADM7__n12",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__n12",
+      "min": 43.8,
+      "max": 187.0
+    },
+    {
+      "name": "CLKM7__n12",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n12",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n12",
+      "min": 37.2,
+      "max": 157.0
+    },
+    {
+      "name": "DLDI4__n12",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n18",
+      "min": 68.3,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__n18",
+      "min": 1.5,
+      "max": 78.9
+    },
+    {
+      "name": "EADM7__n18",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__n18",
+      "min": 43.8,
+      "max": 187.0
+    },
+    {
+      "name": "CLKM7__n18",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n18",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n18",
+      "min": 37.2,
+      "max": 157.0
+    },
+    {
+      "name": "DLDI4__n18",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n24",
+      "min": 68.3,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__n24",
+      "min": 1.5,
+      "max": 78.9
+    },
+    {
+      "name": "EADM7__n24",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__n24",
+      "min": 43.8,
+      "max": 187.0
+    },
+    {
+      "name": "CLKM7__n24",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n24",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n24",
+      "min": 37.2,
+      "max": 158.0
+    },
+    {
+      "name": "DLDI4__n24",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n36",
+      "min": 68.3,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__n36",
+      "min": 1.5,
+      "max": 78.9
+    },
+    {
+      "name": "EADM7__n36",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__n36",
+      "min": 43.8,
+      "max": 188.0
+    },
+    {
+      "name": "CLKM7__n36",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n36",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n36",
+      "min": 37.2,
+      "max": 160.0
+    },
+    {
+      "name": "DLDI4__n36",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n48",
+      "min": 68.3,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__n48",
+      "min": 1.5,
+      "max": 78.9
+    },
+    {
+      "name": "EADM7__n48",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__n48",
+      "min": 43.8,
+      "max": 191.0
+    },
+    {
+      "name": "CLKM7__n48",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n48",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n48",
+      "min": 37.2,
+      "max": 163.0
+    },
+    {
+      "name": "DLDI4__n48",
+      "min": 19.4,
+      "max": 108.0
+    },
+    {
+      "name": "CHSI2__n60",
+      "min": 68.8,
+      "max": 350.0
+    },
+    {
+      "name": "NASI2__n60",
+      "min": 1.5,
+      "max": 78.9
+    },
+    {
+      "name": "EADM7__n60",
+      "min": 83.3,
+      "max": 323.0
+    },
+    {
+      "name": "SCLM7__n60",
+      "min": 43.8,
+      "max": 194.0
+    },
+    {
+      "name": "CLKM7__n60",
+      "min": 18.9,
+      "max": 174.0
+    },
+    {
+      "name": "VALI2__n60",
+      "min": 1.58,
+      "max": 33.4
+    },
+    {
+      "name": "NAPM7__n60",
+      "min": 37.2,
+      "max": 166.0
+    },
+    {
+      "name": "DLDI4__n60",
+      "min": 19.4,
+      "max": 108.0
+    }
+  ],
+  "responses": [
+    {
+      "name": "CHSI2_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "NASI2_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "EADM7_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "SCLM7_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "CLKM7_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "VALI2_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "NAPM7_48H__0",
+      "direction": "minimize"
+    },
+    {
+      "name": "DLDI4_48H__0",
+      "direction": "minimize"
+    }
+  ],
+  "sum_groups": []
+}
