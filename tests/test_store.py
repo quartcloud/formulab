@@ -228,6 +228,116 @@ def test_ingest_summary_counts_superseded(tmp_path):
 
 
 # --------------------------------------------------------------------------- #
+# seed data (iteration 2: initial dataset, run_id optional)
+# --------------------------------------------------------------------------- #
+
+SEED_CSV = "x,y\n0.1,1.0\n0.5,2.0\n0.9,3.0\n"
+
+
+def _seed_file(tmp_path, text=SEED_CSV, name="seed.csv"):
+    p = tmp_path / name
+    p.write_text(text)
+    return p
+
+
+def test_seed_csv_adds_validated_runs_with_generated_ids(tmp_path):
+    store.create_study("s1", _spec())
+    s = store.seed_csv("s1", _seed_file(tmp_path))
+    assert s.n_appended == 3
+    assert s.n_failed == 0
+    eff = store.effective_runs("s1")
+    assert [r.run_id for r in eff] == ["s00000", "s00001", "s00002"]
+    assert eff[0].responses["y"] == 1.0
+    assert len(store.training_runs("s1")) == 3
+    # the audit trail records where the runs came from
+    rec = json.loads((store.study_dir("s1") / "runs.jsonl").read_text().splitlines()[0])
+    assert rec["source"].startswith("seed:")
+
+
+def test_seed_csv_uses_provided_run_id_column(tmp_path):
+    store.create_study("s1", _spec())
+    p = _seed_file(tmp_path, "run_id,x,y\na,0.1,1.0\nb,0.5,2.0\n")
+    store.seed_csv("s1", p)
+    assert {r.run_id for r in store.effective_runs("s1")} == {"a", "b"}
+
+
+def test_seed_csv_rejects_out_of_bounds_predictor(tmp_path):
+    store.create_study("s1", _spec())
+    p = _seed_file(tmp_path, "x,y\n0.1,1.0\n5.0,2.0\n")
+    with pytest.raises(ValueError, match="out of bounds"):
+        store.seed_csv("s1", p)
+    # atomic: a rejected seed writes nothing
+    assert store.effective_runs("s1") == ()
+
+
+def test_seed_csv_requires_predictor_columns(tmp_path):
+    store.create_study("s1", _spec())
+    p = _seed_file(tmp_path, "y\n1.0\n")
+    with pytest.raises(ValueError, match="missing predictor column"):
+        store.seed_csv("s1", p)
+
+
+def test_seed_csv_missing_response_cell_marks_failed(tmp_path):
+    store.create_study("s1", _spec())
+    p = _seed_file(tmp_path, "x,y\n0.5,\n0.6,2.0\n")
+    s = store.seed_csv("s1", p)
+    assert s.n_appended == 2
+    assert s.n_failed == 1
+    train = store.training_runs("s1")
+    assert len(train) == 1
+
+
+def test_seed_csv_tolerates_extra_columns(tmp_path):
+    store.create_study("s1", _spec())
+    p = _seed_file(tmp_path, "note,x,y,junk\nhello,0.1,1.0,42\n")
+    s = store.seed_csv("s1", p)
+    assert s.n_appended == 1
+    assert store.effective_runs("s1")[0].values["x"] == 0.1
+
+
+def test_seed_csv_validates_categorical_levels(tmp_path):
+    spec = spec_from_dict(
+        {
+            "name": "cat",
+            "predictors": [
+                {"name": "material", "levels": ["A", "B"], "ordered": False},
+                {"name": "x", "min": 0.0, "max": 1.0},
+            ],
+            "responses": [{"name": "y"}],
+        }
+    )
+    store.create_study("cat", spec)
+    good = _seed_file(tmp_path, "material,x,y\nA,0.1,1.0\nB,0.5,2.0\n")
+    s = store.seed_csv("cat", good)
+    assert s.n_appended == 2
+    bad = _seed_file(tmp_path, "material,x,y\nC,0.1,1.0\n", name="bad.csv")
+    with pytest.raises(ValueError, match="invalid level"):
+        store.seed_csv("cat", bad)
+
+
+def test_seed_csv_blocks_archived_study(tmp_path):
+    store.create_study("s1", _spec())
+    store.archive_study("s1")
+    with pytest.raises(ValueError, match="archived"):
+        store.seed_csv("s1", _seed_file(tmp_path))
+
+
+def test_seed_csv_missing_file_raises(tmp_path):
+    store.create_study("s1", _spec())
+    with pytest.raises(ValueError, match="not found"):
+        store.seed_csv("s1", tmp_path / "nope.csv")
+
+
+def test_seed_csv_counts_superseded_on_reseed(tmp_path):
+    store.create_study("s1", _spec())
+    p = _seed_file(tmp_path, "run_id,x,y\na,0.1,1.0\n")
+    store.seed_csv("s1", p)
+    s = store.seed_csv("s1", p)
+    assert s.n_superseded == 1
+    assert len(store.effective_runs("s1")) == 1
+
+
+# --------------------------------------------------------------------------- #
 # archive / rename / list (FR-1)
 # --------------------------------------------------------------------------- #
 
