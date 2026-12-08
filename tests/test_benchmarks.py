@@ -31,6 +31,22 @@ def test_all_public_specs_load_and_validate():
             ds.add_run(run)  # raises ValueError on any validation failure
 
 
+def test_load_data_is_cached_between_calls():
+    """The grid loads each dataset 3x per run; load_data must not re-read/reallocate."""
+    df1 = bench.load_data("edm")
+    df2 = bench.load_data("edm")
+    assert df1 is df2
+
+
+def test_load_data_cache_can_be_cleared():
+    """Callers needing a fresh frame can clear the cache; content is unchanged."""
+    df1 = bench.load_data("edm")
+    bench.load_data.cache_clear()
+    df2 = bench.load_data("edm")
+    assert df1 is not df2
+    assert df1.equals(df2)
+
+
 def test_stress_study_has_target_shape():
     """The synthetic NFR-2 stress study has d=15 predictors, m=10 responses, n rows."""
     spec, df = bench.make_stress_study(n=200, d=15, m=10, seed=0)

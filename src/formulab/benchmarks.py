@@ -22,6 +22,7 @@ candidates instead of the optimizer — the baseline for comparison.
 from __future__ import annotations
 
 import contextlib
+import functools
 import io
 import json
 import shutil
@@ -83,8 +84,14 @@ def load_spec(name: str) -> StudySpec:
     return spec_from_dict(json.loads((SPECS_DIR / f"{name}.json").read_text()))
 
 
+@functools.cache
 def load_data(name: str) -> pd.DataFrame:
-    """Load a benchmark dataset by name (categorical columns as strings)."""
+    """Load a benchmark dataset by name (categorical columns as strings).
+
+    Results are cached: the grid loads each dataset 3x per run, and re-reading
+    a 20 MB CSV per run is the dominant memory churn. Callers must treat the
+    returned frame as read-only; ``load_data.cache_clear()`` forces a re-read.
+    """
     if name == "stress_d15_m10":
         return make_stress_study(seed=0)[1]
     spec = load_spec(name)
