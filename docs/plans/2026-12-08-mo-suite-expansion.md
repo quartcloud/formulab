@@ -90,6 +90,33 @@ Harness hardening in the same commit: ConvergenceWarning filter (the unfiltered
 warning spam had grown the run log to 217 MB) and per-dataset try/except in
 the --phase45 loop so one bad dataset no longer kills a multi-hour grid.
 
-## Verdict (filled after grid completes)
+## Verdict (2026-12-08, expanded grid complete)
 
-_pending_
+**Option A confirmed: `uniform` / `refine_top_k=0` / `warm_start=False` stay the
+global defaults.** The 288-run grid (24 datasets × 4 configs × 3 seeds, zero
+failures) reproduces the Phase 4.5 baseline exactly on all 6 legacy datasets
+(diff +0.000), then extends coverage 4×. No pool strategy earns a blanket
+default:
+
+- **14/24 datasets are ties** — every config lands on the same optimum.
+- **Strict winners split**: uniform 4 (appliances, atp1d, energy_efficiency,
+  stress_d15_m10), sobol/0 3 (air_quality, enb, atp7d), sobol/3+warm 2
+  (wine_white, rf2), sobol/3 1 (rf1).
+- **sobol vs uniform: better 6, worse 7, tie 11** (gap_all_pct). refine: 5/6/13.
+  warm: 5/4/15. Nothing dominates.
+- **No problem-shape rule separates sobol's wins from its losses**: enb
+  (8 predictors / 2 responses) favors sobol; energy_efficiency (8 predictors /
+  2 responses — same shape) strongly disfavors it (gap_all 11.4 → 17.6, +54%
+  relative; gap_pct 15.7 → 25.1 matches the p45 baseline). The energy_efficiency
+  Sobol regression is real and confirmed on both metrics. appliances is a new
+  finding: sobol 11% worse (120 → 133.3).
+- **Metric caveats**: 5 datasets are degenerate for gap_all (osales/scpf/sf1/
+  sf2/wq = 0.0% everywhere — gbest=0 denominators); gap_all > 100% on
+  air_quality/appliances/jura/scm1d/scm20d is the |gbest| denominator artifact
+  for near-zero minimize targets — within-dataset config ordering stays valid
+  (config-independent denominators), cross-dataset gap_all comparison does not.
+- **Wall time**: sobol/0 runs ~10–30% faster per round than uniform; refine
+  ~2×; warm in between. Speed never decided the gap ordering.
+
+Conclusion: sobol/refine/warm ship opt-in (as since Phase 4.5); the
+default-flag question is closed. Phase 5 (M4 web UI) awaits go-ahead.
