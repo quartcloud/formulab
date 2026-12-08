@@ -1,6 +1,6 @@
 # PRD: FormuLab — Bayesian Optimization Platform for Lab Formulations
 
-**Status:** Draft v2 (M2 complete) · **Owner:** Chris · **Date:** 2026-10-07
+**Status:** Draft v3 (Phase 4.5 complete; M4 planned) · **Owner:** Chris · **Updated:** 2026-12-08
 
 ## 1. Problem Statement
 
@@ -123,6 +123,7 @@ store (JSON/CSV, human-readable; SQLite when the web UI lands).
 | M3.5 | Study persistence & iteration loop: file-based study store (FR-1), results ingestion by run id (FR-10), convergence signals (FR-11/G8), audit trail with version + config hash (FR-12/NFR-4); benchmark harness drives the persisted loop | ✅ done 2026-12-07 |
 | M4 | Web UI: study setup wizard, data table with validation, "request candidates" panel, results entry, convergence dashboard (localhost app, single machine) | — |
 | M5 | Polish: Pareto visualization, interaction/sensitivity views for monitor responses, iteration history view, full CSV/JSON export, docs | — |
+| Backlog (proposed 2026-12-08) | **Per-study landscape probe:** measure the user's study's internal landscape (GP fit quality, predictor–response correlation structure, ruggedness) on their own data and recommend pool/acquisition settings per study. Motivated by the 288-run MO grid: no problem-*shape* statistic predicts which search strategy wins — same-shape datasets give opposite verdicts (see docs/plans/2026-12-08-mo-suite-expansion.md). Sketch: docs/plans/2026-12-05-next-phases.md §Phase 5.5 | — proposed |
 
 ## 8. Decisions & Open Questions
 

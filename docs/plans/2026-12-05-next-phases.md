@@ -11,6 +11,8 @@
 | Phase 2 | NFR-2 performance: CV kernel reuse, parallel fits, optimizer knobs | ✅ closed 2026-12-07 — NFR-2 relaxed to regression guard (quality over speed) |
 | M3 | Model ensembles (kernel ensemble + Bayesian RF) | ✅ done 2026-12-07 — shipped opt-in; gp stays default (see verdict) |
 | M4 | Web UI (FastAPI + Jinja2) | — planned |
+| Phase 4.5 | Algorithm hardening: Sobol pool, L-BFGS refinement, GP warm-start | ✅ closed 2026-12-08 — uniform stays default; 288-run grid verdict in docs/plans/2026-12-08-mo-suite-expansion.md |
+| Phase 5.5 (proposed) | Per-study landscape probe | — proposed 2026-12-08 |
 | M5 | Polish (Pareto viz, sensitivity, export, docs) | — planned |
 
 ### M2.5 benchmark baseline (3 seeds × 6 datasets × 2 methods, `benchmarks/results/`)
@@ -135,7 +137,7 @@ This is the prerequisite for M4 — the web UI sits on the store, not the other 
   as int when `study_loop` reads the candidates CSV back — fixed via explicit dtype map.
 - Suite: 179 passed. TDD throughout (RED contracts `79fdebb`, GREEN `e3c691b`).
 
-### Phase 4.5 — algorithm hardening (acquisition QMC pool, L-BFGS refinement, warm-start)
+### Phase 4.5 — algorithm hardening (acquisition QMC pool, L-BFGS refinement, warm-start) ✅ (closed 2026-12-08)
 
 Authorized 2026-12-07 after the confidence assessment identified pool-based
 acquisition in medium dimensions as the one measured weakness. Three mechanisms,
@@ -202,6 +204,39 @@ validation, request-candidates panel, results entry, convergence dashboard. Deci
 SQLite-vs-file-store here (PRD says SQLite when the web UI lands; Phase 4's store
 design should keep the swap cheap).
 
+### Phase 5.5 — Per-study landscape probe (proposed, 2026-12-08)
+
+Motivation (288-run MO grid, docs/plans/2026-12-08-mo-suite-expansion.md): no
+problem-*shape* statistic (rows × predictors × categorical count × response count)
+predicts which search strategy wins — same-shape dataset pairs give opposite
+verdicts (enb vs energy_efficiency; atp1d vs atp7d). The deciding factor is
+internal landscape structure — predictor–response correlations, ruggedness, GP
+fit quality — which is invisible from metadata alone. A static default will
+therefore always be wrong for some studies; measure instead of guessing.
+
+Proposal:
+
+1. **Landscape measurement.** On the study's observed runs: CV R² per response
+   for the default GP, fitted ARD length-scale profile (which predictors the GP
+   believes matter), predictor–response and response–response correlation
+   structure, and a ruggedness estimate (variance of run-to-run response change).
+2. **Recommendation.** Map the measured structure to pool/acquisition settings
+   (e.g., smooth low-rank structure → Sobol pool helps; rugged/high-noise →
+   uniform + exploration weight). Rules are derived from the measured grid
+   evidence, not assumed.
+3. **Optional pilot.** Run 2–3 mini-rounds per pool strategy on the live study
+   and compare composite-desirability improvement per wall-second; recommend the
+   winner with the numbers shown.
+4. **Surface in M4.** The probe output becomes a "study health" panel in the web
+   UI (Phase 5) — the recommendation is shown with its evidence, never applied
+   silently.
+
+Graceful degradation: below ~30 observed runs per study the CV estimates are not
+meaningful (R1 small-n overfitting is measured and real), so the probe reports
+"insufficient data" rather than a recommendation.
+
+Status: **proposed, unscheduled.** Prerequisite for scheduling: Chris's go.
+
 ### Phase 6 — M5 polish
 
 Pareto visualization, interaction/sensitivity views for monitor responses, iteration
@@ -213,7 +248,9 @@ history view, full CSV/JSON export, docs.
 - `model.py` cv_report fold logic (`n // 5 or 2`) is odd — M3 kept it for consistency
   across ResponseModel/RFModel/EnsembleModel; revisit if CV numbers ever look off
 - Benchmark protocol caveat (oracle saturation) must be quoted wherever results are cited
-- README status section stale (said M1; updated with this plan)
+- ~~README status section stale (said M1; updated with this plan)~~ — resolved
+  2026-12-08: README rewritten (algorithm overview + flow charts, file structure,
+  module map, doc links); full algorithm reference now in docs/algorithm.md
 - **Sobol pool + categorical predictors alias** (Phase 4.5): round-robin categorical
   assignment (`levels[i % len(levels)]`) correlates with the Sobol row structure on
   energy_efficiency (categoricals + 2 correlated responses), regressing the gap from

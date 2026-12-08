@@ -6,19 +6,85 @@ Learn from small datasets (~25–30 runs, ~15 predictors, ~10 responses) and gen
 next batch of candidate formulas — **optimal** (exploitation) and **exploratory**
 (uncertainty-driven) — until you converge on a final formulation around 45–50 total runs.
 
+FormuLab is built for the regime where a lab bench, not a compute cluster, is the
+expensive resource: every round must earn its runs. The search is deterministic under
+a seed (NFR-1), every candidate respects the study's hard constraints (bounds,
+categorical levels, sum-group caps), and the persisted study loop keeps an immutable
+audit trail of every iteration.
+
 ## Status
 
-M3 (model ensembles, opt-in `--model gp|ensemble|ensemble+rf`) and the study-persistence
-phase (M3.5) are complete: studies persist under `FORMULAB_HOME` (default `~/.formulab`)
-with an append-only runs log, results ingestion by run id, convergence signals, and an
-immutable iteration audit log. The benchmark harness can drive the full persisted loop
-(`run_benchmarks.py --loop`). See
+Phases 1–4.5 are complete: the optimization engine (GP surrogates, multi-objective
+acquisition, opt-in ensembles), the persisted study store (`FORMULAB_HOME`, default
+`~/.formulab`), the benchmark harness (24 studies: 23 public + 1 synthetic stress),
+and the Phase 4.5 search-strategy grid (288 runs across 24 datasets × 4 configs × 3
+seeds) that settled the default flags. See
 [docs/plans/2026-12-05-next-phases.md](docs/plans/2026-12-05-next-phases.md) and
-[PRD.md](PRD.md) for milestones and open questions.
+[docs/plans/2026-12-08-mo-suite-expansion.md](docs/plans/2026-12-08-mo-suite-expansion.md)
+for milestone history and acceptance verdicts. Requirements live in [PRD.md](PRD.md).
+
+## How it works
+
+One optimization call moves a study forward one round: validate → encode → fit
+surrogates → sample a feasible pool → score it → emit candidates. The full
+algorithm reference, with every diagram and the exact math per stage, is
+[docs/algorithm.md](docs/algorithm.md). The short version:
+
+```mermaid
+flowchart TD
+    SPEC["study spec (predictors, responses, sum groups)"] --> VALID["validate runs: bounds, levels, caps"]
+    DATA["runs CSV"] --> VALID
+    VALID --> ENC["encode: continuous | one-hot | ordinal"]
+    ENC --> FIT["GP surrogate per response (ARD Matern-5/2)"]
+    FIT --> POOL["feasible pool, n=4000 (uniform or Sobol)"]
+    POOL --> SCORE["acquisition score"]
+    SCORE --> PATH{"which acquisition path?"}
+    PATH -->|"single maximize objective"| EI["greedy expected improvement"]
+    PATH -->|"multi-objective / target / minimize"| DES["weighted composite desirability"]
+    EI --> OUT["candidates CSV: n optimal + n exploratory"]
+    DES --> OUT
+    OUT --> LAB["lab runs the batch"] --> INGEST["results ingest (run_id)"] --> VALID
+```
+
+Stage by stage (module links point at the implementation):
+
+| Stage | What happens | Where |
+|-------|--------------|-------|
+| 1. Spec | Study definition: continuous/categorical predictors, responses (maximize/minimize/target, optimize vs monitor roles, weights), sum-group caps | [`spec.py`](src/formulab/spec.py) |
+| 2. Encode | Deterministic numeric layout: continuous passthrough, one-hot for unordered categoricals, ordinal column for ordered ones | [`encoding.py`](src/formulab/encoding.py) |
+| 3. Surrogates | One GP per response (Matérn-5/2, ARD length scales, standardized inputs/targets); opt-in kernel ensemble and RF second opinion | [`model.py`](src/formulab/model.py) |
+| 4. Candidates | Feasible pool (uniform or Sobol) → optional lab-increment rounding + sum-group repair → hard constraint filter → distance filter → acquisition picks → optional L-BFGS-B polish | [`candidates.py`](src/formulab/candidates.py), [`acquisition.py`](src/formulab/acquisition.py), [`refine.py`](src/formulab/refine.py), [`constraints.py`](src/formulab/constraints.py) |
+| 5. Persistence | Append-only run log (last-wins effective view), immutable iteration audit, warm-start GP thetas across rounds | [`store.py`](src/formulab/store.py), [`cli.py`](src/formulab/cli.py) |
+| 6. Convergence | Stability flag: best-observed vector unchanged for 3 consecutive transitions | [`convergence.py`](src/formulab/convergence.py) |
+
+Two design decisions worth knowing up front:
+
+- **Multi-objective studies use composite desirability, not EI.** EI only answers
+  "chance to beat the current best" and collapses once data is dense; a weighted
+  Derringer–Suich desirability over predicted means ranks regions by trade-off
+  quality. Single-maximize-objective studies keep the classic greedy-EI path.
+- **Exploratory candidates chase uncertainty *and* emptiness.** The exploration
+  score combines normalized predictive std (max across ensemble members) with a
+  capped distance-to-nearest-observation term, so far-from-data regions are always
+  exploration-worthy even when the GP is overconfident.
+
+The Phase 4.5 grid settled the search-strategy defaults: **uniform pool, no
+refinement, no warm-start** ship as defaults; Sobol pools, L-BFGS-B refinement, and
+GP warm-start are opt-in (they help some problem shapes and hurt others — no problem
+*shape* statistic predicts the winner). Full evidence:
+[docs/plans/2026-12-08-mo-suite-expansion.md](docs/plans/2026-12-08-mo-suite-expansion.md).
 
 ## Quick start
 
-Stateless one-shot:
+Install (Python ≥ 3.11):
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"          # core + pytest/ruff
+pip install -e ".[engine]"       # optional: BoTorch/GPyTorch (heavy: pulls torch)
+```
+
+Stateless one-shot (spec + existing data in, candidates out):
 
 ```bash
 python -m formulab optimize \
@@ -26,7 +92,7 @@ python -m formulab optimize \
   --n 3 --seed 0 --out candidates.csv
 ```
 
-Persisted study loop (Phase 4):
+Persisted study loop (the intended workflow):
 
 ```bash
 python -m formulab study create mystudy --spec study.json
@@ -37,22 +103,115 @@ python -m formulab study show mystudy                        # convergence signa
 python -m formulab study list
 ```
 
-`study.json`: `{"name": ..., "predictors": [{"name", "min", "max"}], "responses": [{"name", "direction"?}], "sum_groups": [{"name", "members", "cap"}]?}`
-`runs.csv`: columns `run_id,<predictors...>,<responses...>` — missing response cells are allowed.
+Input formats:
+
+- `study.json`: `{"name": ..., "predictors": [{"name", "min", "max"} | {"name", "levels", "ordered"?}],
+  "responses": [{"name", "direction"?, "role"?, "weight"?, "target"?, "band"?}],
+  "sum_groups": [{"name", "members", "cap"}]?}`
+- `runs.csv`: columns `run_id,<predictors...>,<responses...>` — missing response cells
+  are allowed (failed runs); every run is validated against the spec at ingest.
+
+## CLI reference
+
+All commands run as `python -m formulab <command>` (no console-script entry point).
+
+| Command | Purpose | Key flags |
+|---------|---------|-----------|
+| `optimize` | Generate the next candidate batch | `--spec`+`--data` (stateless) or `--study NAME`; `--n` (default 3), `--seed` (default 0), `--target`, `--n-explore`, `--weights name=value,...`, `--constraints profile.json`, `--rounding increments.json`, `--model gp\|ensemble\|ensemble+rf`, `--no-warm-start`, `--out` (required) |
+| `study create` | Create a study from a spec file | `NAME --spec FILE` |
+| `study list` | List studies with run counts | |
+| `study show` | Show study status + convergence signals | `NAME` |
+| `study archive` / `study rename` | Lifecycle management (archive blocks writes, never reads) | |
+| `results ingest` | Append lab outcomes, last-wins per run_id | `NAME --file FILE` |
+
+Errors exit 1 with `error: <message>` on stderr. Note that the Phase 4.5 search
+knobs (`--pool-method`, `--refine-top-k`, `--warm-start`) are flags on the
+**benchmark harness** ([`benchmarks/run_benchmarks.py`](benchmarks/run_benchmarks.py))
+and Python API — not on the user-facing `optimize` command; warm-start for persisted
+studies is on by default and disabled with `--no-warm-start`.
+
+## Repository layout
+
+```
+formulab/
+├── src/formulab/              # the package
+│   ├── spec.py                # study spec: predictors, responses, sum groups + validation
+│   ├── encoding.py            # mixed-type predictor encoding (continuous / one-hot / ordinal)
+│   ├── model.py               # surrogate models: GP (ARD Matern), kernel ensemble, RF
+│   ├── acquisition.py         # multi-response acquisition: desirability + exploration score
+│   ├── candidates.py          # candidate generation: pool sampling, selection, rounding, refinement
+│   ├── refine.py              # L-BFGS-B acquisition refinement (opt-in, polish-only)
+│   ├── constraints.py         # per-request hard constraint profiles
+│   ├── dataset.py             # Run / Dataset + spec validation at ingest
+│   ├── io.py                  # CSV import/export
+│   ├── store.py               # persisted study store (~/.formulab, JSONL append-only)
+│   ├── convergence.py         # convergence signals over iteration history
+│   ├── benchmarks.py          # benchmark harness: k-NN oracle, simulated lab loop, MO metrics
+│   ├── cli.py                 # command-line interface
+│   └── __main__.py            # `python -m formulab` entry
+├── benchmarks/
+│   ├── fetch.py               # reproducible public-data acquisition (UCI + OpenML/MTR)
+│   ├── run_benchmarks.py      # benchmark runner: --seeds, --datasets, --models, --loop,
+│   │                          #   --pool-method, --refine-top-k, --warm-start, --phase45
+│   ├── specs/                 # 23 study-spec JSONs (one per public benchmark dataset)
+│   ├── data/normalized/       # 23 normalized benchmark CSVs (committed for reproducibility)
+│   └── results/               # committed result CSVs + run logs (grid verdicts)
+├── tests/                     # pytest suite — 229 tests, TDD (tests first, always)
+├── docs/
+│   ├── algorithm.md            # full algorithm reference: pipeline, diagrams, math
+│   └── plans/                 # milestone records and acceptance verdicts
+├── PRD.md                     # product requirements (goals, FRs, NFRs, risks)
+└── README.md                  # you are here
+```
+
+## Benchmarks
+
+The harness answers "does the optimizer actually find better points than random?" on
+public data, with a k-NN oracle (k=5, standardized encoded space) standing in for the
+lab. Protocol: 28 initial real rows, 5 rounds, 3 optimal + 1 exploratory candidate per
+round; gap % measured against the dataset optimum.
+
+```bash
+python benchmarks/fetch.py                      # reproducible dataset acquisition
+python benchmarks/run_benchmarks.py --seeds 3   # full grid (writes benchmarks/results/)
+```
+
+Committed results and the acceptance verdicts for every phase live in
+[`benchmarks/results/`](benchmarks/results/) and the two plan documents linked above.
+Known metric caveats (k-NN oracle saturation on dense datasets, `|gbest|` denominator
+degeneracy near zero optima) are documented in
+[docs/algorithm.md](docs/algorithm.md) and the MO-grid plan doc.
+
+## Documentation map
+
+| Document | What it covers |
+|----------|----------------|
+| [docs/algorithm.md](docs/algorithm.md) | **The algorithm, end to end**: pipeline flow charts, acquisition decision trees, per-stage math, invariants, known limitations |
+| [PRD.md](PRD.md) | Product requirements: problem statement, goals G1–G8, functional requirements FR-1…FR-12, non-goals, risks |
+| [docs/plans/2026-12-05-next-phases.md](docs/plans/2026-12-05-next-phases.md) | Milestone history (M0–M4.5), phase plans, known issues / tech debt |
+| [docs/plans/2026-12-08-mo-suite-expansion.md](docs/plans/2026-12-08-mo-suite-expansion.md) | The 288-run multi-objective grid: protocol, verdict, shape-trend addendum |
 
 ## Development
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"          # core + test tooling
-pip install -e ".[engine]"       # BoTorch/GPyTorch (heavy: pulls torch)
-pytest
+pip install -e ".[dev]"
+pytest                    # 229 tests
+ruff check src tests benchmarks
 ```
 
-## Layout
+Convention: **TDD, always** — no production code without a failing test first
+(RED → GREEN → refactor, atomic commits). The full suite must be green before any
+commit lands.
 
-```
-src/formulab/   package code
-tests/          pytest suite (TDD — tests first, always)
-PRD.md          product requirements document
-```
+## Roadmap
+
+- **Phase 5 (M4): web UI** — FastAPI + Jinja2 dashboard over the study store. Planned,
+  not started (awaiting go).
+- **Per-study landscape probe (proposed, 2026-12-08):** the MO grid showed no
+  problem-*shape* statistic predicts which search strategy wins — the deciding factor
+  is internal landscape structure (correlation, ruggedness, GP fit quality). The probe
+  measures the user's actual study and recommends pool/acquisition settings per study,
+  instead of shipping one static default. See
+  [docs/plans/2026-12-05-next-phases.md](docs/plans/2026-12-05-next-phases.md).
+- **Phase 6 (M5): polish** — packaging, docs site, performance hardening.
