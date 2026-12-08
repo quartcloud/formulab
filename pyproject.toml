@@ -17,7 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 engine = ["botorch", "gpytorch"]
-web = ["fastapi", "uvicorn", "jinja2"]
+web = ["streamlit>=1.32"]
 dev = ["pytest", "ruff"]
 
 [tool.setuptools.packages.find]
