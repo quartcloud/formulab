@@ -10,6 +10,7 @@ finishes them, and skip datasets already complete on disk when restarted.
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -65,3 +66,62 @@ def test_read_results_roundtrip(tmp_path, monkeypatch):
     rows = harness._read_results("_t")
     assert len(rows) == 2
     assert {r["dataset"] for r in rows} == {"a"}
+
+
+def _fake_row(name: str, seed: int, cfg: dict) -> dict:
+    return {
+        "dataset": name,
+        "method": "formulab",
+        "model": "gp",
+        "seed": seed,
+        "pool_method": cfg["pool_method"],
+        "refine_top_k": cfg["refine_top_k"],
+        "warm_start": cfg["warm_start"],
+        "final_best": 1.0,
+        "final_gap_pct": 5.0,
+        "mean_gap_pct_all": 5.0,
+        "rounds_to_90pct": 3,
+        "rounds_to_95pct": 4,
+        "mean_round_s": 1.0,
+        "final_cv_r2": 0.9,
+    }
+
+
+def _run_phase45_flow(harness, tmp_path, monkeypatch, datasets, seeds=1):
+    """Drive main() end-to-end with a fake run_one; return the raw results df."""
+    monkeypatch.setattr(harness, "RESULTS", tmp_path)
+    monkeypatch.setattr(
+        harness, "run_one", lambda name, method, seed, model="gp", **cfg: _fake_row(name, seed, cfg)
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["run_benchmarks", "--phase45", "--seeds", str(seeds), "--suffix", "_flow", "--datasets", *datasets],
+    )
+    harness.main()
+    out = tmp_path / "results_flow.csv"
+    return pd.read_csv(out) if out.exists() and out.stat().st_size > 0 else None
+
+
+def test_phase45_flow_keeps_every_run_on_disk(tmp_path, monkeypatch):
+    # A fresh full run must leave ALL rows on disk: the final
+    # _write_and_summarize must not clobber the per-dataset appends with
+    # the startup snapshot (2 datasets x 4 configs x 1 seed = 8 rows).
+    harness = _load_harness()
+    df = _run_phase45_flow(harness, tmp_path, monkeypatch, ["d1", "d2"])
+    assert df is not None, "results_flow.csv missing/empty after successful run"
+    assert len(df) == 8
+    assert sorted(df["dataset"].unique()) == ["d1", "d2"]
+
+
+def test_phase45_resume_flow_completes(tmp_path, monkeypatch):
+    # Pre-existing complete dataset (d1) is skipped; the freshly run
+    # dataset (d2) must survive to the final file (4 + 4 = 8 rows).
+    harness = _load_harness()
+    monkeypatch.setattr(harness, "RESULTS", tmp_path)
+    cfg = {"pool_method": "uniform", "refine_top_k": 0, "warm_start": False}
+    harness._append_results([_fake_row("d1", s, cfg) for s in range(4)], "_flow")
+    df = _run_phase45_flow(harness, tmp_path, monkeypatch, ["d1", "d2"])
+    assert df is not None
+    assert len(df) == 8
+    assert sorted(df["dataset"].unique()) == ["d1", "d2"]

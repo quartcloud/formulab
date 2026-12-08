@@ -257,7 +257,6 @@ def main() -> None:
         completed = _completed_datasets(args.suffix, expected)
         if completed:
             print(f"resume: skipping {len(completed)} complete dataset(s): {sorted(completed)}", flush=True)
-        rows = _read_results(args.suffix)
         failures: list[tuple[str, str]] = []
         for name in args.datasets:
             if name in completed:
@@ -278,7 +277,9 @@ def main() -> None:
             except Exception as exc:  # noqa: BLE001 - benchmark harness: one bad
                 failures.append((name, repr(exc)))  # dataset must not kill grid
                 print(f"{name:18s} FAILED: {exc!r}", flush=True)
-        _write_and_summarize(rows, args.suffix)
+        # Summarize what is actually on disk: the per-dataset appends are
+        # the source of truth; the startup `rows` snapshot would clobber them.
+        _write_and_summarize(_read_results(args.suffix), args.suffix)
         if failures:
             print(f"\n{len(failures)} dataset(s) FAILED: {[n for n, _ in failures]}")
         return
