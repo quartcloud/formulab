@@ -152,7 +152,7 @@ class ResponseModel:
         if n < 4:
             report = {"r2": float("nan"), "n_folds": 0}
         else:
-            folds = min(n_folds, n // 5 or 2)
+            folds = min(n_folds, max(2, n // 5))
             kf = KFold(n_splits=folds, shuffle=True, random_state=0)
             fitted_kernel = clone(self._gp.kernel_)
             r2s = []
@@ -238,7 +238,7 @@ class RFModel:
         if n < 4:
             report = {"r2": float("nan"), "n_folds": 0}
         else:
-            folds = min(n_folds, n // 5 or 2)
+            folds = min(n_folds, max(2, n // 5))
             kf = KFold(n_splits=folds, shuffle=True, random_state=0)
             r2s = []
             for tr, te in kf.split(self.X):
@@ -347,7 +347,7 @@ class EnsembleModel:
         if n < 4:
             report = {"r2": float("nan"), "n_folds": 0}
         else:
-            folds = min(n_folds, n // 5 or 2)
+            folds = min(n_folds, max(2, n // 5))
             kf = KFold(n_splits=folds, shuffle=True, random_state=0)
             r2s = []
             for tr, te in kf.split(X):
