@@ -120,3 +120,24 @@ default:
 
 Conclusion: sobol/refine/warm ship opt-in (as since Phase 4.5); the
 default-flag question is closed. Phase 5 (M4 web UI) awaits go-ahead.
+
+### Shape trends (addendum, 2026-12-08)
+
+- **Shape alone does not predict the winner.** Two same-shape pairs give
+  opposite verdicts: enb vs energy_efficiency (both 768 rows × 8 predictors ×
+  2 responses — sobol wins one, uniform the other by +54% relative) and atp1d
+  vs atp7d (both ~300 rows × 370 predictors × 6 responses — uniform vs sobol).
+  Rows, dimensionality, and response count carry no predictive power on their
+  own; the winner is decided by internal data structure (correlations,
+  landscape ruggedness, GP fit quality), which is invisible from shape metadata.
+- **Very high response counts (≥12) make the strategy question moot:** osales
+  (12), wq (14), scm1d (16), scm20d (16) are all ties — every config converges
+  to the same optimum at this protocol scale (or the per-target mean is diluted
+  by easy targets).
+- **Timing is the one 100%-consistent trend:** sobol/0 is faster per round than
+  uniform on 24/24 datasets; refine is slower on 20/24. Speed never co-decided
+  the quality ordering.
+- **Implication:** a shape-based auto-routing rule is not supportable; uniform
+  default + opt-in knobs is the right product shape. Future possibility (Phase
+  5+): a per-study probe that measures the landscape before recommending a
+  pool strategy.
