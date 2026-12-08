@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from sklearn.gaussian_process.kernels import Matern
 
-from formulab.model import ResponseModel, fit_response_models
+from formulab.model import EnsembleModel, ResponseModel, RFModel, fit_response_models
 
 
 def _find_matern(kernel):
@@ -132,3 +132,17 @@ def test_isotropic_kernel_mode_shares_single_length_scale():
     aniso_ls = np.asarray(_find_matern(aniso._gp.kernel_).length_scale)
     assert iso_ls.size == 1  # one shared length scale across all 5 dims
     assert aniso_ls.size == 5  # default stays anisotropic ARD
+
+
+def test_cv_report_survives_tiny_training_sets():
+    """Regression: with 5-9 training runs the fold count collapsed to 1
+    (``n // 5 or 2`` -> 1, since 1 is truthy) and KFold(n_splits=1) raised.
+    A brand-new study's first runs must still cross-validate."""
+    rng = np.random.default_rng(0)
+    X = rng.uniform(size=(6, 2))
+    y = 2.0 * X[:, 0] - X[:, 1] + 0.05 * rng.normal(size=6)
+    gp = ResponseModel("y", X, y, n_restarts_optimizer=0, random_state=0)
+    rf = RFModel("y", X, y, random_state=0)
+    ens = EnsembleModel([gp, rf])
+    for model in (gp, rf, ens):
+        assert model.cv_report()["n_folds"] >= 2
