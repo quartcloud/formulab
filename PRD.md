@@ -1,6 +1,6 @@
 # PRD: FormuLab — Bayesian Optimization Platform for Lab Formulations
 
-**Status:** Draft v3 (Phase 4.5 complete; M4 planned) · **Owner:** Chris · **Updated:** 2026-12-08
+**Status:** Draft v4 (Phase 5 first iteration shipped; M5 planned) · **Owner:** Chris · **Updated:** 2026-12-08
 
 ## 1. Problem Statement
 
@@ -70,8 +70,9 @@ Workflow loop:
 
 ## 5. Technical Approach
 
-**Stack:** Python 3.11+ · CLI-first through M3, FastAPI + Jinja2 web UI at M4 · file-based study
-store (JSON/CSV, human-readable; SQLite when the web UI lands).
+**Stack:** Python 3.11+ · CLI-first through M3, Streamlit web UI at M4 (user decision
+2026-12-08, replacing the planned FastAPI + Jinja2) · file-based study
+store (JSON/CSV, human-readable; SQLite swap remains cheap if ever needed).
 
 - **Surrogate model.** scikit-learn `GaussianProcessRegressor` per response on CPU —
   deterministic, no heavy dependencies at this scale (n < 200, d ≤ ~25). Independent GP per
@@ -121,7 +122,7 @@ store (JSON/CSV, human-readable; SQLite when the web UI lands).
 | M2.5 | Benchmark harness on public UCI data: reproducible acquisition, simulated lab loop (k-NN oracle), formulab-vs-random performance stats; direction-handling bug fixes | ✅ done 2026-12-05 |
 | M3 | Model ensembles: kernel-ensemble GPs per response (Matérn-5/2, Matérn-3/2, RBF) + Bayesian random forest second opinion; disagreement-inflated uncertainty; exploratory batches use max-across-models uncertainty; per-model predictions reported side by side | ✅ done 2026-12-07 — opt-in `--model gp\|ensemble\|ensemble+rf`; gp stays default (benchmarks: ensemble never wins gap-to-optimum, +0.03–0.05 CV R² on 5/6, degrades wine_red) |
 | M3.5 | Study persistence & iteration loop: file-based study store (FR-1), results ingestion by run id (FR-10), convergence signals (FR-11/G8), audit trail with version + config hash (FR-12/NFR-4); benchmark harness drives the persisted loop | ✅ done 2026-12-07 |
-| M4 | Web UI: study setup wizard, data table with validation, "request candidates" panel, results entry, convergence dashboard (localhost app, single machine) | — |
+| M4 | Web UI: study setup wizard, data table with validation, "request candidates" panel, results entry, convergence dashboard (localhost app, single machine) | 🚧 first iteration 2026-12-08 — Streamlit (`src/formulab/webapp.py`, `streamlit>=1.32` extra), replacing the planned FastAPI + Jinja2 stack; pure UI layer over the CLI engine seam + file store, so web UI and CLI stay interchangeable |
 | M5 | Polish: Pareto visualization, interaction/sensitivity views for monitor responses, iteration history view, full CSV/JSON export, docs | — |
 | Backlog (proposed 2026-12-08) | **Per-study landscape probe:** measure the user's study's internal landscape (GP fit quality, predictor–response correlation structure, ruggedness) on their own data and recommend pool/acquisition settings per study. Motivated by the 288-run MO grid: no problem-*shape* statistic predicts which search strategy wins — same-shape datasets give opposite verdicts (see docs/plans/2026-12-08-mo-suite-expansion.md). Sketch: docs/plans/2026-12-05-next-phases.md §Phase 5.5 | — proposed |
 

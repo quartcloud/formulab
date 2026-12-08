@@ -10,7 +10,7 @@
 | M2.5 | Benchmark harness on public data + first performance stats | ✅ done this session |
 | Phase 2 | NFR-2 performance: CV kernel reuse, parallel fits, optimizer knobs | ✅ closed 2026-12-07 — NFR-2 relaxed to regression guard (quality over speed) |
 | M3 | Model ensembles (kernel ensemble + Bayesian RF) | ✅ done 2026-12-07 — shipped opt-in; gp stays default (see verdict) |
-| M4 | Web UI (FastAPI + Jinja2) | — planned |
+| M4 | Web UI (Streamlit — user decision 2026-12-08, replaces FastAPI + Jinja2) | 🚧 first iteration 2026-12-08 |
 | Phase 4.5 | Algorithm hardening: Sobol pool, L-BFGS refinement, GP warm-start | ✅ closed 2026-12-08 — uniform stays default; 288-run grid verdict in docs/plans/2026-12-08-mo-suite-expansion.md |
 | Phase 5.5 (proposed) | Per-study landscape probe | — proposed 2026-12-08 |
 | M5 | Polish (Pareto viz, sensitivity, export, docs) | — planned |
@@ -197,12 +197,34 @@ is a candidate for a later hardening pass, not a Phase 4.5 blocker.
 
 - Suite: 201 passed (179 baseline + 22 new Phase 4.5 contract tests). ruff clean.
 
-### Phase 5 — M4 web UI
+### Phase 5 — M4 web UI 🚧 (first iteration shipped 2026-12-08)
 
-FastAPI + Jinja2 localhost app on the Phase 4 store: setup wizard, data table with
-validation, request-candidates panel, results entry, convergence dashboard. Decide
-SQLite-vs-file-store here (PRD says SQLite when the web UI lands; Phase 4's store
-design should keep the swap cheap).
+**Stack decision (Chris, 2026-12-08): Streamlit, replacing the planned FastAPI +
+Jinja2.** Streamlit is session-scoped and single-process, which fits the resolved
+"single computer at a time" deployment decision; the file store stays (no SQLite
+swap — the JSONL layout keeps one cheap if ever needed).
+
+First iteration (`src/formulab/webapp.py`, `streamlit>=1.32` extra):
+
+- [x] Pure UI layer over existing engine seams — candidate generation calls
+  `formulab.cli._cmd_optimize_study`; all persistence goes through `formulab.store`.
+  No new storage format, so web UI and CLI stay interchangeable and NFR-4's audit
+  trail (`runs.jsonl` / `iterations.jsonl`) is shared for free.
+- [x] Pages: Overview (run-state metrics, predictor/response tables incl.
+  categorical levels, convergence report + trajectory chart), New study (pasted or
+  uploaded spec JSON), Data (effective runs table), Request candidates (full engine
+  knob surface: n, seed, explore, model, target, weights, constraints, rounding,
+  cold start; batch table + CSV download), Ingest results (paste CSV or upload).
+- [x] Widget keys are the stable contract, pinned by `tests/test_webapp.py`
+  (9 AppTest contract tests; headless, no server, no port).
+- [x] Bug found via the new tests and fixed TDD: `cv_report` fold count collapsed
+  to `KFold(n_splits=1)` for 5–9 training runs (`n // 5 or 2` — 1 is truthy);
+  now `max(2, n // 5)` in all three implementations (`cc31404` RED → `b212ca8`).
+- [x] Live smoke test: `streamlit run` serves health `ok` + app shell on :8501.
+- Suite: 239 passed.
+
+Deferred to later M4 iterations: manual row editing with validation report (FR-4),
+Pareto/interaction views (M5), auth (non-goal v1).
 
 ### Phase 5.5 — Per-study landscape probe (proposed, 2026-12-08)
 
@@ -245,8 +267,10 @@ history view, full CSV/JSON export, docs.
 ## Known issues / tech debt
 
 - pyright pandas-stub noise in benchmark scripts (CI = ruff + pytest; ignore)
-- `model.py` cv_report fold logic (`n // 5 or 2`) is odd — M3 kept it for consistency
-  across ResponseModel/RFModel/EnsembleModel; revisit if CV numbers ever look off
+- ~~`model.py` cv_report fold logic (`n // 5 or 2`) is odd~~ — resolved 2026-12-08:
+  it was a real bug for 5–9 training runs (1 is truthy → `KFold(n_splits=1)` raises);
+  fixed to `max(2, n // 5)` in all three implementations (`b212ca8`, regression test
+  `cc31404`)
 - Benchmark protocol caveat (oracle saturation) must be quoted wherever results are cited
 - ~~README status section stale (said M1; updated with this plan)~~ — resolved
   2026-12-08: README rewritten (algorithm overview + flow charts, file structure,

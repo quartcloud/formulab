@@ -156,7 +156,7 @@ formulab/
 │   ├── specs/                 # 23 study-spec JSONs (one per public benchmark dataset)
 │   ├── data/normalized/       # 23 normalized benchmark CSVs (committed for reproducibility)
 │   └── results/               # committed result CSVs + run logs (grid verdicts)
-├── tests/                     # pytest suite — 229 tests, TDD (tests first, always)
+├── tests/                     # pytest suite — 239 tests, TDD (tests first, always)
 ├── docs/
 │   ├── algorithm.md            # full algorithm reference: pipeline, diagrams, math
 │   └── plans/                 # milestone records and acceptance verdicts
@@ -196,7 +196,7 @@ degeneracy near zero optima) are documented in
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                    # 229 tests
+pytest                    # 239 tests
 ruff check src tests benchmarks
 ```
 
@@ -206,8 +206,10 @@ commit lands.
 
 ## Roadmap
 
-- **Phase 5 (M4): web UI** — FastAPI + Jinja2 dashboard over the study store. Planned,
-  not started (awaiting go).
+- **Phase 5 (M4): web UI** — Streamlit app over the study store
+  (`src/formulab/webapp.py`). First iteration shipped 2026-12-08: study setup,
+  data table, candidate request, results ingest, convergence dashboard. Launch:
+  `pip install -e ".[web]" && streamlit run src/formulab/webapp.py`.
 - **Per-study landscape probe (proposed, 2026-12-08):** the MO grid showed no
   problem-*shape* statistic predicts which search strategy wins — the deciding factor
   is internal landscape structure (correlation, ruggedness, GP fit quality). The probe
