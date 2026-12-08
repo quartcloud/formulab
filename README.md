@@ -80,14 +80,14 @@ Install (Python ≥ 3.11):
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,web]"      # core + pytest/ruff + Streamlit UI
-pip install -e ".[engine]"       # optional: BoTorch/GPyTorch (heavy: pulls torch)
+pip install -e ".[dev]"           # core (incl. Streamlit) + pytest/ruff
+pip install -e ".[engine]"        # optional: BoTorch/GPyTorch (heavy: pulls torch)
 ```
 
 Or with Poetry (pinned + hashed `poetry.lock` — reproducible on any machine):
 
 ```bash
-poetry install --extras dev --extras web
+poetry install --extras dev
 poetry run streamlit run src/formulab/webapp.py   # launch the web app
 poetry run pytest                                   # full test suite
 ```
