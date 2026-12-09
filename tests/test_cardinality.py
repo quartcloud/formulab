@@ -228,3 +228,76 @@ def test_overlapping_groups_with_shared_predictor_feasible():
     g2 = CardinalityGroup(name="g2", members=("a", "c"), max_active=1)
     spec = _spec([_p("a"), _p("b"), _p("c")], groups=[g1, g2])
     assert len(spec.effective_cardinality_groups) == 2
+
+
+# --- dict / store round-trip ------------------------------------------------
+
+
+def test_spec_dict_roundtrip_carries_cardinality_fields():
+    from formulab.spec import spec_from_dict, spec_to_dict
+
+    g = CardinalityGroup(name="g", members=("a", "c"), min_active=1, max_active=1)
+    spec = StudySpec(
+        name="rt",
+        predictors=(
+            PredictorSpec(name="a", min=0.0, max=5.0, off_value=1.0),
+            CategoricalSpec(name="c", levels=("lo", "hi"), off_value="hi"),
+        ),
+        responses=(ResponseSpec(name="y"),),
+        cardinality_groups=(g,),
+        sparsity_budget=1,
+        sparsity_explore=True,
+    )
+    assert spec_from_dict(spec_to_dict(spec)) == spec
+
+
+def test_spec_dict_roundtrip_omits_nothing_critical():
+    # min_active=None must survive the round trip as None (not 0, not missing)
+    from formulab.spec import spec_from_dict, spec_to_dict
+
+    g = CardinalityGroup(name="g", members=("a", "b"), max_active=2)
+    spec = StudySpec(
+        name="rt",
+        predictors=(
+            PredictorSpec(name="a", min=0.0, max=1.0),
+            PredictorSpec(name="b", min=0.0, max=1.0),
+        ),
+        responses=(ResponseSpec(name="y"),),
+        cardinality_groups=(g,),
+    )
+    restored = spec_from_dict(spec_to_dict(spec))
+    assert restored.cardinality_groups[0].min_active is None
+    assert restored.cardinality_groups[0].max_active == 2
+    assert restored.sparsity_budget is None
+
+
+def test_spec_from_dict_tolerates_missing_cardinality_keys():
+    # old-format spec files (pre-cardinality) must load with safe defaults
+    from formulab.spec import spec_from_dict
+
+    d = {
+        "name": "old",
+        "predictors": [{"name": "a", "min": 0, "max": 1}],
+        "responses": [{"name": "y"}],
+    }
+    spec = spec_from_dict(d)
+    assert spec.cardinality_groups == ()
+    assert spec.sparsity_budget is None
+    assert spec.sparsity_explore is False
+    assert spec.predictors[0].off_value is None
+
+
+def test_store_roundtrip_carries_cardinality_fields(tmp_path, monkeypatch):
+    from formulab import store
+
+    monkeypatch.setenv("FORMULAB_HOME", str(tmp_path))
+    g = CardinalityGroup(name="g", members=("a",), max_active=1)
+    spec = StudySpec(
+        name="st",
+        predictors=(PredictorSpec(name="a", min=0.0, max=1.0),),
+        responses=(ResponseSpec(name="y"),),
+        cardinality_groups=(g,),
+        sparsity_budget=1,
+    )
+    store.create_study("st", spec)
+    assert store.load_spec("st") == spec

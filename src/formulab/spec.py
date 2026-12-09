@@ -260,10 +260,13 @@ def spec_from_dict(d: dict) -> StudySpec:
     for p in d["predictors"]:
         if "levels" in p:
             predictors.append(
-                CategoricalSpec(name=p["name"], levels=tuple(p["levels"]), ordered=bool(p.get("ordered", False)))
+                CategoricalSpec(name=p["name"], levels=tuple(p["levels"]), ordered=bool(p.get("ordered", False)),
+                                off_value=p.get("off_value"))
             )
         else:
-            predictors.append(PredictorSpec(name=p["name"], min=float(p.get("min", 0.0)), max=float(p["max"]), units=p.get("units", "")))
+            off = p.get("off_value")
+            predictors.append(PredictorSpec(name=p["name"], min=float(p.get("min", 0.0)), max=float(p["max"]), units=p.get("units", ""),
+                                            off_value=None if off is None else float(off)))
     responses = tuple(
         ResponseSpec(
             name=r["name"],
@@ -280,7 +283,24 @@ def spec_from_dict(d: dict) -> StudySpec:
         SumGroup(name=g["name"], members=tuple(g["members"]), cap=float(g["cap"]))
         for g in d.get("sum_groups", ())
     )
-    return StudySpec(name=d.get("name", "study"), predictors=tuple(predictors), responses=responses, sum_groups=groups)
+    card_groups = tuple(
+        CardinalityGroup(
+            name=g["name"],
+            members=tuple(g["members"]),
+            min_active=g.get("min_active"),
+            max_active=g.get("max_active"),
+        )
+        for g in d.get("cardinality_groups", ())
+    )
+    return StudySpec(
+        name=d.get("name", "study"),
+        predictors=tuple(predictors),
+        responses=responses,
+        sum_groups=groups,
+        cardinality_groups=card_groups,
+        sparsity_budget=d.get("sparsity_budget"),
+        sparsity_explore=bool(d.get("sparsity_explore", False)),
+    )
 
 
 def spec_to_dict(spec: StudySpec) -> dict:
@@ -288,9 +308,11 @@ def spec_to_dict(spec: StudySpec) -> dict:
     predictors = []
     for p in spec.predictors:
         if isinstance(p, CategoricalSpec):
-            predictors.append({"name": p.name, "levels": list(p.levels), "ordered": p.ordered})
+            predictors.append({"name": p.name, "levels": list(p.levels), "ordered": p.ordered,
+                               "off_value": p.off_value})
         else:
-            predictors.append({"name": p.name, "min": p.min, "max": p.max, "units": p.units})
+            predictors.append({"name": p.name, "min": p.min, "max": p.max, "units": p.units,
+                               "off_value": p.off_value})
     responses = [
         {
             "name": r.name,
@@ -304,4 +326,16 @@ def spec_to_dict(spec: StudySpec) -> dict:
         for r in spec.responses
     ]
     sum_groups = [{"name": g.name, "members": list(g.members), "cap": g.cap} for g in spec.sum_groups]
-    return {"name": spec.name, "predictors": predictors, "responses": responses, "sum_groups": sum_groups}
+    card_groups = [
+        {"name": g.name, "members": list(g.members), "min_active": g.min_active, "max_active": g.max_active}
+        for g in spec.cardinality_groups
+    ]
+    return {
+        "name": spec.name,
+        "predictors": predictors,
+        "responses": responses,
+        "sum_groups": sum_groups,
+        "cardinality_groups": card_groups,
+        "sparsity_budget": spec.sparsity_budget,
+        "sparsity_explore": spec.sparsity_explore,
+    }
