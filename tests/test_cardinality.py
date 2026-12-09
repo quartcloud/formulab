@@ -474,3 +474,42 @@ def test_sample_feasible_points_groups_override_controls_enforcement():
     rows = sample_feasible_points(spec, 50, seed=7, groups=(g2,))
     for row in rows:
         assert _active_count(spec, row) <= 1
+
+
+# --- sum-group caps with parked members --------------------------------------
+
+
+def _sum_spec(predictors, cap, card_groups=()):
+    from formulab.spec import SumGroup
+
+    return StudySpec(
+        name="s",
+        predictors=tuple(predictors),
+        responses=(_r(),),
+        cardinality_groups=tuple(card_groups),
+        sum_groups=(SumGroup(name="s", members=tuple(p.name for p in predictors), cap=cap),),
+    )
+
+
+def test_sample_feasible_points_adjusts_sum_group_for_parked_members():
+    from formulab.candidates import sample_feasible_points
+
+    # members live in [5, 10]; cap 12; at most 1 active means one member is
+    # parked at its off-value (min = 5), so the active member must fit in
+    # the remaining room (cap - 5 = 7), not the full cap
+    g = CardinalityGroup(name="g", members=("a", "b"), max_active=1)
+    spec = _sum_spec([_p("a", 5.0, 10.0), _p("b", 5.0, 10.0)], 12.0, (g,))
+    rows = sample_feasible_points(spec, 60, seed=0)
+    for row in rows:
+        assert float(row["a"]) + float(row["b"]) <= 12.0 + 1e-9
+
+
+def test_sample_feasible_points_raises_when_parked_off_values_exceed_cap():
+    from formulab.candidates import sample_feasible_points
+
+    # cap 8 but every member's off-value (its min) is 5: any assignment sums
+    # to >= 10 > 8 — the sampler must fail loudly, not emit cap-violating rows
+    g = CardinalityGroup(name="g", members=("a", "b"), max_active=1)
+    spec = _sum_spec([_p("a", 5.0, 10.0), _p("b", 5.0, 10.0)], 8.0, (g,))
+    with pytest.raises(RuntimeError, match="sum group"):
+        sample_feasible_points(spec, 10, seed=0)
