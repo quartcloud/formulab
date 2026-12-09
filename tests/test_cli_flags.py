@@ -199,9 +199,9 @@ def test_sparsity_budget_flag_sparsifies_optimal_rows(tmp_path):
     frame = pd.read_csv(out)
     optimal = frame[frame["kind"] == "optimal"]
     assert ( _active_counts(optimal) <= 1 ).all()
-    # two-pool default: exploratory picks ignore the budget (dense)
+    # default: exploratory picks follow the study's sparsity setting
     explore = frame[frame["kind"] == "explore"]
-    assert (_active_counts(explore) == 3).all()
+    assert (_active_counts(explore) <= 1).all()
 
 
 def test_sparsity_explore_flag_honors_budget(tmp_path):
@@ -242,9 +242,9 @@ def test_sparsity_budget_zero_rejected(tmp_path):
 
 
 def test_study_path_budget_dense_explore_appends_pending(tmp_path, monkeypatch):
-    """A budgeted study with dense explore picks (default sparsity_explore=False)
-    must not crash the study path: pending proposal rows are audit records,
-    not observations, so the cardinality gate exempts them."""
+    """A budgeted study with dense explore picks (opted out via
+    --no-sparsity-explore) must not crash the study path: pending proposal
+    rows are audit records, not observations, so the gate exempts them."""
     monkeypatch.setenv("FORMULAB_HOME", str(tmp_path / "home"))
     spec = {"name": "s3",
             "predictors": [{"name": "a", "min": 0.0, "max": 10.0},
@@ -273,7 +273,7 @@ def test_study_path_budget_dense_explore_appends_pending(tmp_path, monkeypatch):
     assert r.returncode == 0, r.stderr
     out = tmp_path / "c.csv"
     r = _run_cli("optimize", "--study", "s3", "--n", "3", "--n-explore", "2",
-                  "--seed", "1", "--out", str(out))
+                  "--seed", "1", "--no-sparsity-explore", "--out", str(out))
     assert r.returncode == 0, r.stderr
     frame = pd.read_csv(out)
     optimal = frame[frame["kind"] == "optimal"]

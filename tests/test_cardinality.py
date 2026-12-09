@@ -287,7 +287,7 @@ def test_spec_from_dict_tolerates_missing_cardinality_keys():
     spec = spec_from_dict(d)
     assert spec.cardinality_groups == ()
     assert spec.sparsity_budget is None
-    assert spec.sparsity_explore is False
+    assert spec.sparsity_explore is True  # new default: explore follows the sparsity setting
     assert spec.predictors[0].off_value is None
 
 
