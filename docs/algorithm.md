@@ -14,7 +14,7 @@ acceptance verdicts live in [docs/plans/](plans/).
 flowchart TD
     SPEC["study spec JSON (predictors, responses, sum groups)"] --> VALID
     DATA["runs CSV (run_id + predictors + responses)"] --> VALID
-    VALID["validate every run: bounds, levels, sum caps"] --> DS["Dataset of validated runs"]
+    VALID["validate every run: bounds, levels"] --> DS["Dataset of validated runs"]
     DS --> ENC["Encoding: continuous | one-hot | ordinal"]
     ENC --> FIT["one surrogate per response: GP / kernel ensemble / +RF"]
     FIT --> POOL["feasible candidate pool, n=4000: uniform or Sobol"]
@@ -56,10 +56,23 @@ The spec is the single source of truth for what a study is:
 - **Sum groups** (`SumGroup`) — named groups of *continuous* predictors whose
   values must sum to at most `cap` (e.g., formula components capped at
   100% − fixed unmodeled portion).
+- **Cardinality groups** (`CardinalityGroup`) — named subsets of predictors
+  with `min_active`/`max_active` bounds on how many members may be *active*
+  (value ≠ off-value; off-value = min for continuous, first level for
+  categorical, or an explicit `off_value` override). `sparsity_budget=k` is
+  sugar: a single max-active-k group over all predictors (`effective_
+  cardinality_groups`). `sparsity_explore` (default on) controls whether
+  exploratory picks honor the same constraint.
+
+**Proposal-only semantics (Chris, 2026-12-09):** sum-group caps and cardinality
+groups are input constraints on the optimization and exploration — they shape
+*proposed* points (pool sampling, refinement freeze, exploratory picks), while
+observed runs that violate them are recorded silently. The surrogate trains on
+whatever the lab actually produced; only proposals are constrained.
 
 All structural validation happens in `__post_init__` (min < max, duplicate
 names, sum-group membership, categorical members rejected) and again **per run
-at ingest** via `dataset.validate_run` (bounds, categorical levels, sum caps,
+at ingest** via `dataset.validate_run` (bounds, categorical levels,
 completed-runs-must-have-response-data). Specs round-trip through JSON with
 `spec_from_dict` / `spec_to_dict`.
 
@@ -340,9 +353,10 @@ random?" on public data:
    Every random draw is seeded (`np.random.default_rng(seed)`); parallel
    per-response GP fits are numerically identical to serial with a pinned
    `random_state` (regression-tested).
-2. **Bounds contract:** every run is validated against the spec at ingest;
-   refined candidates are clipped to `[min, max]`; encoding rejects unknown
-   categorical levels.
+2. **Bounds contract:** every run's bounds and categorical levels are validated
+   at ingest (sum-group caps and cardinality groups are proposal-only and are
+   never enforced against observed runs); refined candidates are clipped to
+   `[min, max]`; encoding rejects unknown categorical levels.
 3. **Polish-only refinement:** an L-BFGS-B refined candidate only replaces its
    start when its score is no worse.
 4. **Failed runs:** excluded from training, retained in history.

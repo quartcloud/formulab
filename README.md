@@ -32,7 +32,7 @@ algorithm reference, with every diagram and the exact math per stage, is
 
 ```mermaid
 flowchart TD
-    SPEC["study spec (predictors, responses, sum groups)"] --> VALID["validate runs: bounds, levels, caps"]
+    SPEC["study spec (predictors, responses, sum groups)"] --> VALID["validate runs: bounds, levels"]
     DATA["runs CSV"] --> VALID
     VALID --> ENC["encode: continuous | one-hot | ordinal"]
     ENC --> FIT["GP surrogate per response (ARD Matern-5/2)"]
@@ -113,15 +113,24 @@ python -m formulab study list
 
 Input formats:
 
-- `study.json`: `{"name": ..., "predictors": [{"name", "min", "max"} | {"name", "levels", "ordered"?}],
+- `study.json`: `{"name": ..., "predictors": [{"name", "min", "max", "off_value"?, "units"?} | {"name", "levels", "ordered"?, "off_value"?}],
   "responses": [{"name", "direction"?, "role"?, "weight"?, "target"?, "band"?, "formula"?}],
-  "sum_groups": [{"name", "members", "cap"}]?}`
+  "sum_groups": [{"name", "members", "cap"}]?,
+  "cardinality_groups": [{"name", "members", "min_active"?, "max_active"?}]?,
+  "sparsity_budget"?: int, "sparsity_explore"?: bool}`
 - **Formula responses:** a response with a `"formula"` key (e.g. `"2*x1 + 3*x2"`) is computed
   exactly from continuous predictor values at ingest and at candidate evaluation — no GP, no
   uncertainty (std ≡ 0), and it enters acquisition as an exact direction. Whitelisted syntax:
   arithmetic operators, `sin/cos/tan/exp/log/sqrt/abs/min/max/pow`, constants `pi`/`e`, inline
   numeric literals, predictor names as variables. Continuous predictors only in v1; categorical
   references are rejected at spec validation.
+- **Sparsity / cardinality constraints** (`cardinality_groups`, `sparsity_budget`): a predictor
+  is *active* when its value differs from its off-value (default: min for continuous, first level
+  for categorical; override per-predictor with `off_value`). `sparsity_budget=k` is sugar for a
+  single max-active-k group over all predictors. These are **input constraints on the optimization
+  and exploration** — they shape *proposed* points (pool sampling, refinement freeze, exploratory
+  picks via `sparsity_explore`, default on). Observed runs that violate them are recorded silently:
+  the surrogate trains on whatever the lab actually produced, and only proposals are constrained.
 - `runs.csv`: columns `run_id,<predictors...>,<responses...>` — missing response cells
   are allowed (failed runs); every run is validated against the spec at ingest.
 
@@ -170,7 +179,7 @@ formulab/
 │   ├── specs/                 # 23 study-spec JSONs (one per public benchmark dataset)
 │   ├── data/normalized/       # 23 normalized benchmark CSVs (committed for reproducibility)
 │   └── results/               # committed result CSVs + run logs (grid verdicts)
-├── tests/                     # pytest suite — 381 tests, TDD (tests first, always)
+├── tests/                     # pytest suite — 389 tests, TDD (tests first, always)
 ├── docs/
 │   ├── algorithm.md            # full algorithm reference: pipeline, diagrams, math
 │   └── plans/                 # milestone records and acceptance verdicts
@@ -210,7 +219,7 @@ degeneracy near zero optima) are documented in
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                    # 381 tests
+pytest                    # 389 tests
 ruff check src tests benchmarks
 ```
 
