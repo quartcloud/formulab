@@ -1,5 +1,6 @@
 """Tests for cardinality group constraints + sparsity budget (spec shape)."""
 
+import numpy as np
 import pytest
 
 from formulab.spec import (
@@ -301,3 +302,175 @@ def test_store_roundtrip_carries_cardinality_fields(tmp_path, monkeypatch):
     )
     store.create_study("st", spec)
     assert store.load_spec("st") == spec
+
+
+# --- active-set sampling primitive -------------------------------------------
+
+
+def _count_group(z, members):
+    return sum(int(z[j]) for j in members)
+
+
+def test_sample_active_sets_respects_max_active():
+    from formulab.cardinality import sample_active_sets
+
+    rng = np.random.default_rng(0)
+    z_list = sample_active_sets([((0, 1, 2, 3), None, 2)], d=6, rng=rng, n=50)
+    assert len(z_list) == 50
+    for z in z_list:
+        assert _count_group(z, (0, 1, 2, 3)) <= 2
+    # the group coordinates show diversity across samples
+    assert len({tuple(int(z[j]) for j in (0, 1, 2, 3)) for z in z_list}) >= 3
+
+
+def test_sample_active_sets_respects_min_active():
+    from formulab.cardinality import sample_active_sets
+
+    rng = np.random.default_rng(1)
+    z_list = sample_active_sets([((0, 1, 2, 3), 2, None)], d=4, rng=rng, n=20)
+    for z in z_list:
+        assert _count_group(z, (0, 1, 2, 3)) >= 2
+
+
+def test_sample_active_sets_exact_bounds():
+    from formulab.cardinality import sample_active_sets
+
+    rng = np.random.default_rng(2)
+    z_list = sample_active_sets([((0, 1, 2), 1, 1)], d=3, rng=rng, n=10)
+    for z in z_list:
+        assert _count_group(z, (0, 1, 2)) == 1
+
+
+def test_sample_active_sets_forced_zero():
+    from formulab.cardinality import sample_active_sets
+
+    rng = np.random.default_rng(3)
+    z_list = sample_active_sets(
+        [((0, 1), None, 1)], d=2, rng=rng, n=20, forced_zero={0}
+    )
+    for z in z_list:
+        assert int(z[0]) == 0
+        assert _count_group(z, (0, 1)) <= 1
+
+
+def test_sample_active_sets_deterministic_per_seed():
+    from formulab.cardinality import sample_active_sets
+
+    g = [((0, 1, 2), None, 1)]
+    a = sample_active_sets(g, d=3, rng=np.random.default_rng(7), n=10)
+    b = sample_active_sets(g, d=3, rng=np.random.default_rng(7), n=10)
+    assert [tuple(z) for z in a] == [tuple(z) for z in b]
+
+
+def test_sample_active_sets_raises_when_infeasible():
+    from formulab.cardinality import sample_active_sets
+
+    # three pairwise "exactly 1" groups over {a,b},{b,c},{a,c} is infeasible
+    g = [((0, 1), 1, 1), ((1, 2), 1, 1), ((0, 2), 1, 1)]
+    with pytest.raises(RuntimeError, match="could not sample"):
+        sample_active_sets(g, d=3, rng=np.random.default_rng(0), n=5)
+
+
+# --- pool sampling enforces cardinality --------------------------------------
+
+
+def _active_count(spec, row):
+    """Number of predictors whose value differs from their off-value."""
+    n = 0
+    for p in spec.predictors:
+        v = row[p.name]
+        if isinstance(p, CategoricalSpec):
+            off = p.off_value if p.off_value is not None else p.levels[0]
+            n += int(v != off)
+        else:
+            off = p.off_value if p.off_value is not None else p.min
+            n += int(abs(float(v) - off) > 1e-9)
+    return n
+
+
+def test_sample_feasible_points_enforces_sparsity_budget():
+    from formulab.candidates import sample_feasible_points
+
+    spec = _spec([_p("a"), _p("b"), _p("c"), _p("d")], budget=2)
+    rows = sample_feasible_points(spec, 100, seed=0)
+    assert len(rows) == 100
+    for row in rows:
+        assert _active_count(spec, row) <= 2
+
+
+def test_sample_feasible_points_enforces_group_max():
+    from formulab.candidates import sample_feasible_points
+
+    g = CardinalityGroup(name="g", members=("a", "b", "c"), max_active=2)
+    spec = _spec([_p("a"), _p("b"), _p("c"), _p("d")], groups=(g,))
+    rows = sample_feasible_points(spec, 100, seed=1)
+    for row in rows:
+        cnt = sum(int(abs(float(row[m])) > 1e-9) for m in ("a", "b", "c"))
+        assert cnt <= 2
+
+
+def test_sample_feasible_points_parks_inactive_at_off_value():
+    from formulab.candidates import sample_feasible_points
+
+    g = CardinalityGroup(name="g", members=("a", "b"), max_active=1)
+    spec = _spec([_p("a", off=5.0), _p("b")], groups=(g,))
+    rows = sample_feasible_points(spec, 60, seed=2)
+    parked = active = 0
+    for row in rows:
+        assert _active_count(spec, row) <= 1
+        if abs(float(row["a"]) - 5.0) < 1e-9:
+            parked += 1
+        else:
+            active += 1
+    assert parked > 0 and active > 0
+
+
+def test_sample_feasible_points_sobol_enforces_budget():
+    from formulab.candidates import sample_feasible_points
+
+    spec = _spec([_p("a"), _p("b"), _p("c"), _p("d")], budget=2)
+    rows = sample_feasible_points(spec, 64, seed=3, method="sobol")
+    for row in rows:
+        assert _active_count(spec, row) <= 2
+
+
+def test_sample_feasible_points_categorical_active_gets_non_off_level():
+    from formulab.candidates import sample_feasible_points
+
+    g = CardinalityGroup(name="g", members=("cat", "x"), max_active=1)
+    spec = _spec([_c("cat", ("lo", "mid", "hi")), _p("x")], groups=(g,))
+    rows = sample_feasible_points(spec, 60, seed=4)
+    for row in rows:
+        assert _active_count(spec, row) <= 1
+        assert row["cat"] in ("lo", "mid", "hi")
+    cats = {row["cat"] for row in rows}
+    assert "lo" in cats  # parked state occurs
+    assert cats & {"mid", "hi"}  # active state occurs
+
+
+def test_sample_feasible_points_single_level_categorical_always_parked():
+    from formulab.candidates import sample_feasible_points
+
+    # a single-level categorical can never be active; a group requiring 1 of
+    # {only, b} must therefore activate b in every row
+    g = CardinalityGroup(name="g", members=("only", "b"), min_active=1)
+    spec = _spec([_c("only", ("sole",)), _p("b")], groups=(g,))
+    rows = sample_feasible_points(spec, 30, seed=5)
+    for row in rows:
+        assert row["only"] == "sole"
+        assert abs(float(row["b"])) > 1e-9  # b active (off = min = 0.0)
+
+
+def test_sample_feasible_points_groups_override_controls_enforcement():
+    from formulab.candidates import sample_feasible_points
+
+    g = CardinalityGroup(name="g", members=("a", "b"), max_active=1)
+    spec = _spec([_p("a"), _p("b"), _p("c"), _p("d")], groups=(g,), budget=1)
+    # override: no groups at all -> unconstrained (dense rows allowed)
+    rows = sample_feasible_points(spec, 50, seed=6, groups=())
+    assert max(_active_count(spec, row) for row in rows) >= 2
+    # override: tighter group -> enforced even though the spec allows more
+    g2 = CardinalityGroup(name="g2", members=("a", "b", "c", "d"), max_active=1)
+    rows = sample_feasible_points(spec, 50, seed=7, groups=(g2,))
+    for row in rows:
+        assert _active_count(spec, row) <= 1
