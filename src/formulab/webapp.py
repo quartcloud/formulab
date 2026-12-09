@@ -36,11 +36,14 @@ HELP_SPEC = (
     '"predictors": [{"name": str, "min": float, "max": float, "units"?: str} | '
     '{"name": str, "levels": [str, ...], "ordered"?: bool}], '
     '"responses": [{"name": str, "direction"?: "maximize"|"minimize"|"target", '
-    '"role"?: "optimize"|"monitor", "weight"?: float, "target"?: float, "band"?: float}], '
+    '"role"?: "optimize"|"monitor", "weight"?: float, "target"?: float, "band"?: float, '
+    '"formula"?: str}], '
     '"sum_groups"?: [{"name": str, "members": [str, ...], "cap": float}], '
     '"sparsity_budget"?: int, "sparsity_explore"?: bool, '
     '"cardinality_groups"?: [{"name": str, "members": [str, ...], "min_active"?: int, "max_active"?: int}]. '
-    "Continuous predictors need min/max; categorical need levels; responses need a name."
+    "Continuous predictors need min/max; categorical need levels; responses need a name. "
+    'A response with a "formula" (e.g. "2*x1 + 3*x2") is computed exactly from continuous '
+    "predictors — no GP, zero uncertainty — and enters acquisition as an exact direction."
 )
 HELP_CARD_GROUPS = (
     'Cardinality groups JSON: [{"name": str, "members": [str, ...], '
@@ -56,7 +59,9 @@ HELP_SEED_CSV = (
 )
 HELP_INGEST_CSV = (
     "Results CSV must include a run_id column matching requested candidates. Predictor columns "
-    "are optional (filled from study history); empty response cells mark the run failed."
+    "are optional (filled from study history); empty response cells mark the run failed. "
+    "Formula response cells are recomputed exactly from the predictor columns at ingest — "
+    "supplied values for them are overwritten."
 )
 HELP_WEIGHTS = (
     "Comma-separated name=value pairs overriding response weights for multi-objective scoring, "
@@ -138,7 +143,7 @@ def _page_workflow() -> None:
         "The cycle below repeats until the convergence report says **stable**."
     )
     steps = [
-        ("1. New study", "Define the experiment space: predictor bounds/levels, response directions, optional sum-group caps. Upload a spec JSON or paste one."),
+        ("1. New study", "Define the experiment space: predictor bounds/levels, response directions, optional computed formula responses, optional sum-group caps. Upload a spec JSON or paste one."),
         ("2. Seed data", "Load your initial dataset — a CSV with one row per historical run. Run ids are generated (or taken from the file) and every row is validated against the spec."),
         ("3. Request candidates", "The engine fits a surrogate (GP or ensemble) and proposes the next batch: optimal + optional exploratory points. Download the batch CSV."),
         ("4. Run in the lab", "Execute the batch and record outcomes — including failures (empty response cells are kept for the audit trail)."),
@@ -251,7 +256,13 @@ def _page_overview(summary) -> None:
     st.dataframe(
         pd.DataFrame(
             [
-                {"name": r.name, "direction": r.direction, "role": r.role, "weight": r.weight}
+                {
+                    "name": r.name,
+                    "direction": r.direction,
+                    "role": r.role,
+                    "weight": r.weight,
+                    "formula": r.formula or "",
+                }
                 for r in spec.responses
             ]
         )
@@ -379,6 +390,12 @@ def _page_request(summary) -> None:
         help=HELP_ROUNDING,
     )
     st.caption(_sparsity_posture(spec))
+    formula_names = [r.name for r in spec.responses if r.formula is not None]
+    if formula_names:
+        st.caption(
+            f"Formula responses (computed exactly, zero uncertainty): "
+            f"{', '.join(formula_names)}"
+        )
     sparsity_override = st.checkbox(
         "Override sparsity budget for this batch",
         value=False,
