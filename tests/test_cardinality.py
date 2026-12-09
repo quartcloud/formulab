@@ -562,7 +562,8 @@ def test_row_cardinality_ok_no_groups_always_ok():
 
 def _sparse_study(n=25, seed=3, groups=(), budget=None, explore=False):
     """Two-predictor study whose observed runs each keep <= 1 predictor active
-    (the ingest gate rejects denser runs), so budget=1 fixtures stay legal."""
+    (the budget shapes proposals; the fixture keeps observed data sparse for
+    realism), so budget=1 fixtures stay realistic."""
     spec = _spec([_p("a"), _p("b")], groups=groups, budget=budget, explore=explore)
     rng = np.random.default_rng(seed)
     ds = Dataset(spec)

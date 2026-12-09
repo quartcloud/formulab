@@ -115,8 +115,8 @@ def test_rounding_filter_drops_rows_violating_cardinality():
     )
     ds = Dataset(spec)
     for i in range(6):
-        # observed runs must satisfy the ingest gate: with off_value=5.0 and
-        # max_active=1, each run keeps at most one predictor off the off-value
+        # the fixture keeps observed runs budget-conforming for realism;
+        # since 2026-12-09 the gate no longer rejects dense rows
         if i % 2 == 0:
             vals: dict[str, float | str] = {"a": float(i), "b": 5.0}
         else:

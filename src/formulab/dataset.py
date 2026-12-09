@@ -7,7 +7,6 @@ from dataclasses import dataclass, field, replace
 
 import pandas as pd
 
-from formulab.cardinality import row_cardinality_ok
 from formulab.formula import SAFE_NAMES, compile_formula, eval_formula, names_in_formula
 from formulab.spec import CategoricalSpec, StudySpec
 
@@ -25,10 +24,17 @@ class Run:
 
 
 def validate_run(spec: StudySpec, run: Run) -> None:
-    """Raise ValueError if a run violates the study spec (unknown/missing
-    predictors, bounds, categorical levels, sum-group caps, cardinality
-    groups, completed-requires-response-data).  Shared by Dataset.add_run
-    and the study store."""
+    """Raise ValueError if a run violates the study spec's data-integrity
+    contract (unknown/missing predictors, bounds, categorical levels,
+    completed-requires-response-data).  Shared by Dataset.add_run and the
+    study store.
+
+    Sum-group caps and cardinality groups are deliberately NOT enforced
+    here (Chris, 2026-12-09): they are input constraints on the
+    optimization and exploration — they shape proposed points only.
+    Observed runs that violate them are recorded silently, and the
+    surrogate trains on whatever the lab actually produced.
+    """
     pnames = set(spec.predictor_names)
     unknown = [k for k in run.values if k not in pnames]
     if unknown:
@@ -50,22 +56,6 @@ def validate_run(spec: StudySpec, run: Run) -> None:
                 f"predictor {name!r} out of bounds in run {run.run_id}: "
                 f"{value} not in [{p.min}, {p.max}]"
             )
-
-    for g in spec.sum_groups:
-        total = sum(run.values[m] for m in g.members)
-        if total > g.cap + 1e-9:
-            raise ValueError(
-                f"sum group {g.name!r} violated in run {run.run_id}: "
-                f"{total:.6g} exceeds cap {g.cap}"
-            )
-
-    # Pending runs are system-generated proposals (audit trail), not
-    # observations: with sparsity_explore=False, dense explore proposals
-    # legitimately violate the budget group, so the gate exempts them.
-    # Observed data (completed/failed) stays hard-gated.
-    eff = spec.effective_cardinality_groups
-    if eff and run.status != "pending" and not row_cardinality_ok(spec, run.values, eff):
-        raise ValueError(f"cardinality constraints violated in run {run.run_id}")
 
     if run.status == "completed" and not run.has_response_data():
         raise ValueError(

@@ -142,8 +142,9 @@ def seed_runs(name: str = "demo") -> None:
 
 def _seed_sparse_runs(name: str = "sparse_demo", n: int = 6) -> None:
     """Observed runs that respect the study's sparsity budget (<= 1 active):
-    x1 varies, x2 parked at its off-value (0.0). The ingest gate rejects
-    dense observed rows under a budgeted spec, so seeding must comply."""
+    x1 varies, x2 parked at its off-value (0.0).  Since 2026-12-09 the
+    budget constrains proposals only — dense rows would also be accepted —
+    but the fixture seeds conforming runs for realism."""
     store.append_runs(
         name,
         [
