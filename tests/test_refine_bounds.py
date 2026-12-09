@@ -44,7 +44,7 @@ def test_refined_candidates_respect_spec_bounds(monkeypatch):
     monkeypatch.setattr(
         refine_mod,
         "lbfgs_refine",
-        lambda obj, starts, linear_le=None, maxiter=100: np.ones(
+        lambda obj, starts, linear_le=None, maxiter=100, freeze=None: np.ones(
             (np.atleast_2d(starts).shape[0], np.atleast_2d(starts).shape[1])
         ),
     )

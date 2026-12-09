@@ -1,12 +1,15 @@
 """Tests for formulab.refine — L-BFGS-B acquisition refinement (Phase 4.5).
 
 Contract:
-    lbfgs_refine(objective, starts, linear_le=None, maxiter=100) -> np.ndarray
+    lbfgs_refine(objective, starts, linear_le=None, maxiter=100, freeze=None)
+        -> np.ndarray
 
     * objective: callable (m, d) -> (m,), higher is better, vectorized
     * starts: (k, d) points in the unit box [0, 1]^d
     * linear_le: sequence of (weights, limit); each constrains w·u <= limit,
       enforced with a quadratic penalty (the optimizer sees a smooth surface)
+    * freeze: optional boolean mask, (d,) broadcast or (k, d) per-row; frozen
+      coordinates are pinned at their start value via degenerate bounds
     * returns one refined point per start, inside the box, deterministic
 
 Refinement is a polish step only: the sampling pool remains the global
@@ -184,8 +187,8 @@ def _card_bowl_dataset(seed=7, n=20):
 def test_refined_candidates_respect_max_active_group():
     """refine_top_k must never move a parked coordinate: every refined
     candidate still satisfies the max_active=1 group."""
-    from formulab.cardinality import row_cardinality_ok
     from formulab.candidates import generate_candidates
+    from formulab.cardinality import row_cardinality_ok
     from formulab.model import fit_response_models
 
     spec, ds = _card_bowl_dataset()
@@ -206,8 +209,8 @@ def test_refined_candidates_respect_min_active_group():
     to the origin (the surrogate's extrapolated optimum); the post-check must
     keep the refined picks compliant (fall back to the compliant start)
     instead of deactivating them."""
-    from formulab.cardinality import row_cardinality_ok
     from formulab.candidates import generate_candidates
+    from formulab.cardinality import row_cardinality_ok
     from formulab.dataset import Dataset, Run
     from formulab.model import fit_response_models
     from formulab.spec import CardinalityGroup, PredictorSpec, ResponseSpec, StudySpec

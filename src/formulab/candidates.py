@@ -586,6 +586,10 @@ def _refine_optimal(
     recomputed acquisition score is no worse, so refinement can never lower the
     best score the selection step achieved. The sampling pool stays the global
     explorer; refinement only ever moves picks off the grid toward local optima.
+
+    Cardinality preservation: parked (off-value) group members are frozen at
+    their start via degenerate bounds, and any refined pick that violates the
+    effective groups falls back to its compliant start.
     """
     from formulab.acquisition import composite_desirability
     from formulab.refine import lbfgs_refine
@@ -598,6 +602,15 @@ def _refine_optimal(
     hi = np.array([float(spec.predictor(nm).max) for nm in cont])
     spans = hi - lo
     idx = {nm: i for i, nm in enumerate(cont)}
+    eff = spec.effective_cardinality_groups
+    grouped = {m for g in eff for m in g.members}
+    # Off-values for the continuous predictors (parked location); the
+    # freeze mask below only ever looks up names from `cont`.
+    off_of = {
+        p.name: float(p.off_value) if p.off_value is not None else float(p.min)
+        for p in spec.predictors
+        if not isinstance(p, CategoricalSpec)
+    }
 
     k = min(refine_top_k, len(candidates))
     order = sorted(range(len(candidates)), key=lambda i: -candidates[i].score)[:k]
@@ -642,7 +655,15 @@ def _refine_optimal(
             if spans[jj] > 0.0:
                 u0[jj] = (float(c.values[nm]) - lo[jj]) / spans[jj]
         u0 = np.clip(u0, 0.0, 1.0)
-        U_ref = lbfgs_refine(obj, u0[None, :], linear_le=linear_le or None)[0]
+        # Freeze parked (off-value) group members: degenerate bounds pin them
+        # exactly at their start so the active set survives refinement.
+        freeze_row = np.zeros(d, dtype=bool)
+        for jj, nm in enumerate(cont):
+            if nm in grouped and abs(float(c.values[nm]) - off_of[nm]) <= 1e-9:
+                freeze_row[jj] = True
+        U_ref = lbfgs_refine(
+            obj, u0[None, :], linear_le=linear_le or None, freeze=freeze_row
+        )[0]
 
         new_vals: dict[str, float | str] = dict(cat_fixed)
         for jj, nm in enumerate(cont):
@@ -657,7 +678,11 @@ def _refine_optimal(
             new_score = float(expected_improvement(sign * means, stds, f_best_i)[0])
         else:
             new_score = float(composite_desirability(optimize_responses, models, X_new)[0])
-        if new_score >= c.score - 1e-9:
+        # Cardinality post-check: refinement can still deactivate an ACTIVE
+        # coordinate by driving it onto its off-value (count drops below
+        # min_active); a violating pick falls back to its compliant start.
+        card_ok = row_cardinality_ok(spec, new_vals, eff)
+        if card_ok and new_score >= c.score - 1e-9:
             predicted: dict[str, tuple[float, float]] = {}
             for rname, m in models.items():
                 pm, ps = m.predict(X_new)

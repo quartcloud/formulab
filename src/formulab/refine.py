@@ -39,7 +39,7 @@ def _fd_gradient(objective, x: np.ndarray) -> np.ndarray:
     return grad
 
 
-def lbfgs_refine(objective, starts, linear_le=None, maxiter=100):
+def lbfgs_refine(objective, starts, linear_le=None, maxiter=100, freeze=None):
     """Maximize `objective` over the unit box from each row of `starts`.
 
     objective: (m,d)->(m,) higher-is-better, vectorized, accepts 1-D input
@@ -49,6 +49,11 @@ def lbfgs_refine(objective, starts, linear_le=None, maxiter=100):
         w·u <= limit via a quadratic penalty (box bounds are handled
         natively by L-BFGS-B).
     maxiter: L-BFGS-B iteration cap per start.
+    freeze: optional boolean mask, shape (d,) (broadcast to every row) or
+        (k,d) (per-row). Frozen coordinates are pinned at their start value
+        via degenerate bounds; the optimizer never moves them. Used to hold
+        parked (off-value) coordinates exactly in place so cardinality
+        groups survive refinement.
 
     Returns (k,d) refined points in [0,1]^d; each refined value is >= its
     start under the objective (monotonicity: refinement only polishes).
@@ -57,6 +62,16 @@ def lbfgs_refine(objective, starts, linear_le=None, maxiter=100):
     if S.size == 0:
         return S.copy()
     k, d = S.shape
+    if freeze is not None:
+        F = np.asarray(freeze, dtype=bool)
+        if F.shape == (d,):
+            F = np.broadcast_to(F, (k, d))
+        elif F.shape != (k, d):
+            raise ValueError(
+                f"freeze mask shape {F.shape} does not match starts {S.shape}"
+            )
+    else:
+        F = None
     constraints = []
     if linear_le:
         for w, limit in linear_le:
@@ -76,12 +91,17 @@ def lbfgs_refine(objective, starts, linear_le=None, maxiter=100):
     bounds = [(0.0, 1.0)] * d
     out = np.empty_like(S)
     for i in range(k):
+        row_bounds = bounds
+        if F is not None:
+            row_bounds = [
+                (S[i, j], S[i, j]) if F[i, j] else (0.0, 1.0) for j in range(d)
+            ]
         res = minimize(
             fun,
             S[i],
             method="L-BFGS-B",
             jac=True,
-            bounds=bounds,
+            bounds=row_bounds,
             # maxls: the quadratic-penalty kink is stiff; scipy's default
             # line-search budget aborts with "ABNORMAL" before the penalty
             # equilibrium is reached (verified empirically). 50 is enough
