@@ -14,11 +14,17 @@ class PredictorSpec:
     min: float
     max: float
     units: str = ""
+    off_value: float | None = None  # where this predictor sits when "parked" (default: min)
 
     def __post_init__(self):
         if self.min >= self.max:
             raise ValueError(
                 f"predictor {self.name!r}: min ({self.min}) must be below max ({self.max})"
+            )
+        if self.off_value is not None and not (self.min <= self.off_value <= self.max):
+            raise ValueError(
+                f"predictor {self.name!r}: off_value ({self.off_value}) must lie within "
+                f"[{self.min}, {self.max}]"
             )
 
 
@@ -29,6 +35,7 @@ class CategoricalSpec:
     name: str
     levels: tuple[str, ...] = ()
     ordered: bool = False  # True for ordinal levels (low/med/high -> 0..k-1)
+    off_value: str | None = None  # level used when "parked" (default: first level)
 
     def __post_init__(self):
         if not self.levels:
@@ -37,6 +44,11 @@ class CategoricalSpec:
         if dupes:
             raise ValueError(
                 f"categorical predictor {self.name!r}: duplicate levels {sorted(dupes)}"
+            )
+        if self.off_value is not None and self.off_value not in self.levels:
+            raise ValueError(
+                f"categorical predictor {self.name!r}: off_value {self.off_value!r} "
+                f"is not one of the levels {list(self.levels)}"
             )
 
 
@@ -72,11 +84,66 @@ class SumGroup:
 
 
 @dataclass(frozen=True)
+class CardinalityGroup:
+    """Predictor subset with a bound on how many members may be "active".
+
+    A member is *active* when its value differs from the predictor's off-value
+    (``min`` for continuous predictors, first level for categorical ones, or an
+    explicit ``off_value`` override).  ``min_active``/``max_active`` bound the
+    count of active members; "exactly N" is ``min_active == max_active == N``.
+    """
+
+    name: str
+    members: tuple[str, ...]
+    min_active: int | None = None
+    max_active: int | None = None
+
+    def __post_init__(self):
+        if not self.members:
+            raise ValueError(f"cardinality group {self.name!r}: members must not be empty")
+        dupes = {m for m in self.members if self.members.count(m) > 1}
+        if dupes:
+            raise ValueError(
+                f"cardinality group {self.name!r}: duplicate member(s) {sorted(dupes)}"
+            )
+        if self.min_active is None and self.max_active is None:
+            raise ValueError(
+                f"cardinality group {self.name!r}: requires at least one bound "
+                f"(min_active and/or max_active)"
+            )
+        if self.min_active is not None and self.min_active < 0:
+            raise ValueError(
+                f"cardinality group {self.name!r}: min_active must be >= 0, got {self.min_active}"
+            )
+        if self.max_active is not None and self.max_active < 0:
+            raise ValueError(
+                f"cardinality group {self.name!r}: max_active must be >= 0, got {self.max_active}"
+            )
+        if (
+            self.min_active is not None
+            and self.max_active is not None
+            and self.min_active > self.max_active
+        ):
+            raise ValueError(
+                f"cardinality group {self.name!r}: min_active ({self.min_active}) "
+                f"cannot exceed max_active ({self.max_active})"
+            )
+        if self.min_active is not None and self.min_active > len(self.members):
+            raise ValueError(
+                f"cardinality group {self.name!r}: min_active ({self.min_active}) "
+                f"exceeds the number of members ({len(self.members)})"
+            )
+
+
+@dataclass(frozen=True)
 class StudySpec:
     name: str
     predictors: tuple[PredictorSpec | CategoricalSpec, ...]
     responses: tuple[ResponseSpec, ...]
     sum_groups: tuple[SumGroup, ...] = field(default_factory=tuple)
+    cardinality_groups: tuple[CardinalityGroup, ...] = field(default_factory=tuple)
+    sparsity_budget: int | None = None  # study-wide "at most k active predictors" (None = unconstrained)
+    sparsity_explore: bool = False  # True: exploratory picks also honor the sparsity budget
 
     def __post_init__(self):
         if not self.predictors:
@@ -116,6 +183,22 @@ class StudySpec:
                     f"sum group {g.name!r}: duplicate member(s) {sorted(dupes)}"
                 )
 
+        gnames = [g.name for g in self.cardinality_groups]
+        dupes = {n for n in gnames if gnames.count(n) > 1}
+        if dupes:
+            raise ValueError(f"duplicate cardinality group name(s): {sorted(dupes)}")
+        for g in self.cardinality_groups:
+            unknown = [m for m in g.members if m not in pset]
+            if unknown:
+                raise ValueError(
+                    f"cardinality group {g.name!r}: unknown member(s) {unknown}"
+                )
+
+        if self.sparsity_budget is not None and self.sparsity_budget < 1:
+            raise ValueError(
+                f"sparsity budget must be >= 1 (None for no budget), got {self.sparsity_budget}"
+            )
+
     @property
     def predictor_names(self) -> list[str]:
         return [p.name for p in self.predictors]
@@ -131,6 +214,22 @@ class StudySpec:
     @property
     def response_names(self) -> list[str]:
         return [r.name for r in self.responses]
+
+    @property
+    def effective_cardinality_groups(self) -> tuple[CardinalityGroup, ...]:
+        """User-defined cardinality groups, plus the implicit study-wide
+        sparsity-budget group (a max-active bound over *all* predictors) when
+        ``sparsity_budget`` is set.  This is the one view consumers enforce."""
+        groups = list(self.cardinality_groups)
+        if self.sparsity_budget is not None:
+            groups.append(
+                CardinalityGroup(
+                    name="__sparsity_budget__",
+                    members=tuple(self.predictor_names),
+                    max_active=self.sparsity_budget,
+                )
+            )
+        return tuple(groups)
 
     def predictor(self, name: str) -> PredictorSpec | CategoricalSpec:
         for p in self.predictors:
