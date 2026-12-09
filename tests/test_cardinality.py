@@ -1,0 +1,179 @@
+"""Tests for cardinality group constraints + sparsity budget (spec shape)."""
+
+import pytest
+
+from formulab.spec import (
+    CategoricalSpec,
+    CardinalityGroup,
+    PredictorSpec,
+    ResponseSpec,
+    StudySpec,
+)
+
+
+def _p(name, lo=0.0, hi=10.0, off=None):
+    return PredictorSpec(name=name, min=lo, max=hi, off_value=off)
+
+
+def _c(name, levels, off=None):
+    return CategoricalSpec(name=name, levels=tuple(levels), off_value=off)
+
+
+def _r(name="y"):
+    return ResponseSpec(name=name)
+
+
+def _spec(predictors, groups=(), budget=None, explore=False):
+    return StudySpec(
+        name="s",
+        predictors=tuple(predictors),
+        responses=(_r(),),
+        cardinality_groups=tuple(groups),
+        sparsity_budget=budget,
+        sparsity_explore=explore,
+    )
+
+
+# --- CardinalityGroup shape validation ----------------------------------
+
+
+def test_cardinality_group_accepts_max_only():
+    g = CardinalityGroup(name="g", members=("a", "b"), max_active=2)
+    assert g.name == "g"
+    assert g.members == ("a", "b")
+    assert g.max_active == 2
+    assert g.min_active is None
+
+
+def test_cardinality_group_accepts_exact_via_min_eq_max():
+    g = CardinalityGroup(name="g", members=("a", "b", "c"), min_active=1, max_active=1)
+    assert (g.min_active, g.max_active) == (1, 1)
+
+
+def test_cardinality_group_rejects_min_above_max():
+    with pytest.raises(ValueError, match="min_active"):
+        CardinalityGroup(name="g", members=("a", "b"), min_active=2, max_active=1)
+
+
+def test_cardinality_group_allows_max_above_group_size_as_noop():
+    # "at most 5 of these 2" is a no-op constraint; it must not error
+    # (same semantics as sparsity_budget >= n_predictors)
+    g = CardinalityGroup(name="g", members=("a", "b"), max_active=5)
+    assert g.max_active == 5
+
+
+def test_cardinality_group_rejects_min_above_group_size():
+    with pytest.raises(ValueError, match="min_active"):
+        CardinalityGroup(name="g", members=("a", "b"), min_active=3)
+
+
+def test_cardinality_group_rejects_negative_max():
+    with pytest.raises(ValueError, match="max_active"):
+        CardinalityGroup(name="g", members=("a",), max_active=-1)
+
+
+def test_cardinality_group_rejects_negative_min():
+    with pytest.raises(ValueError, match="min_active"):
+        CardinalityGroup(name="g", members=("a",), min_active=-1)
+
+
+def test_cardinality_group_requires_at_least_one_bound():
+    with pytest.raises(ValueError, match="bound"):
+        CardinalityGroup(name="g", members=("a", "b"))
+
+
+def test_cardinality_group_rejects_empty_members():
+    with pytest.raises(ValueError, match="member"):
+        CardinalityGroup(name="g", members=())
+
+
+def test_cardinality_group_rejects_duplicate_members():
+    with pytest.raises(ValueError, match="member"):
+        CardinalityGroup(name="g", members=("a", "a"), max_active=1)
+
+
+# --- StudySpec-level validation ------------------------------------------
+
+
+def test_study_rejects_unknown_cardinality_member():
+    with pytest.raises(ValueError, match="member"):
+        _spec([_p("a")], groups=[CardinalityGroup(name="g", members=("a", "ghost"), max_active=1)])
+
+
+def test_study_rejects_duplicate_cardinality_group_names():
+    g1 = CardinalityGroup(name="g", members=("a",), max_active=1)
+    g2 = CardinalityGroup(name="g", members=("b",), max_active=1)
+    with pytest.raises(ValueError, match="group name"):
+        _spec([_p("a"), _p("b")], groups=[g1, g2])
+
+
+def test_study_rejects_sparsity_budget_below_one():
+    with pytest.raises(ValueError, match="budget"):
+        _spec([_p("a")], budget=0)
+
+
+def test_study_rejects_negative_sparsity_budget():
+    with pytest.raises(ValueError, match="budget"):
+        _spec([_p("a")], budget=-3)
+
+
+def test_study_accepts_sparsity_budget_at_least_one():
+    spec = _spec([_p("a"), _p("b")], budget=1)
+    assert spec.sparsity_budget == 1
+
+
+def test_study_accepts_sparsity_budget_above_predictor_count():
+    # budget >= n_predictors is a no-op constraint; it must not error
+    spec = _spec([_p("a"), _p("b")], budget=5)
+    assert spec.sparsity_budget == 5
+
+
+# --- off-value validation ------------------------------------------------
+
+
+def test_predictor_rejects_off_value_out_of_bounds():
+    with pytest.raises(ValueError, match="off_value"):
+        PredictorSpec(name="a", min=0.0, max=10.0, off_value=20.0)
+
+
+def test_predictor_accepts_off_value_within_bounds():
+    p = PredictorSpec(name="a", min=0.0, max=10.0, off_value=5.0)
+    assert p.off_value == 5.0
+
+
+def test_categorical_rejects_unknown_off_value():
+    with pytest.raises(ValueError, match="off_value"):
+        CategoricalSpec(name="c", levels=("x", "y"), off_value="ghost")
+
+
+def test_categorical_accepts_level_as_off_value():
+    c = CategoricalSpec(name="c", levels=("x", "y"), off_value="y")
+    assert c.off_value == "y"
+
+
+# --- effective constraint view ------------------------------------------------
+
+
+def test_effective_groups_empty_without_constraints():
+    spec = _spec([_p("a")])
+    assert spec.effective_cardinality_groups == ()
+
+
+def test_effective_groups_append_budget_group_over_all_predictors():
+    spec = _spec([_p("a"), _p("b")], budget=1)
+    eff = spec.effective_cardinality_groups
+    assert len(eff) == 1
+    g = eff[0]
+    assert g.max_active == 1
+    assert g.min_active is None
+    assert set(g.members) == {"a", "b"}
+
+
+def test_effective_groups_concatenate_user_groups_and_budget():
+    g = CardinalityGroup(name="g", members=("a", "b"), max_active=1)
+    spec = _spec([_p("a"), _p("b"), _p("c")], groups=[g], budget=2)
+    eff = spec.effective_cardinality_groups
+    assert len(eff) == 2
+    assert eff[0].name == "g"
+    assert eff[1].max_active == 2
+    assert set(eff[1].members) == {"a", "b", "c"}
