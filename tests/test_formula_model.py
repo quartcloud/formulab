@@ -84,7 +84,7 @@ def test_formula_model_binds_columns_by_name():
     X = np.array([[1.0, 2.0], [3.0, 4.0]])
     fm = FormulaModel("y", X, "x2 * 10 + x1", names)
     mean, _ = fm.predict(X)
-    assert np.allclose(mean, [21.0, 31.0])
+    assert np.allclose(mean, [21.0, 43.0])  # row2: 4*10 + 3
 
 
 # --------------------------------------------------------------------------- #

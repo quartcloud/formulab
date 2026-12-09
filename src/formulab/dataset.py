@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import pandas as pd
 
 from formulab.cardinality import row_cardinality_ok
+from formulab.formula import SAFE_NAMES, compile_formula, eval_formula, names_in_formula
 from formulab.spec import CategoricalSpec, StudySpec
 
 
@@ -73,6 +74,39 @@ def validate_run(spec: StudySpec, run: Run) -> None:
         )
 
 
+def enrich_run(spec: StudySpec, run: Run) -> Run:
+    """Compute formula response values from the run's predictor values.
+
+    The formula is the source of truth: any caller-supplied value for a
+    formula response is replaced with the exact computed value.  Pending runs
+    are system-generated proposals (not observations) and pass through
+    unchanged.  Runs missing predictor values pass through unchanged too —
+    validate_run reports the missing predictors with the standard message.
+    """
+    if run.status == "pending":
+        return run
+    formulas: list[tuple[str, str]] = []
+    for r in spec.responses:
+        if r.formula is not None:
+            formulas.append((r.name, r.formula))
+    if not formulas:
+        return run
+    cont = set(spec.continuous_names)
+    needed: set[str] = set()
+    for _, expr in formulas:
+        needed |= names_in_formula(expr)
+    used = needed & cont
+    if not used <= set(run.values):
+        return run  # validate_run will report the missing predictors
+    columns: dict[str, object] = {name: float(run.values[name]) for name in used}
+    allowed = cont | set(SAFE_NAMES)
+    computed: dict[str, float] = {}
+    for rname, expr in formulas:
+        code = compile_formula(expr, allowed)
+        computed[rname] = float(eval_formula(code, columns))
+    return replace(run, responses={**run.responses, **computed})
+
+
 class Dataset:
     """Ordered collection of runs validated against a StudySpec."""
 
@@ -87,6 +121,7 @@ class Dataset:
     def add_run(self, run: Run) -> None:
         if any(r.run_id == run.run_id for r in self._runs):
             raise ValueError(f"duplicate run id {run.run_id!r}")
+        run = enrich_run(self.spec, run)
         validate_run(self.spec, run)
         self._runs.append(run)
 

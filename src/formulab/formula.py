@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import ast
 import math
+from collections.abc import Mapping
 from functools import lru_cache
 
 import numpy as np
@@ -64,11 +65,11 @@ def _validate_tree(tree: ast.Expression, allowed: frozenset[str]) -> None:
             continue
         if isinstance(node, ast.Constant):
             if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
-                raise ValueError(f"formula constant {node.value!r} is not a number")
+                raise ValueError(f"formula constant {node.value!r} is not a number")  # noqa: TRY004
             continue
         if isinstance(node, ast.Name):
             if not isinstance(node.ctx, ast.Load):
-                raise ValueError("formula names must be read, not assigned")
+                raise ValueError("formula names must be read, not assigned")  # noqa: TRY004
             if node.id not in allowed:
                 raise ValueError(
                     f"unknown name {node.id!r} in formula "
@@ -77,11 +78,11 @@ def _validate_tree(tree: ast.Expression, allowed: frozenset[str]) -> None:
             continue
         if isinstance(node, ast.BinOp):
             if not isinstance(node.op, _ALLOWED_BINOPS):
-                raise ValueError(f"formula operator {type(node.op).__name__} is not allowed")
+                raise ValueError(f"formula operator {type(node.op).__name__} is not allowed")  # noqa: TRY004
             continue
         if isinstance(node, ast.UnaryOp):
             if not isinstance(node.op, _ALLOWED_UNARYOPS):
-                raise ValueError(f"formula operator {type(node.op).__name__} is not allowed")
+                raise ValueError(f"formula operator {type(node.op).__name__} is not allowed")  # noqa: TRY004
             continue
         if isinstance(node, ast.Call):
             func = node.func
@@ -119,7 +120,7 @@ def compile_formula(expr: str, allowed_names: set[str] | frozenset[str]):
         raise ValueError(f"formula syntax error: {exc.msg}") from exc
 
 
-def eval_formula(code, columns: dict[str, object]):
+def eval_formula(code, columns: Mapping[str, object]):
     """Evaluate a compiled formula with predictor columns bound.
 
     ``columns`` maps name -> array-like (or scalar); values are coerced to
@@ -131,4 +132,4 @@ def eval_formula(code, columns: dict[str, object]):
     namespace: dict = {**SAFE_FUNCS, **SAFE_CONSTS}
     namespace.update({k: np.asarray(v, dtype=float) for k, v in columns.items()})
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
-        return eval(code, {"__builtins__": {}}, namespace)  # noqa: S307
+        return eval(code, {"__builtins__": {}}, namespace)

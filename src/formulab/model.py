@@ -14,6 +14,8 @@ from sklearn.metrics import r2_score
 from sklearn.model_selection import KFold
 from sklearn.preprocessing import StandardScaler
 
+from formulab.formula import SAFE_NAMES, compile_formula, eval_formula
+
 #: Default optimizer restart budget for the main (non-CV) GP fit.
 DEFAULT_N_RESTARTS_OPTIMIZER = 3
 
@@ -366,10 +368,54 @@ class EnsembleModel:
         return report
 
 
+class FormulaModel:
+    """Exact surrogate for a computed (formula) response.
+
+    Duck-types the surrogate contract (``.y``, ``.predict(Xq) -> (mean, std)``,
+    ``.member_stds(Xq)``, ``.cv_report()``, ``.family``) without fitting
+    anything: the formula *is* the model, so predictions are exact by
+    construction and predictive std is identically zero.  ``predictor_names``
+    gives the column order of ``X``; the formula binds by name, so its
+    variable order need not match the column order.
+    """
+
+    def __init__(self, name: str, X: np.ndarray, formula: str, predictor_names: list[str]):
+        self.name = name
+        self.family = "formula"
+        self._names = list(predictor_names)
+        self._code = compile_formula(formula, set(self._names) | set(SAFE_NAMES))
+        Xa = np.asarray(X, dtype=float)
+        if Xa.ndim == 1:
+            Xa = Xa.reshape(-1, 1)
+        self.X = Xa
+        self.y = self._evaluate(Xa)
+
+    def _evaluate(self, Xa: np.ndarray) -> np.ndarray:
+        columns = {name: Xa[:, i] for i, name in enumerate(self._names)}
+        return np.asarray(eval_formula(self._code, columns), dtype=float).ravel()
+
+    def predict(self, Xq: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """(mean, std) at query points — mean is exact, std is identically zero."""
+        Xa = np.asarray(Xq, dtype=float)
+        if Xa.ndim == 1:
+            Xa = Xa.reshape(-1, 1)
+        mean = self._evaluate(Xa)
+        return mean, np.zeros_like(mean)
+
+    def member_stds(self, Xq: np.ndarray) -> np.ndarray:
+        """Per-member predictive std shaped (1, n_query) — always zero."""
+        _, std = self.predict(Xq)
+        return np.asarray(std, dtype=float)[None, :]
+
+    def cv_report(self, n_folds: int = 5) -> dict:
+        """Exact by construction: R² = 1.0, no CV folds needed."""
+        return {"r2": 1.0, "n_folds": 0}
+
+
 #: Any surrogate the acquisition/candidate layers accept. Duck-typed contract:
 #: ``.y``, ``.predict(Xq) -> (mean, std)``, ``.member_stds(Xq)``,
 #: ``.cv_report()``, ``.family``.
-SurrogateModel = ResponseModel | RFModel | EnsembleModel
+SurrogateModel = ResponseModel | RFModel | EnsembleModel | FormulaModel
 
 
 def fit_response_models(

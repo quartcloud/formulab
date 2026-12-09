@@ -28,7 +28,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from formulab.dataset import Run, validate_run
+from formulab.dataset import Run, enrich_run, validate_run
 from formulab.spec import CategoricalSpec, StudySpec, spec_from_dict, spec_to_dict
 
 ENV_VAR = "FORMULAB_HOME"
@@ -194,6 +194,7 @@ def append_runs(name: str, runs, source: str = "") -> None:
     spec = load_spec(name)
     lines = []
     for run in runs:
+        run = enrich_run(spec, run)
         validate_run(spec, run)
         lines.append(_run_line(run, source))
     if lines:
@@ -252,6 +253,7 @@ def ingest_csv(name: str, path) -> IngestSummary:
     if "run_id" not in df.columns:
         raise ValueError("results CSV must include a 'run_id' column")
     spec = load_spec(name)
+    has_formula = any(r.formula is not None for r in spec.responses)
     pnames = set(spec.predictor_names)
     pred_cols = [c for c in df.columns if c in pnames]
     hist = {r.run_id: r for r in effective_runs(name)}
@@ -278,9 +280,10 @@ def ingest_csv(name: str, path) -> IngestSummary:
         if "status" in df.columns:
             status = str(row["status"])
         else:
-            status = "completed" if any(v is not None for v in responses.values()) else "failed"
+            status = "completed" if (has_formula or any(v is not None for v in responses.values())) else "failed"
         runs.append(Run(run_id=rid, values=values, responses=responses, status=status))
 
+    runs = [enrich_run(spec, run) for run in runs]
     for run in runs:
         validate_run(spec, run)
 
@@ -312,6 +315,7 @@ def seed_csv(name: str, path, id_prefix: str = "s") -> IngestSummary:
         raise ValueError(f"seed file not found: {p}")
     df = pd.read_csv(p, keep_default_na=True)
     spec = load_spec(name)
+    has_formula = any(r.formula is not None for r in spec.responses)
     missing = [c for c in spec.predictor_names if c not in df.columns]
     if missing:
         raise ValueError(f"seed CSV is missing predictor column(s): {missing}")
@@ -331,9 +335,10 @@ def seed_csv(name: str, path, id_prefix: str = "s") -> IngestSummary:
                 responses[rname] = None if pd.isna(v) else float(v)
             else:
                 responses[rname] = None
-        status = "completed" if any(v is not None for v in responses.values()) else "failed"
+        status = "completed" if (has_formula or any(v is not None for v in responses.values())) else "failed"
         runs.append(Run(run_id=rid, values=values, responses=responses, status=status))
 
+    runs = [enrich_run(spec, run) for run in runs]
     for run in runs:
         validate_run(spec, run)
 
