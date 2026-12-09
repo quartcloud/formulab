@@ -3,6 +3,9 @@
 import numpy as np
 import pytest
 
+from formulab.candidates import generate_candidates
+from formulab.dataset import Dataset, Run
+from formulab.model import fit_response_models
 from formulab.spec import (
     CardinalityGroup,
     CategoricalSpec,
@@ -552,3 +555,58 @@ def test_row_cardinality_ok_no_groups_always_ok():
 
     spec = _spec([_p("a"), _p("b")])
     assert row_cardinality_ok(spec, {"a": 3.0, "b": 7.0}, ()) is True
+
+
+# --- sparsity_explore two-pool semantics -----------------------------------
+
+
+def _sparse_study(n=25, seed=3, groups=(), budget=None, explore=False):
+    """Two-predictor study whose observed runs each keep <= 1 predictor active
+    (the ingest gate rejects denser runs), so budget=1 fixtures stay legal."""
+    spec = _spec([_p("a"), _p("b")], groups=groups, budget=budget, explore=explore)
+    rng = np.random.default_rng(seed)
+    ds = Dataset(spec)
+    Xs, ys = [], []
+    for i in range(n):
+        if i % 2 == 0:
+            a, b = float(rng.uniform(1.0, 10.0)), 0.0
+        else:
+            a, b = 0.0, float(rng.uniform(1.0, 10.0))
+        y = a + b + float(rng.normal(0.0, 0.1))
+        ds.add_run(Run(f"r{i}", {"a": a, "b": b}, {"y": y}))
+        Xs.append([a, b])
+        ys.append(y)
+    models = fit_response_models({"y": (np.array(Xs), np.array(ys))})
+    return spec, ds, models
+
+
+def test_sparsity_explore_false_explore_points_ignore_budget():
+    spec, ds, models = _sparse_study(budget=1, explore=False)
+    cands = generate_candidates(spec, ds, models, n=2, n_explore=3, seed=0)
+    explore = [c for c in cands if c.kind == "explore"]
+    assert len(explore) == 3
+    # two-pool semantics: exploratory picks ignore the implicit budget,
+    # so at least one exceeds max_active=1 ...
+    assert any(_active_count(spec, c.values) > 1 for c in explore)
+    # ... while optimal picks keep the hard contract.
+    optimal = [c for c in cands if c.kind == "optimal"]
+    assert all(_active_count(spec, c.values) <= 1 for c in optimal)
+
+
+def test_sparsity_explore_true_explore_points_honor_budget():
+    spec, ds, models = _sparse_study(budget=1, explore=True)
+    cands = generate_candidates(spec, ds, models, n=2, n_explore=3, seed=0)
+    explore = [c for c in cands if c.kind == "explore"]
+    assert len(explore) == 3
+    assert all(_active_count(spec, c.values) <= 1 for c in explore)
+
+
+def test_sparsity_explore_false_still_enforces_user_groups():
+    g = CardinalityGroup(name="g", members=("a", "b"), max_active=1)
+    spec, ds, models = _sparse_study(groups=(g,), explore=False)
+    cands = generate_candidates(spec, ds, models, n=2, n_explore=3, seed=0)
+    explore = [c for c in cands if c.kind == "explore"]
+    assert len(explore) == 3
+    # user-defined groups are hard constraints on every pick; sparsity_explore
+    # relaxes only the implicit budget.
+    assert all(_active_count(spec, c.values) <= 1 for c in explore)
