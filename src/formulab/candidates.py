@@ -399,23 +399,24 @@ def generate_candidates(
     keep_any = train[list(models)].notna().any(axis=1)
     obs_rows = train.loc[keep_any, spec.predictor_names].to_dict("records")
 
-    pool_rows = sample_feasible_points(spec, n_samples, seed=seed, method=pool_method)
-    if rounding_increments:
-        # snap to lab increments; exact duplicates collapse (grid collisions)
-        pool_rows = [round_to_increments(spec, r, rounding_increments) for r in pool_rows]
-        # snapping can move values across off-values (parked -> active or back);
-        # drop rows whose rounded values violate the cardinality groups
-        eff = spec.effective_cardinality_groups
-        if eff:
-            pool_rows = [r for r in pool_rows if row_cardinality_ok(spec, r, eff)]
+    def _snap_dedupe(rows, filter_groups, increments):
+        """Snap to lab increments, drop rows violating the given cardinality
+        groups, and collapse exact duplicates (grid collisions)."""
+        rows = [round_to_increments(spec, r, increments) for r in rows]
+        if filter_groups:
+            rows = [r for r in rows if row_cardinality_ok(spec, r, filter_groups)]
         seen: set[tuple[float | str, ...]] = set()
-        deduped: list[dict[str, float | str]] = []
-        for r in pool_rows:
+        out: list[dict[str, float | str]] = []
+        for r in rows:
             key = tuple(r[k] for k in spec.predictor_names)
             if key not in seen:
                 seen.add(key)
-                deduped.append(r)
-        pool_rows = deduped
+                out.append(r)
+        return out
+
+    pool_rows = sample_feasible_points(spec, n_samples, seed=seed, method=pool_method)
+    if rounding_increments:
+        pool_rows = _snap_dedupe(pool_rows, spec.effective_cardinality_groups, rounding_increments)
         if len(pool_rows) < n + n_explore:
             raise ValueError(
                 f"rounding increments leave only {len(pool_rows)} distinct feasible points, "
@@ -460,10 +461,10 @@ def generate_candidates(
                 min_dist = candidate
                 break
 
-    def _predict_all(j: int) -> dict[str, tuple[float, float]]:
+    def _predict_all(j: int, X: np.ndarray = X_pool) -> dict[str, tuple[float, float]]:
         predicted = {}
         for rname, m in models.items():
-            pm, ps = m.predict(X_pool[j : j + 1])
+            pm, ps = m.predict(X[j : j + 1])
             predicted[rname] = (float(pm[0]), float(ps[0]))
         return predicted
 
@@ -538,25 +539,55 @@ def generate_candidates(
         )
 
     if n_explore > 0:
+        # Two-pool semantics: when sparsity_explore is False and a sparsity
+        # budget is set, exploratory picks ignore the budget (dense exploration)
+        # and are drawn from their own pool; user-defined cardinality groups,
+        # rounding increments and profile constraints still apply.  When True
+        # (or no budget exists), exploratory picks draw from the main pool and
+        # honor every effective group.
+        if spec.sparsity_explore or spec.sparsity_budget is None:
+            e_rows, e_X, e_used = pool_rows, X_pool, used
+        else:
+            e_rows = sample_feasible_points(
+                spec, n_samples, seed=seed + 1, method=pool_method, groups=spec.cardinality_groups
+            )
+            if rounding_increments:
+                e_rows = _snap_dedupe(e_rows, spec.cardinality_groups, rounding_increments)
+            if profile is not None:
+                from formulab.constraints import apply_constraints
+
+                preds_e: dict[str, np.ndarray] = {}
+                for rname, m in models.items():
+                    pm, _ = m.predict(encoding.encode_batch(e_rows))
+                    preds_e[rname] = pm
+                e_rows = apply_constraints(profile, e_rows, spec=spec, predictions=preds_e)
+            e_X = encoding.encode_batch(e_rows)
+            e_used = np.zeros(len(e_rows), dtype=bool)
+        Xs_e = (e_X - X_obs_enc.mean(axis=0)) / ranges if len(X_obs_enc) else None
+        if len(X_obs_enc):
+            e_dists = np.linalg.norm(
+                ((e_X - X_obs_enc.mean(axis=0)) / ranges)[:, None, :] - Xs_obs[None, :, :], axis=2
+            ).min(axis=1)
+        else:
+            e_dists = np.full(len(e_rows), np.inf)
         # Exploratory picks chase normalized predictive uncertainty (UCB) and
         # stay at least min_dist away from every previously picked candidate.
-        Xs_pool = (X_pool - X_obs_enc.mean(axis=0)) / ranges if len(X_obs_enc) else None
-        u = exploratory_score(optimize_responses, models, X_pool, X_obs_enc=X_obs_enc)
+        u = exploratory_score(optimize_responses, models, e_X, X_obs_enc=X_obs_enc)
         for i in range(n_explore):
-            eligible = ~used & (dists > min_dist if len(X_obs_enc) else True)
+            eligible = ~e_used & (e_dists > min_dist if len(X_obs_enc) else True)
             if not eligible.any():
-                eligible = ~used
+                eligible = ~e_used
             s = np.where(eligible, u, -np.inf)
             j = int(np.argmax(s))
-            used[j] = True
-            if Xs_pool is not None and min_dist > 0:
-                d = np.linalg.norm(Xs_pool - Xs_pool[j], axis=1)
-                used |= d < min_dist
+            e_used[j] = True
+            if Xs_e is not None and min_dist > 0:
+                d = np.linalg.norm(Xs_e - Xs_e[j], axis=1)
+                e_used |= d < min_dist
             candidates.append(
                 Candidate(
                     run_id=f"{run_id_prefix}e{i + 1:03d}",
-                    values=dict(pool_rows[j]),
-                    predicted=_predict_all(j),
+                    values=dict(e_rows[j]),
+                    predicted=_predict_all(j, e_X),
                     score=float(u[j]),
                     kind="explore",
                 )
