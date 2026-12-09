@@ -1,4 +1,5 @@
-"""Tests for formulab.cli new flags: --n-explore, --weights, --constraints, --rounding."""
+"""Tests for formulab.cli new flags: --n-explore, --weights, --constraints,
+--rounding, --sparsity-budget, --sparsity-explore/--no-sparsity-explore."""
 
 import json
 import subprocess
@@ -160,3 +161,81 @@ def test_cli_model_invalid_choice_rejected(tmp_path):
     r = _run_cli("optimize", "--spec", str(tmp_path / "study.json"), "--data", str(tmp_path / "runs.csv"),
                   "--n", "2", "--seed", "1", "--model", "bogus", "--out", str(out))
     assert r.returncode != 0
+
+
+def _sparse3(tmp_path):
+    """Three-predictor study; observed runs keep exactly one predictor active."""
+    spec = {"name": "s3",
+            "predictors": [{"name": "a", "min": 0.0, "max": 10.0},
+                           {"name": "b", "min": 0.0, "max": 10.0},
+                           {"name": "c", "min": 0.0, "max": 10.0}],
+            "responses": [{"name": "y"}]}
+    rng = np.random.default_rng(5)
+    rows = ["run_id,a,b,c,y"]
+    for i in range(24):
+        a = b = c = 0.0
+        if i % 3 == 0:
+            a = rng.uniform(1.0, 10.0)
+        elif i % 3 == 1:
+            b = rng.uniform(1.0, 10.0)
+        else:
+            c = rng.uniform(1.0, 10.0)
+        y = a + b + c + rng.normal(0.0, 0.1)
+        rows.append(f"r{i},{a:.6f},{b:.6f},{c:.6f},{y:.6f}")
+    _write(tmp_path, spec, "\n".join(rows) + "\n")
+
+
+def _active_counts(frame):
+    return (frame[["a", "b", "c"]] != 0.0).sum(axis=1)
+
+
+def test_sparsity_budget_flag_sparsifies_optimal_rows(tmp_path):
+    _sparse3(tmp_path)
+    out = tmp_path / "c.csv"
+    r = _run_cli("optimize", "--spec", str(tmp_path / "study.json"), "--data", str(tmp_path / "runs.csv"),
+                  "--n", "3", "--n-explore", "2", "--seed", "1",
+                  "--sparsity-budget", "1", "--out", str(out))
+    assert r.returncode == 0, r.stderr
+    frame = pd.read_csv(out)
+    optimal = frame[frame["kind"] == "optimal"]
+    assert ( _active_counts(optimal) <= 1 ).all()
+    # two-pool default: exploratory picks ignore the budget (dense)
+    explore = frame[frame["kind"] == "explore"]
+    assert (_active_counts(explore) == 3).all()
+
+
+def test_sparsity_explore_flag_honors_budget(tmp_path):
+    _sparse3(tmp_path)
+    out = tmp_path / "c.csv"
+    r = _run_cli("optimize", "--spec", str(tmp_path / "study.json"), "--data", str(tmp_path / "runs.csv"),
+                  "--n", "3", "--n-explore", "2", "--seed", "1",
+                  "--sparsity-budget", "1", "--sparsity-explore", "--out", str(out))
+    assert r.returncode == 0, r.stderr
+    frame = pd.read_csv(out)
+    explore = frame[frame["kind"] == "explore"]
+    assert (_active_counts(explore) <= 1).all()
+
+
+def test_no_sparsity_explore_overrides_spec_true(tmp_path):
+    _sparse3(tmp_path)
+    spec = json.loads((tmp_path / "study.json").read_text())
+    spec["sparsity_explore"] = True
+    (tmp_path / "study.json").write_text(json.dumps(spec))
+    out = tmp_path / "c.csv"
+    r = _run_cli("optimize", "--spec", str(tmp_path / "study.json"), "--data", str(tmp_path / "runs.csv"),
+                  "--n", "3", "--n-explore", "2", "--seed", "1",
+                  "--sparsity-budget", "1", "--no-sparsity-explore", "--out", str(out))
+    assert r.returncode == 0, r.stderr
+    frame = pd.read_csv(out)
+    explore = frame[frame["kind"] == "explore"]
+    # --no-sparsity-explore forces the two-pool default despite the spec flag
+    assert (_active_counts(explore) == 3).all()
+
+
+def test_sparsity_budget_zero_rejected(tmp_path):
+    _sparse3(tmp_path)
+    out = tmp_path / "c.csv"
+    r = _run_cli("optimize", "--spec", str(tmp_path / "study.json"), "--data", str(tmp_path / "runs.csv"),
+                  "--n", "2", "--seed", "1", "--sparsity-budget", "0", "--out", str(out))
+    assert r.returncode != 0
+    assert "sparsity budget must be >= 1" in r.stderr
