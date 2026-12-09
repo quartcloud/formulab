@@ -379,6 +379,8 @@ def _generate(
         model=model,
         constraints=constraints or None,
         rounding=rounding or None,
+        sparsity_budget=None,
+        sparsity_explore=None,
         no_warm_start=no_warm,
         out=out_path,
     )
