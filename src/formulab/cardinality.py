@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 
-from formulab.spec import CategoricalSpec, StudySpec
+from formulab.spec import CardinalityGroup, CategoricalSpec, StudySpec
 
 
 def cardinality_feasible(spec: StudySpec) -> bool:
@@ -113,5 +113,37 @@ def _bounds_satisfiable(gl, z):
         if lo is not None and active + unassigned < lo:
             return False
         if hi is not None and active > hi:
+            return False
+    return True
+
+def row_cardinality_ok(
+    spec: StudySpec,
+    row: dict[str, float | str],
+    groups: tuple[CardinalityGroup, ...],
+) -> bool:
+    """True iff ``row``'s active-set satisfies every group's bounds.
+
+    A coordinate counts as active when its value differs from the predictor's
+    off-value (default: min for continuous, first level for categorical).
+    Used to drop pool rows whose values moved off the constraint geometry
+    after rounding snapped them to lab increments.
+    """
+    if not groups:
+        return True
+    for g in groups:
+        count = 0
+        for m in g.members:
+            p = spec.predictor(m)
+            if isinstance(p, CategoricalSpec):
+                off = p.off_value if p.off_value is not None else p.levels[0]
+                if str(row[m]) != off:
+                    count += 1
+            else:
+                off = p.off_value if p.off_value is not None else p.min
+                if abs(float(row[m]) - off) > 1e-9:
+                    count += 1
+        if g.min_active is not None and count < g.min_active:
+            return False
+        if g.max_active is not None and count > g.max_active:
             return False
     return True

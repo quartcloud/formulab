@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy.stats import norm, qmc
 
-from formulab.cardinality import sample_active_sets
+from formulab.cardinality import row_cardinality_ok, sample_active_sets
 from formulab.constraints import ConstraintProfile
 from formulab.dataset import Dataset
 from formulab.encoding import Encoding
@@ -403,6 +403,11 @@ def generate_candidates(
     if rounding_increments:
         # snap to lab increments; exact duplicates collapse (grid collisions)
         pool_rows = [round_to_increments(spec, r, rounding_increments) for r in pool_rows]
+        # snapping can move values across off-values (parked -> active or back);
+        # drop rows whose rounded values violate the cardinality groups
+        eff = spec.effective_cardinality_groups
+        if eff:
+            pool_rows = [r for r in pool_rows if row_cardinality_ok(spec, r, eff)]
         seen: set[tuple[float | str, ...]] = set()
         deduped: list[dict[str, float | str]] = []
         for r in pool_rows:
