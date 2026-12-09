@@ -3,8 +3,8 @@
 import pytest
 
 from formulab.spec import (
-    CategoricalSpec,
     CardinalityGroup,
+    CategoricalSpec,
     PredictorSpec,
     ResponseSpec,
     StudySpec,
