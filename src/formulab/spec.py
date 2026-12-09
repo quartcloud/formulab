@@ -143,7 +143,7 @@ class StudySpec:
     sum_groups: tuple[SumGroup, ...] = field(default_factory=tuple)
     cardinality_groups: tuple[CardinalityGroup, ...] = field(default_factory=tuple)
     sparsity_budget: int | None = None  # study-wide "at most k active predictors" (None = unconstrained)
-    sparsity_explore: bool = False  # True: exploratory picks also honor the sparsity budget
+    sparsity_explore: bool = True  # default: exploratory picks follow the study's sparsity setting
 
     def __post_init__(self):
         if not self.predictors:
@@ -299,7 +299,7 @@ def spec_from_dict(d: dict) -> StudySpec:
         sum_groups=groups,
         cardinality_groups=card_groups,
         sparsity_budget=d.get("sparsity_budget"),
-        sparsity_explore=bool(d.get("sparsity_explore", False)),
+        sparsity_explore=bool(d.get("sparsity_explore", True)),
     )
 
 

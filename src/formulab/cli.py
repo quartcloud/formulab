@@ -529,8 +529,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--sparsity-explore",
         action=argparse.BooleanOptionalAction,
         default=None,
-        help="override whether exploratory candidates honor the sparsity budget "
-        "(pass --sparsity-explore or --no-sparsity-explore)",
+        help="override whether exploratory candidates honor the sparsity budget; "
+        "default follows the study's sparsity setting (--no-sparsity-explore forces dense explore)",
     )
     opt.add_argument(
         "--model",
