@@ -36,7 +36,7 @@ def test_math_functions_and_constants():
     code = compile_formula(expr, {"x1", "x2"} | SAFE_NAMES)
     out = eval_formula(code, {"x1": np.array([0.0]), "x2": np.array([0.0])})
     expected = np.sin(0.0) + np.exp(0.0) + np.log(np.sqrt(0.0) + 1) + np.pi * np.e
-    assert np.isclose(float(out), expected)
+    assert np.isclose(out[0], expected)
 
 
 def test_min_max_are_elementwise():

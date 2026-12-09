@@ -61,6 +61,7 @@ class ResponseSpec:
     target: float | None = None
     band: float | None = None
     units: str = ""
+    formula: str | None = None  # computed response: arithmetic expression over continuous predictors
 
     def __post_init__(self):
         if self.direction not in DIRECTIONS:
@@ -72,6 +73,8 @@ class ResponseSpec:
             raise ValueError(
                 f"response {self.name!r}: unknown role {self.role!r} (expected one of {ROLES})"
             )
+        if self.formula is not None and not isinstance(self.formula, str):
+            raise ValueError(f"response {self.name!r}: formula must be a string or None")
 
 
 @dataclass(frozen=True)
@@ -162,6 +165,7 @@ class StudySpec:
             raise ValueError(f"duplicate response names: {sorted(dupes)}")
 
         pset = set(pnames)
+        contset = set(self.continuous_names)
         catset = set(self.categorical_names)
         for g in self.sum_groups:
             if g.cap <= 0:
@@ -194,6 +198,8 @@ class StudySpec:
                     f"cardinality group {g.name!r}: unknown member(s) {unknown}"
                 )
 
+        self._validate_formulas(contset, catset)
+
         if self.sparsity_budget is not None and self.sparsity_budget < 1:
             raise ValueError(
                 f"sparsity budget must be >= 1 (None for no budget), got {self.sparsity_budget}"
@@ -207,6 +213,36 @@ class StudySpec:
                     "cardinality constraints are jointly infeasible: no active-set "
                     "assignment satisfies all groups (check overlapping min/max bounds)"
                 )
+
+    def _validate_formulas(self, contset: set[str], catset: set[str]) -> None:
+        """Validate formula responses against the study's predictor names."""
+        from formulab.formula import SAFE_NAMES, compile_formula, names_in_formula
+
+        allowed = contset | set(SAFE_NAMES)
+        for r in self.responses:
+            if r.formula is None:
+                continue
+            expr = r.formula.strip()
+            if not expr:
+                raise ValueError(f"response {r.name!r}: formula is empty")
+            try:
+                names = names_in_formula(expr)
+            except ValueError as exc:
+                raise ValueError(f"response {r.name!r}: bad formula {r.formula!r}: {exc}") from exc
+            cats = sorted(names & catset)
+            if cats:
+                raise ValueError(
+                    f"response {r.name!r}: formula references categorical predictor(s) {cats} "
+                    "— formula responses are continuous-only in v1"
+                )
+            unknown = sorted(names - allowed)
+            if unknown:
+                raise ValueError(
+                    f"response {r.name!r}: formula references unknown name(s) {unknown} "
+                    f"(available: continuous predictors {sorted(contset)} and math names "
+                    f"{sorted(SAFE_NAMES)})"
+                )
+            compile_formula(expr, allowed)
 
     @property
     def predictor_names(self) -> list[str]:
@@ -276,6 +312,7 @@ def spec_from_dict(d: dict) -> StudySpec:
             target=r.get("target"),
             band=r.get("band"),
             units=r.get("units", ""),
+            formula=r.get("formula"),
         )
         for r in d["responses"]
     )
@@ -313,8 +350,9 @@ def spec_to_dict(spec: StudySpec) -> dict:
         else:
             predictors.append({"name": p.name, "min": p.min, "max": p.max, "units": p.units,
                                "off_value": p.off_value})
-    responses = [
-        {
+    responses = []
+    for r in spec.responses:
+        d = {
             "name": r.name,
             "direction": r.direction,
             "role": r.role,
@@ -323,8 +361,9 @@ def spec_to_dict(spec: StudySpec) -> dict:
             "band": r.band,
             "units": r.units,
         }
-        for r in spec.responses
-    ]
+        if r.formula is not None:
+            d["formula"] = r.formula
+        responses.append(d)
     sum_groups = [{"name": g.name, "members": list(g.members), "cap": g.cap} for g in spec.sum_groups]
     card_groups = [
         {"name": g.name, "members": list(g.members), "min_active": g.min_active, "max_active": g.max_active}
