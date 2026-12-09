@@ -134,3 +134,107 @@ def test_generate_candidates_refine_top_k_never_lowers_best_score():
     base = generate_candidates(spec, ds, models, n=3, seed=0, refine_top_k=0)
     refined = generate_candidates(spec, ds, models, n=3, seed=0, refine_top_k=4)
     assert max(c.score for c in refined) >= max(c.score for c in base) - 1e-9
+
+
+# --------------------------------------------------------------------------- #
+# cardinality: refinement must preserve the active set (freeze + post-check)
+# --------------------------------------------------------------------------- #
+
+
+def test_refine_freeze_holds_parked_coords():
+    """freeze mask pins frozen coordinates at their start value exactly;
+    free coordinates still optimize to the bowl's interior optimum."""
+    starts = np.array([[0.9, 0.1], [0.1, 0.9]])
+    freeze = np.array([[True, False], [False, True]])
+    out = lbfgs_refine(_bowl, starts, freeze=freeze)
+    assert np.allclose(out[0, 0], 0.9, atol=1e-12)
+    assert np.allclose(out[1, 1], 0.9, atol=1e-12)
+    assert np.allclose(out[0, 1], 0.3, atol=1e-3)
+    assert np.allclose(out[1, 0], 0.3, atol=1e-3)
+
+
+def _card_bowl_dataset(seed=7, n=20):
+    """max_active=1 study: alternate which predictor is parked at 0.0."""
+    from formulab.dataset import Dataset, Run
+    from formulab.spec import CardinalityGroup, PredictorSpec, ResponseSpec, StudySpec
+
+    spec = StudySpec(
+        name="maxact",
+        predictors=(
+            PredictorSpec(name="a", min=0.0, max=10.0),
+            PredictorSpec(name="b", min=0.0, max=10.0),
+        ),
+        responses=(ResponseSpec(name="y"),),
+        cardinality_groups=(
+            CardinalityGroup(name="pool", members=("a", "b"), max_active=1),
+        ),
+    )
+    rng = np.random.default_rng(seed)
+    ds = Dataset(spec)
+    for i in range(n):
+        if i % 2 == 0:
+            vals = {"a": float(rng.uniform(1.0, 9.0)), "b": 0.0}
+        else:
+            vals = {"a": 0.0, "b": float(rng.uniform(1.0, 9.0))}
+        y = float(-((vals["a"] - 7.0) ** 2 + (vals["b"] - 3.0) ** 2))
+        ds.add_run(Run(f"r{i:03d}", vals, {"y": y}))
+    return spec, ds
+
+
+def test_refined_candidates_respect_max_active_group():
+    """refine_top_k must never move a parked coordinate: every refined
+    candidate still satisfies the max_active=1 group."""
+    from formulab.cardinality import row_cardinality_ok
+    from formulab.candidates import generate_candidates
+    from formulab.model import fit_response_models
+
+    spec, ds = _card_bowl_dataset()
+    frame = ds.training_frame()
+    models = fit_response_models(
+        {"y": (frame[["a", "b"]].to_numpy(float), frame["y"].to_numpy(float))},
+        random_state=0,
+    )
+    cands = generate_candidates(spec, ds, models, n=3, seed=0, refine_top_k=3)
+    eff = spec.effective_cardinality_groups
+    assert len(eff) == 1
+    for c in cands:
+        assert row_cardinality_ok(spec, c.values, eff)
+
+
+def test_refined_candidates_respect_min_active_group():
+    """min_active=2 over {a,b}: a maximize objective drives both coordinates
+    to the origin (the surrogate's extrapolated optimum); the post-check must
+    keep the refined picks compliant (fall back to the compliant start)
+    instead of deactivating them."""
+    from formulab.cardinality import row_cardinality_ok
+    from formulab.candidates import generate_candidates
+    from formulab.dataset import Dataset, Run
+    from formulab.model import fit_response_models
+    from formulab.spec import CardinalityGroup, PredictorSpec, ResponseSpec, StudySpec
+
+    spec = StudySpec(
+        name="minact",
+        predictors=(
+            PredictorSpec(name="a", min=0.0, max=10.0),
+            PredictorSpec(name="b", min=0.0, max=10.0),
+        ),
+        responses=(ResponseSpec(name="y", direction="maximize"),),
+        cardinality_groups=(
+            CardinalityGroup(name="both", members=("a", "b"), min_active=2),
+        ),
+    )
+    rng = np.random.default_rng(11)
+    ds = Dataset(spec)
+    for i in range(20):
+        a = float(rng.uniform(1.0, 9.0))
+        b = float(rng.uniform(1.0, 9.0))
+        ds.add_run(Run(f"r{i:03d}", {"a": a, "b": b}, {"y": float(-(a + b))}))
+    frame = ds.training_frame()
+    models = fit_response_models(
+        {"y": (frame[["a", "b"]].to_numpy(float), frame["y"].to_numpy(float))},
+        random_state=0,
+    )
+    cands = generate_candidates(spec, ds, models, n=3, seed=0, refine_top_k=3)
+    eff = spec.effective_cardinality_groups
+    for c in cands:
+        assert row_cardinality_ok(spec, c.values, eff)
