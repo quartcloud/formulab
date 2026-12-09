@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
+from formulab.cardinality import row_cardinality_ok
 from formulab.spec import CategoricalSpec, StudySpec
 
 
@@ -24,8 +25,9 @@ class Run:
 
 def validate_run(spec: StudySpec, run: Run) -> None:
     """Raise ValueError if a run violates the study spec (unknown/missing
-    predictors, bounds, categorical levels, sum-group caps, completed-requires-
-    response-data).  Shared by Dataset.add_run and the study store."""
+    predictors, bounds, categorical levels, sum-group caps, cardinality
+    groups, completed-requires-response-data).  Shared by Dataset.add_run
+    and the study store."""
     pnames = set(spec.predictor_names)
     unknown = [k for k in run.values if k not in pnames]
     if unknown:
@@ -55,6 +57,10 @@ def validate_run(spec: StudySpec, run: Run) -> None:
                 f"sum group {g.name!r} violated in run {run.run_id}: "
                 f"{total:.6g} exceeds cap {g.cap}"
             )
+
+    eff = spec.effective_cardinality_groups
+    if eff and not row_cardinality_ok(spec, run.values, eff):
+        raise ValueError(f"cardinality constraints violated in run {run.run_id}")
 
     if run.status == "completed" and not run.has_response_data():
         raise ValueError(
