@@ -58,8 +58,12 @@ def validate_run(spec: StudySpec, run: Run) -> None:
                 f"{total:.6g} exceeds cap {g.cap}"
             )
 
+    # Pending runs are system-generated proposals (audit trail), not
+    # observations: with sparsity_explore=False, dense explore proposals
+    # legitimately violate the budget group, so the gate exempts them.
+    # Observed data (completed/failed) stays hard-gated.
     eff = spec.effective_cardinality_groups
-    if eff and not row_cardinality_ok(spec, run.values, eff):
+    if eff and run.status != "pending" and not row_cardinality_ok(spec, run.values, eff):
         raise ValueError(f"cardinality constraints violated in run {run.run_id}")
 
     if run.status == "completed" and not run.has_response_data():
