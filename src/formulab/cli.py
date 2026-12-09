@@ -74,6 +74,8 @@ def _optimize_core(
     weights: dict[str, float] | None,
     profile: ConstraintProfile | None,
     rounding: dict[str, float] | None,
+    sparsity_budget: int | None = None,
+    sparsity_explore: bool | None = None,
     run_id_prefix: str = "",
     theta0: dict[str, list[float]] | None = None,
 ):
@@ -81,8 +83,17 @@ def _optimize_core(
 
     Shared by the stateless ``optimize --spec/--data`` path and the persisted
     ``optimize --study`` path.  Returns (spec, dataset, encoding, models,
-    candidates); ``spec`` may be weights-adjusted.
+    candidates); ``spec`` may be weights-adjusted and/or sparsity-overridden.
     """
+    if sparsity_budget is not None or sparsity_explore is not None:
+        # dataclasses.replace re-runs StudySpec validation (budget >= 1 and
+        # joint feasibility of the cardinality groups) on the overridden spec.
+        spec = dataclasses.replace(
+            spec,
+            sparsity_budget=spec.sparsity_budget if sparsity_budget is None else sparsity_budget,
+            sparsity_explore=spec.sparsity_explore if sparsity_explore is None else sparsity_explore,
+        )
+
     ds = Dataset(spec)
     for run in runs:
         ds.add_run(run)
@@ -258,6 +269,8 @@ def cmd_optimize(args: argparse.Namespace) -> int:
         weights=_parse_weights(args.weights),
         profile=_parse_constraints(args.constraints),
         rounding=_parse_rounding(args.rounding),
+        sparsity_budget=args.sparsity_budget,
+        sparsity_explore=args.sparsity_explore,
     )
     _candidates_frame(cands, models, enc).to_csv(args.out, index=False)
 
@@ -289,6 +302,8 @@ def _cmd_optimize_study(args: argparse.Namespace) -> int:
         weights=weights,
         profile=_parse_constraints(args.constraints),
         rounding=_parse_rounding(args.rounding),
+        sparsity_budget=args.sparsity_budget,
+        sparsity_explore=args.sparsity_explore,
         run_id_prefix=run_id_prefix,
         theta0=None if getattr(args, "no_warm_start", False) else store.last_theta(name),
     )
@@ -503,6 +518,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--rounding",
         default=None,
         help="JSON dict of predictor -> practical increment for lab rounding",
+    )
+    opt.add_argument(
+        "--sparsity-budget",
+        type=int,
+        default=None,
+        help="override the study's sparsity budget: at most N active predictors per proposal",
+    )
+    opt.add_argument(
+        "--sparsity-explore",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="override whether exploratory candidates honor the sparsity budget "
+        "(pass --sparsity-explore or --no-sparsity-explore)",
     )
     opt.add_argument(
         "--model",
