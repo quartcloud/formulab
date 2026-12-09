@@ -521,3 +521,104 @@ def test_overview_shows_sparsity_posture(home):
     text = all_text(at).lower()
     assert "budget" in text
     assert "exploratory" in text
+
+
+# --------------------------------------------------------------------------
+# formula responses UI (item 2)
+# --------------------------------------------------------------------------
+
+
+FORMULA_SPEC = {
+    "name": "formulademo",
+    "predictors": [
+        {"name": "x1", "min": 0.0, "max": 10.0},
+        {"name": "x2", "min": 0.0, "max": 5.0},
+    ],
+    "responses": [
+        {"name": "cost", "direction": "minimize", "formula": "2*x1 + 3*x2"},
+        {"name": "y", "direction": "maximize"},
+    ],
+}
+
+
+def _responses_table(at: AppTest) -> pd.DataFrame:
+    """The Overview responses table (identified by its 'direction' column)."""
+    tables = [e.value for e in at.dataframe]
+    return next(
+        t for t in tables
+        if isinstance(t, pd.DataFrame) and "direction" in getattr(t, "columns", [])
+    )
+
+
+def test_new_study_spec_help_documents_formula_key(home):
+    at = boot()
+    goto(at, "New study")
+    no_exception(at)
+    assert "formula" in widget_help(at)["new-study-spec"]
+
+
+def test_create_study_with_formula_response_via_ui(home):
+    at = boot()
+    goto(at, "New study")
+    at.get_by_key("new-study-name").set_value("formulademo")
+    at.get_by_key("new-study-spec").set_value(json.dumps(FORMULA_SPEC))
+    at.get_by_key("create-study").click()
+    at.run(timeout=300)
+    no_exception(at)
+    spec = store.load_spec("formulademo")
+    assert spec.response("cost").formula == "2*x1 + 3*x2"
+    assert spec.response("y").formula is None
+
+
+def test_create_study_rejects_invalid_formula_via_ui(home):
+    bad = json.loads(json.dumps(FORMULA_SPEC))
+    bad["responses"][0]["formula"] = "2*x1 +"  # syntax error
+    at = boot()
+    goto(at, "New study")
+    at.get_by_key("new-study-name").set_value("formulademo")
+    at.get_by_key("new-study-spec").set_value(json.dumps(bad))
+    at.get_by_key("create-study").click()
+    at.run(timeout=300)
+    no_exception(at)  # the app surfaces the error, it does not crash
+    assert len(at.error) >= 1
+    assert store.list_studies() == []
+
+
+def test_overview_shows_formula_responses(home):
+    store.create_study("formulademo", spec_from_dict(FORMULA_SPEC))
+    at = boot()
+    select_study(at, "formulademo")
+    goto(at, "Overview")
+    no_exception(at)
+    table = _responses_table(at)
+    by_name = table.set_index("name")
+    assert by_name.loc["cost", "formula"] == "2*x1 + 3*x2"
+    assert str(by_name.loc["y", "formula"]) in ("", "nan", "None")
+
+
+def test_request_page_shows_formula_posture(home):
+    store.create_study("formulademo", spec_from_dict(FORMULA_SPEC))
+    at = boot()
+    select_study(at, "formulademo")
+    goto(at, "Request candidates")
+    no_exception(at)
+    text = all_text(at)
+    assert "Formula responses" in text
+    assert "cost" in text
+
+
+def test_ingest_help_mentions_formula_recompute(home):
+    make_study()
+    at = boot()
+    goto(at, "Ingest results")
+    no_exception(at)
+    assert "formula" in widget_help(at)["ingest-csv"].lower()
+
+
+def test_workflow_splash_mentions_formula_responses(home):
+    at = boot()
+    goto(at, "Workflow")
+    no_exception(at)
+    # NB: assert on the phrase, not the bare word — the app name "FormuLab"
+    # contains "formula" as a substring and would make the check vacuous.
+    assert "formula response" in all_text(at).lower()
