@@ -199,6 +199,15 @@ class StudySpec:
                 f"sparsity budget must be >= 1 (None for no budget), got {self.sparsity_budget}"
             )
 
+        if self.effective_cardinality_groups:
+            from formulab.cardinality import cardinality_feasible
+
+            if not cardinality_feasible(self):
+                raise ValueError(
+                    "cardinality constraints are jointly infeasible: no active-set "
+                    "assignment satisfies all groups (check overlapping min/max bounds)"
+                )
+
     @property
     def predictor_names(self) -> list[str]:
         return [p.name for p in self.predictors]

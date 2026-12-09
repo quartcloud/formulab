@@ -177,3 +177,54 @@ def test_effective_groups_concatenate_user_groups_and_budget():
     assert eff[0].name == "g"
     assert eff[1].max_active == 2
     assert set(eff[1].members) == {"a", "b", "c"}
+
+# --- joint feasibility (conflicting groups rejected at spec validation) -------
+
+
+def test_jointly_infeasible_groups_rejected_at_construction():
+    # each "exactly 1" group is individually feasible; together they force
+    # 2*(a+b+c) = 3, which has no 0/1 solution
+    g1 = CardinalityGroup(name="g1", members=("a", "b"), min_active=1, max_active=1)
+    g2 = CardinalityGroup(name="g2", members=("b", "c"), min_active=1, max_active=1)
+    g3 = CardinalityGroup(name="g3", members=("a", "c"), min_active=1, max_active=1)
+    with pytest.raises(ValueError, match="infeasible"):
+        _spec([_p("a"), _p("b"), _p("c")], groups=[g1, g2, g3])
+
+
+def test_feasible_multiple_groups_accepted():
+    g1 = CardinalityGroup(name="expensive", members=("a", "b", "c"), max_active=1)
+    g2 = CardinalityGroup(name="solvents", members=("a", "b"), min_active=1, max_active=1)
+    spec = _spec([_p("a"), _p("b"), _p("c")], groups=[g1, g2])
+    assert len(spec.effective_cardinality_groups) == 2
+
+
+def test_budget_conflicting_with_group_rejected():
+    # budget 1 + "exactly 3 of {a,b,c}" cannot both hold
+    g = CardinalityGroup(name="g", members=("a", "b", "c"), min_active=3, max_active=3)
+    with pytest.raises(ValueError, match="infeasible"):
+        _spec([_p("a"), _p("b"), _p("c")], groups=[g], budget=1)
+
+
+def test_single_level_categorical_cannot_satisfy_min_active():
+    # a single-level categorical is always parked -> can never count as active
+    cat = CategoricalSpec(name="c1", levels=("only",))
+    g = CardinalityGroup(name="g", members=("c1", "b"), min_active=2, max_active=2)
+    with pytest.raises(ValueError, match="infeasible"):
+        _spec([cat, _p("b")], groups=[g])
+
+
+def test_max_zero_group_parks_members_and_stays_feasible():
+    # "at most 0 of {a,b}" forces both parked; "exactly 1 of {a,b,c}" then
+    # requires c active — jointly feasible
+    g1 = CardinalityGroup(name="g1", members=("a", "b"), max_active=0)
+    g2 = CardinalityGroup(name="g2", members=("a", "b", "c"), min_active=1, max_active=1)
+    spec = _spec([_p("a"), _p("b"), _p("c")], groups=[g1, g2])
+    assert len(spec.effective_cardinality_groups) == 2
+
+
+def test_overlapping_groups_with_shared_predictor_feasible():
+    # predictor 'a' belongs to both groups; activating it counts toward each
+    g1 = CardinalityGroup(name="g1", members=("a", "b"), max_active=1)
+    g2 = CardinalityGroup(name="g2", members=("a", "c"), max_active=1)
+    spec = _spec([_p("a"), _p("b"), _p("c")], groups=[g1, g2])
+    assert len(spec.effective_cardinality_groups) == 2
