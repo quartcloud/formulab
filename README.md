@@ -50,9 +50,9 @@ Stage by stage (module links point at the implementation):
 
 | Stage | What happens | Where |
 |-------|--------------|-------|
-| 1. Spec | Study definition: continuous/categorical predictors, responses (maximize/minimize/target, optimize vs monitor roles, weights), sum-group caps | [`spec.py`](src/formulab/spec.py) |
+| 1. Spec | Study definition: continuous/categorical predictors, responses (maximize/minimize/target, optimize vs monitor roles, weights, optional computed `formula`), sum-group caps | [`spec.py`](src/formulab/spec.py) |
 | 2. Encode | Deterministic numeric layout: continuous passthrough, one-hot for unordered categoricals, ordinal column for ordered ones | [`encoding.py`](src/formulab/encoding.py) |
-| 3. Surrogates | One GP per response (Matérn-5/2, ARD length scales, standardized inputs/targets); opt-in kernel ensemble and RF second opinion | [`model.py`](src/formulab/model.py) |
+| 3. Surrogates | One GP per response (Matérn-5/2, ARD length scales, standardized inputs/targets); opt-in kernel ensemble and RF second opinion; formula responses bypass fitting entirely (exact, std ≡ 0) | [`model.py`](src/formulab/model.py), [`formula.py`](src/formulab/formula.py) |
 | 4. Candidates | Feasible pool (uniform or Sobol) → optional lab-increment rounding + sum-group repair → hard constraint filter → distance filter → acquisition picks → optional L-BFGS-B polish | [`candidates.py`](src/formulab/candidates.py), [`acquisition.py`](src/formulab/acquisition.py), [`refine.py`](src/formulab/refine.py), [`constraints.py`](src/formulab/constraints.py) |
 | 5. Persistence | Append-only run log (last-wins effective view), immutable iteration audit, warm-start GP thetas across rounds | [`store.py`](src/formulab/store.py), [`cli.py`](src/formulab/cli.py) |
 | 6. Convergence | Stability flag: best-observed vector unchanged for 3 consecutive transitions | [`convergence.py`](src/formulab/convergence.py) |
@@ -114,8 +114,14 @@ python -m formulab study list
 Input formats:
 
 - `study.json`: `{"name": ..., "predictors": [{"name", "min", "max"} | {"name", "levels", "ordered"?}],
-  "responses": [{"name", "direction"?, "role"?, "weight"?, "target"?, "band"?}],
+  "responses": [{"name", "direction"?, "role"?, "weight"?, "target"?, "band"?, "formula"?}],
   "sum_groups": [{"name", "members", "cap"}]?}`
+- **Formula responses:** a response with a `"formula"` key (e.g. `"2*x1 + 3*x2"`) is computed
+  exactly from continuous predictor values at ingest and at candidate evaluation — no GP, no
+  uncertainty (std ≡ 0), and it enters acquisition as an exact direction. Whitelisted syntax:
+  arithmetic operators, `sin/cos/tan/exp/log/sqrt/abs/min/max/pow`, constants `pi`/`e`, inline
+  numeric literals, predictor names as variables. Continuous predictors only in v1; categorical
+  references are rejected at spec validation.
 - `runs.csv`: columns `run_id,<predictors...>,<responses...>` — missing response cells
   are allowed (failed runs); every run is validated against the spec at ingest.
 
@@ -164,7 +170,7 @@ formulab/
 │   ├── specs/                 # 23 study-spec JSONs (one per public benchmark dataset)
 │   ├── data/normalized/       # 23 normalized benchmark CSVs (committed for reproducibility)
 │   └── results/               # committed result CSVs + run logs (grid verdicts)
-├── tests/                     # pytest suite — 239 tests, TDD (tests first, always)
+├── tests/                     # pytest suite — 381 tests, TDD (tests first, always)
 ├── docs/
 │   ├── algorithm.md            # full algorithm reference: pipeline, diagrams, math
 │   └── plans/                 # milestone records and acceptance verdicts
@@ -204,7 +210,7 @@ degeneracy near zero optima) are documented in
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                    # 239 tests
+pytest                    # 381 tests
 ruff check src tests benchmarks
 ```
 

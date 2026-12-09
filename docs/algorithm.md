@@ -50,7 +50,8 @@ The spec is the single source of truth for what a study is:
   categorical (`CategoricalSpec`: explicit `levels`, optional `ordered` flag).
 - **Responses** (`ResponseSpec`) — `direction` ∈ {maximize, minimize, target},
   `role` ∈ {optimize, monitor}, importance `weight`, optional `target`/`band`
-  for target-direction responses. Monitor responses are fit and reported
+  for target-direction responses, optional **`formula`** for computed
+  (deterministic) responses. Monitor responses are fit and reported
   (interaction tracking) but **excluded from acquisition**.
 - **Sum groups** (`SumGroup`) — named groups of *continuous* predictors whose
   values must sum to at most `cap` (e.g., formula components capped at
@@ -86,7 +87,9 @@ One surrogate per response, fitted on standardized inputs/targets:
 
 ```mermaid
 flowchart TD
-    Q{"--model flag"} -->|gp, default| GP["ResponseModel: GP per response"]
+    QRY{"response has a formula?"} -->|yes, any --model| FM["FormulaModel: exact evaluation, std ≡ 0 (no fitting)"]
+    QRY -->|no| Q{"--model flag"}
+    Q -->|gp, default| GP["ResponseModel: GP per response"]
     Q -->|ensemble| ENS["EnsembleModel: 3 kernel families"]
     Q -->|ensemble+rf| ENSRF["EnsembleModel + RF second opinion"]
     GP --> K["kernel: ConstantKernel * Matern(nu=2.5) + WhiteKernel, ARD length scales"]
@@ -109,6 +112,21 @@ flowchart TD
   where the true surface is hard.
 - **`RFModel` (opt-in `ensemble+rf`).** Random forest; uncertainty is the
   per-tree prediction variance — a *proxy*, not a calibrated posterior.
+- **`FormulaModel` (computed/formula responses).** A response carrying a
+  `formula` never goes through GP/ensemble fitting, whatever `--model` says:
+  the expression is compiled once by the AST-whitelist evaluator
+  ([`formula.py`](../src/formulab/formula.py) — arithmetic operators,
+  sin/cos/tan/exp/log/sqrt/abs/min/max/pow, constants pi/e, inline numeric
+  literals, predictor names as variables; anything else is rejected at compile
+  time) and evaluated **exactly** on every query. Predictive std is identically
+  zero; the acquisition layers already guard degenerate ranges (std clamps,
+  flat-range desirability fallback), so formula responses enter acquisition as
+  an exact direction without destabilizing the other responses. Formula values
+  are also computed at **ingest** on every write path (`dataset.enrich_run`:
+  supplied formula cells are overwritten with the exact computed value; pending
+  proposal runs pass through untouched so they never leak into training data).
+  Continuous predictors only in v1 — categorical references are rejected at spec
+  validation.
 - **Warm-start.** `ResponseModel(theta0=)` seeds the kernel's initial theta
   from a previous iteration's fitted hyperparameters (length-guarded; wrong
   length or non-finite falls back silently to cold fit). `.theta` exposes the
