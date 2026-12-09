@@ -8,11 +8,12 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy.stats import norm, qmc
 
+from formulab.cardinality import sample_active_sets
 from formulab.constraints import ConstraintProfile
 from formulab.dataset import Dataset
 from formulab.encoding import Encoding
 from formulab.model import SurrogateModel
-from formulab.spec import PredictorSpec, StudySpec
+from formulab.spec import CardinalityGroup, CategoricalSpec, PredictorSpec, StudySpec
 
 
 @dataclass(frozen=True)
@@ -32,7 +33,11 @@ def expected_improvement(mean: np.ndarray, std: np.ndarray, f_best: float) -> np
 
 
 def sample_feasible_points(
-    spec: StudySpec, n: int, seed: int, method: str = "uniform"
+    spec: StudySpec,
+    n: int,
+    seed: int,
+    method: str = "uniform",
+    groups: tuple[CardinalityGroup, ...] | None = None,
 ) -> list[dict[str, float | str]]:
     """Sample ``n`` feasible rows as dicts.
 
@@ -45,11 +50,22 @@ def sample_feasible_points(
     a scrambled Sobol sequence (low-discrepancy coverage of the box); sum groups
     keep the Dirichlet rejection path and categorical levels are assigned
     round-robin (exactly balanced coverage). Deterministic per seed.
+
+    ``groups`` selects the cardinality groups enforced on the pool: ``None``
+    (default) enforces ``spec.effective_cardinality_groups`` (the user groups
+    plus the implicit sparsity-budget group); an explicit tuple enforces exactly
+    those groups instead (``()`` disables enforcement entirely). Active-set
+    masks come from :func:`sample_active_sets`; inactive continuous predictors
+    are parked at their off-value and inactive categorical predictors at their
+    off level.
     """
+    if method not in ("uniform", "sobol"):
+        raise ValueError(f"unknown sampling method {method!r} (expected 'uniform' or 'sobol')")
+    eff = tuple(spec.effective_cardinality_groups) if groups is None else tuple(groups)
+    if eff:
+        return _sample_cardinality_constrained(spec, n, seed, method, eff)
     if method == "sobol":
         return _sample_sobol(spec, n, seed)
-    if method != "uniform":
-        raise ValueError(f"unknown sampling method {method!r} (expected 'uniform' or 'sobol')")
     cont = spec.continuous_names
     idx = {name: i for i, name in enumerate(cont)}
     lo = np.array([spec.predictor(nm).min for nm in cont])
@@ -152,6 +168,129 @@ def _sample_sobol(spec: StudySpec, n: int, seed: int) -> list[dict[str, float | 
         p.update(group_vals[i])
         for name, levels in cats:
             p[name] = str(levels[i % len(levels)])
+        pts.append(p)
+    return pts
+
+
+def _sample_cardinality_constrained(
+    spec: StudySpec,
+    n: int,
+    seed: int,
+    method: str,
+    groups: tuple[CardinalityGroup, ...],
+) -> list[dict[str, float | str]]:
+    """Pool rows whose active sets satisfy the given cardinality groups.
+
+    Each row's active-set mask comes from :func:`sample_active_sets`. Inactive
+    continuous predictors are parked at their off-value (default: min) and
+    inactive categorical predictors at their off level (default: first level).
+    Active free continuous predictors draw uniformly (``method="uniform"``) or
+    from a scrambled Sobol sequence (``method="sobol"``); active categorical
+    predictors draw from their non-off levels (round-robin under sobol). Active
+    sum-group members follow the same Dirichlet rejection path as the
+    unconstrained sampler; parked members sit at their off-values.
+    """
+    if n <= 0:
+        return []
+    pnames = list(spec.predictor_names)
+    idx = {nm: i for i, nm in enumerate(pnames)}
+    d = len(pnames)
+    rng = np.random.default_rng(seed)
+    forced_zero = frozenset(
+        i
+        for i, p in enumerate(spec.predictors)
+        if isinstance(p, CategoricalSpec) and len(p.levels) == 1
+    )
+    gidx = [(tuple(idx[m] for m in g.members), g.min_active, g.max_active) for g in groups]
+    z_list = sample_active_sets(gidx, d, rng, n, forced_zero)
+
+    # Per-coordinate metadata: bounds, off-values, non-off categorical levels.
+    lo = np.zeros(d)
+    hi = np.zeros(d)
+    off_cont: dict[str, float] = {}
+    off_level: dict[str, str] = {}
+    non_off: dict[str, tuple[str, ...]] = {}
+    is_cat = [False] * d
+    for jj, nm in enumerate(pnames):
+        ps = spec.predictor(nm)
+        if isinstance(ps, CategoricalSpec):
+            is_cat[jj] = True
+            off = ps.off_value if ps.off_value is not None else ps.levels[0]
+            off_level[nm] = off
+            non_off[nm] = tuple(l for l in ps.levels if l != off)
+        else:
+            off_cont[nm] = ps.off_value if ps.off_value is not None else ps.min
+            lo[jj] = ps.min
+            hi[jj] = ps.max
+
+    # Free continuous coords (not in a sum group) carry the Sobol columns when
+    # method="sobol"; sum-group members keep the Dirichlet rejection path.
+    grouped = [False] * d
+    for g in spec.sum_groups:
+        for m in g.members:
+            grouped[idx[m]] = True
+    free_coords = [jj for jj in range(d) if not is_cat[jj] and not grouped[jj]]
+    U = None
+    if method == "sobol" and free_coords:
+        k = 0
+        while (1 << k) < n:
+            k += 1
+        U = qmc.Sobol(len(free_coords), scramble=True, seed=seed).random_base2(k)[:n]
+
+    # Sum-group bound arrays aligned to member order.
+    sg = []
+    for g in spec.sum_groups:
+        g_idx = [idx[m] for m in g.members]
+        sg.append((g, g_idx, np.array([lo[j] for j in g_idx]), np.array([hi[j] for j in g_idx])))
+
+    pts: list[dict[str, float | str]] = []
+    for i in range(n):
+        z = z_list[i]
+        p: dict[str, float | str] = {}
+        for fi, jj in enumerate(free_coords):
+            nm = pnames[jj]
+            if z[jj]:
+                if U is not None:
+                    p[nm] = float(lo[jj] + U[i, fi] * (hi[jj] - lo[jj]))
+                else:
+                    p[nm] = float(rng.uniform(lo[jj], hi[jj]))
+            else:
+                p[nm] = float(off_cont[nm])
+        for g, g_idx, glo, ghi in sg:
+            active = [t for t in range(len(g_idx)) if z[g_idx[t]]]
+            if not active:
+                for j in g_idx:
+                    p[pnames[j]] = float(off_cont[pnames[j]])
+                continue
+            vals = None
+            for _ in range(200):
+                total = rng.uniform(0.0, g.cap)
+                props = rng.dirichlet(np.ones(len(active)))
+                cand = total * props
+                if all(glo[t2] - 1e-9 <= cand[t2] <= ghi[t2] + 1e-9 for t2 in range(len(active))):
+                    vals = cand
+                    break
+            if vals is None:
+                raise RuntimeError(
+                    f"could not sample sum group {g.name!r} within predictor bounds"
+                )
+            for t2, t in enumerate(active):
+                p[pnames[g_idx[t]]] = float(vals[t2])
+            for t, j in enumerate(g_idx):
+                if not z[j]:
+                    p[pnames[j]] = float(off_cont[pnames[j]])
+        for jj in range(d):
+            if not is_cat[jj]:
+                continue
+            nm = pnames[jj]
+            if z[jj]:
+                no = non_off[nm]
+                if method == "sobol":
+                    p[nm] = str(no[i % len(no)])
+                else:
+                    p[nm] = str(rng.choice(no))
+            else:
+                p[nm] = str(off_level[nm])
         pts.append(p)
     return pts
 
