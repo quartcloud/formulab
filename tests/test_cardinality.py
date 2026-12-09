@@ -513,3 +513,42 @@ def test_sample_feasible_points_raises_when_parked_off_values_exceed_cap():
     spec = _sum_spec([_p("a", 5.0, 10.0), _p("b", 5.0, 10.0)], 8.0, (g,))
     with pytest.raises(RuntimeError, match="sum group"):
         sample_feasible_points(spec, 10, seed=0)
+
+
+# --- row-level cardinality check (rounding filter) ---------------------------
+
+
+def test_row_cardinality_ok_respects_max_active():
+    from formulab.cardinality import row_cardinality_ok
+
+    g = CardinalityGroup(name="g", members=("a", "b"), max_active=1)
+    spec = _spec([_p("a"), _p("b")], groups=(g,))
+    assert row_cardinality_ok(spec, {"a": 3.0, "b": 0.0}, (g,)) is True
+    assert row_cardinality_ok(spec, {"a": 3.0, "b": 7.0}, (g,)) is False
+
+
+def test_row_cardinality_ok_respects_min_active():
+    from formulab.cardinality import row_cardinality_ok
+
+    g = CardinalityGroup(name="g", members=("a", "b"), min_active=2)
+    spec = _spec([_p("a"), _p("b")], groups=(g,))
+    assert row_cardinality_ok(spec, {"a": 3.0, "b": 7.0}, (g,)) is True
+    assert row_cardinality_ok(spec, {"a": 3.0, "b": 0.0}, (g,)) is False
+
+
+def test_row_cardinality_ok_counts_categorical_members():
+    from formulab.cardinality import row_cardinality_ok
+
+    g = CardinalityGroup(name="g", members=("a", "s"), max_active=1)
+    spec = _spec([_p("a"), _c("s", ("A", "B"))], groups=(g,))
+    # s sits at its off level (first level "A") -> inactive; at "B" -> active
+    assert row_cardinality_ok(spec, {"a": 3.0, "s": "A"}, (g,)) is True
+    assert row_cardinality_ok(spec, {"a": 3.0, "s": "B"}, (g,)) is False
+    assert row_cardinality_ok(spec, {"a": 0.0, "s": "B"}, (g,)) is True
+
+
+def test_row_cardinality_ok_no_groups_always_ok():
+    from formulab.cardinality import row_cardinality_ok
+
+    spec = _spec([_p("a"), _p("b")])
+    assert row_cardinality_ok(spec, {"a": 3.0, "b": 7.0}, ()) is True

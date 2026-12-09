@@ -1,12 +1,20 @@
 """Tests for lab rounding: practical increments + post-rounding re-evaluation."""
 
 import numpy as np
+import pytest
 
 from formulab.candidates import generate_candidates, round_to_increments
 from formulab.dataset import Dataset, Run
 from formulab.encoding import Encoding
 from formulab.model import fit_response_models
-from formulab.spec import CategoricalSpec, PredictorSpec, ResponseSpec, StudySpec, SumGroup
+from formulab.spec import (
+    CardinalityGroup,
+    CategoricalSpec,
+    PredictorSpec,
+    ResponseSpec,
+    StudySpec,
+    SumGroup,
+)
 
 
 def _study():
@@ -90,3 +98,26 @@ def test_no_rounding_keeps_raw_values():
     for c in cands:
         assert 0.0 <= c.values["a"] <= 8.0
         assert c.values["a"] + c.values["b"] <= 9.0 + 1e-9
+
+
+def test_rounding_filter_drops_rows_violating_cardinality():
+    # off_value 5.0 lies off the 0.3 grid, so every parked member snaps to 5.1
+    # and becomes active: every pool row violates max_active=1, and the
+    # rounding filter must drop them all (the too-few-points guard then raises)
+    spec = StudySpec(
+        name="rf",
+        predictors=(
+            PredictorSpec(name="a", min=0.0, max=10.0, off_value=5.0),
+            PredictorSpec(name="b", min=0.0, max=10.0, off_value=5.0),
+        ),
+        responses=(ResponseSpec(name="y"),),
+        cardinality_groups=(CardinalityGroup(name="g", members=("a", "b"), max_active=1),),
+    )
+    ds = Dataset(spec)
+    for i in range(6):
+        ds.add_run(Run(f"r{i:02d}", {"a": float(i), "b": float(2 + (i % 3))}, {"y": float(i)}))
+    enc = Encoding(spec)
+    X = enc.encode_batch([r.values for r in ds.runs])
+    models = fit_response_models({"y": (X, np.array([r.responses["y"] for r in ds.runs]))})
+    with pytest.raises(ValueError, match="rounding increments"):
+        generate_candidates(spec, ds, models, n=3, seed=7, rounding_increments={"a": 0.3, "b": 0.3})
