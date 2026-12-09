@@ -610,3 +610,19 @@ def test_sparsity_explore_false_still_enforces_user_groups():
     # user-defined groups are hard constraints on every pick; sparsity_explore
     # relaxes only the implicit budget.
     assert all(_active_count(spec, c.values) <= 1 for c in explore)
+
+
+def test_unconstrained_spec_sparsity_explore_flag_is_noop():
+    # Equivalence: with no budget the two-pool branch is inert — the flag
+    # must not change any candidate. (Bit-identity with the pre-feature
+    # generate_candidates was verified against 2f0a25d: 0 mismatches.)
+    spec_f, ds, models = _sparse_study(explore=False)
+    spec_t = _spec([_p("a"), _p("b")], explore=True)
+    ca = generate_candidates(spec_f, ds, models, n=2, n_explore=3, seed=0)
+    cb = generate_candidates(spec_t, ds, models, n=2, n_explore=3, seed=0)
+    assert len(ca) == len(cb)
+    for x, z in zip(ca, cb):
+        assert x.run_id == z.run_id
+        assert x.kind == z.kind
+        assert x.values == z.values
+        assert x.score == z.score
