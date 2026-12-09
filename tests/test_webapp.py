@@ -457,6 +457,7 @@ def test_new_study_page_sparsity_controls_inject_into_spec(home):
     at.get_by_key("new-study-name").set_value("demo")
     at.get_by_key("new-study-spec").set_value(json.dumps(SPEC))
     at.get_by_key("new-study-sparsity-on").set_value(True)
+    at.run(timeout=300)  # checkbox checked -> budget input enables
     at.get_by_key("new-study-sparsity-budget").set_value(1)
     at.get_by_key("new-study-card-groups").set_value(GROUPS_JSON)
     at.get_by_key("create-study").click()
@@ -471,12 +472,15 @@ def test_new_study_page_sparsity_controls_inject_into_spec(home):
 
 
 def test_request_page_sparsity_override_flows_to_candidates(home):
+    # Spec has NO budget, but observed rows are sparse (1 active predictor), so
+    # they satisfy the budget=1 override the gate enforces during generation.
     make_study()
-    seed_runs()
+    _seed_sparse_runs("demo")
     at = boot()
     select_study(at, "demo")
     goto(at, "Request candidates")
     at.get_by_key("req-sparsity-override").set_value(True)
+    at.run(timeout=300)  # checkbox checked -> override input enables
     at.get_by_key("req-sparsity-budget").set_value(1)
     at.get_by_key("req-n").set_value(2)
     at.get_by_key("req-generate").click()
@@ -516,4 +520,4 @@ def test_overview_shows_sparsity_posture(home):
     no_exception(at)
     text = all_text(at).lower()
     assert "budget" in text
-    assert "explore" in text
+    assert "exploratory" in text

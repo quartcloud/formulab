@@ -37,8 +37,17 @@ HELP_SPEC = (
     '{"name": str, "levels": [str, ...], "ordered"?: bool}], '
     '"responses": [{"name": str, "direction"?: "maximize"|"minimize"|"target", '
     '"role"?: "optimize"|"monitor", "weight"?: float, "target"?: float, "band"?: float}], '
-    '"sum_groups"?: [{"name": str, "members": [str, ...], "cap": float}]. '
+    '"sum_groups"?: [{"name": str, "members": [str, ...], "cap": float}], '
+    '"sparsity_budget"?: int, "sparsity_explore"?: bool, '
+    '"cardinality_groups"?: [{"name": str, "members": [str, ...], "min_active"?: int, "max_active"?: int}]. '
     "Continuous predictors need min/max; categorical need levels; responses need a name."
+)
+HELP_CARD_GROUPS = (
+    'Cardinality groups JSON: [{"name": str, "members": [str, ...], '
+    '"min_active"?: int, "max_active"?: int}] — each group bounds how many of its '
+    "member predictors may be active (≠ their off-value): max_active = at most N, "
+    "min_active = at least N, both set = exactly N. Groups combine conjunctively "
+    "with the sparsity budget; jointly-infeasible combinations are rejected."
 )
 HELP_SEED_CSV = (
     "Seed CSV: one row per run. Must contain every predictor column from the study spec; "
@@ -165,12 +174,41 @@ def _page_new_study() -> None:
     if uploaded is not None:
         spec_text = uploaded.getvalue().decode("utf-8")
 
+    st.subheader("Sparsity & cardinality (optional)")
+    sparsity_on = st.checkbox(
+        "Limit active predictors per proposal (sparsity budget)",
+        value=False,
+        key="new-study-sparsity-on",
+        help="At most N predictors may be active (≠ their off-value) in every proposed "
+        "point. Off-values default to the predictor minimum / first categorical level.",
+    )
+    sparsity_budget = st.number_input(
+        "Sparsity budget (max active predictors)",
+        min_value=1,
+        value=1,
+        key="new-study-sparsity-budget",
+        disabled=not sparsity_on,
+        help="At most N active predictors per proposed point. Enable the checkbox above.",
+    )
+    card_groups_text = st.text_area(
+        "Cardinality groups JSON (optional)",
+        value="",
+        key="new-study-card-groups",
+        height=96,
+        help=HELP_CARD_GROUPS,
+    )
+
     if st.button("Create study", key="create-study", type="primary"):
         if not name.strip():
             st.error("Study name is required.")
             return
         try:
-            spec = spec_from_dict(json.loads(spec_text))
+            spec_dict = json.loads(spec_text)
+            if sparsity_on:
+                spec_dict["sparsity_budget"] = int(sparsity_budget)
+            if card_groups_text.strip():
+                spec_dict["cardinality_groups"] = json.loads(card_groups_text)
+            spec = spec_from_dict(spec_dict)
             path = store.create_study(name.strip(), spec)
         except (ValueError, KeyError, TypeError) as exc:
             st.error(f"Could not create study: {exc}")
@@ -218,6 +256,7 @@ def _page_overview(summary) -> None:
             ]
         )
     )
+    st.caption(_sparsity_posture(spec))
 
     iters = store.iterations(name)
     st.subheader("Convergence")
@@ -339,6 +378,32 @@ def _page_request(summary) -> None:
         disabled=disabled,
         help=HELP_ROUNDING,
     )
+    st.caption(_sparsity_posture(spec))
+    sparsity_override = st.checkbox(
+        "Override sparsity budget for this batch",
+        value=False,
+        key="req-sparsity-override",
+        disabled=disabled,
+        help="Limit active predictors per proposed point in this batch only — the study "
+        "spec is unchanged.",
+    )
+    sparsity_budget_override = st.number_input(
+        "Sparsity budget (override)",
+        min_value=1,
+        value=1,
+        key="req-sparsity-budget",
+        disabled=disabled or not sparsity_override,
+        help="At most N active predictors per proposed point in this batch.",
+    )
+    explore_choice = st.selectbox(
+        "Exploratory sparsity",
+        ["(inherit from study)", "Follow budget", "Dense explore"],
+        key="req-sparsity-explore",
+        disabled=disabled,
+        help="(inherit) uses the study's sparsity_explore setting. Follow budget: "
+        "exploratory picks honor the sparsity budget. Dense explore: exploratory picks "
+        "ignore the budget (cardinality groups are still enforced).",
+    )
     no_warm = st.checkbox(
         "Cold start (ignore warm-start theta)",
         value=False,
@@ -348,7 +413,11 @@ def _page_request(summary) -> None:
     )
 
     if st.button("Generate batch", key="req-generate", type="primary", disabled=disabled):
-        _generate(name, n, seed, n_explore, model, target, weights, constraints, rounding, no_warm)
+        _generate(
+            name, n, seed, n_explore, model, target, weights, constraints, rounding, no_warm,
+            sparsity_budget=int(sparsity_budget_override) if sparsity_override else None,
+            sparsity_explore={"(inherit from study)": None, "Follow budget": True, "Dense explore": False}[explore_choice],
+        )
 
     batch = st.session_state.get("batch")
     if batch and batch["name"] == name:
@@ -363,8 +432,17 @@ def _page_request(summary) -> None:
         )
 
 
+def _sparsity_posture(spec) -> str:
+    """One-line human-readable summary of a study's sparsity settings."""
+    budget = spec.sparsity_budget if spec.sparsity_budget is not None else "none"
+    explore = "follows the budget" if spec.sparsity_explore else "dense"
+    groups = ", ".join(g.name for g in spec.cardinality_groups) or "none"
+    return f"Study sparsity: budget {budget} · exploratory picks: {explore} · groups: {groups}"
+
+
 def _generate(
-    name, n, seed, n_explore, model, target, weights, constraints, rounding, no_warm
+    name, n, seed, n_explore, model, target, weights, constraints, rounding, no_warm,
+    sparsity_budget=None, sparsity_explore=None,
 ) -> None:
     """Run the CLI's study optimize path and surface its results in the UI."""
     fd, out_path = tempfile.mkstemp(prefix="formulab_batch_", suffix=".csv")
@@ -379,8 +457,8 @@ def _generate(
         model=model,
         constraints=constraints or None,
         rounding=rounding or None,
-        sparsity_budget=None,
-        sparsity_explore=None,
+        sparsity_budget=sparsity_budget,
+        sparsity_explore=sparsity_explore,
         no_warm_start=no_warm,
         out=out_path,
     )
