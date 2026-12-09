@@ -47,16 +47,35 @@ RUNS_CSV = (
 
 PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Request candidates", "Ingest results"]
 
+SPARSE_SPEC = {
+    "name": "sparse_demo",
+    "predictors": [
+        {"name": "x1", "min": 0.0, "max": 10.0},
+        {"name": "x2", "min": 0.0, "max": 5.0},
+    ],
+    "responses": [{"name": "y", "direction": "maximize"}],
+    "sparsity_budget": 1,
+}
+
+GROUPS_JSON = '[{"name": "both", "members": ["x1", "x2"], "max_active": 1}]'
+
+
+def _active_counts(df: pd.DataFrame) -> pd.Series:
+    """Active predictors per row (off-value = min = 0.0 for x1/x2)."""
+    return (df["x1"] != 0.0).astype(int) + (df["x2"] != 0.0).astype(int)
+
 SEED_NO_RUNID_CSV = "x1,x2,y\n1.0,1.0,2.0\n2.0,2.0,3.5\n3.0,1.5,3.0\n"
 
 # input widgets that must carry a help tooltip (syntax/format guidance)
 HELPED_WIDGETS = {
-    "New study": ["new-study-name", "new-study-spec-file", "new-study-spec"],
+    "New study": ["new-study-name", "new-study-spec-file", "new-study-spec",
+                  "new-study-sparsity-on", "new-study-sparsity-budget", "new-study-card-groups"],
     "Seed data": ["seed-file", "seed-csv"],
     "Request candidates": [
         "req-n", "req-seed", "req-n-explore", "req-model",
         "req-target", "req-weights", "req-constraints", "req-rounding",
-        "req-no-warm-start",
+        "req-no-warm-start", "req-sparsity-override", "req-sparsity-budget",
+        "req-sparsity-explore",
     ],
     "Ingest results": ["ingest-file", "ingest-csv"],
 }
@@ -118,6 +137,28 @@ def seed_runs(name: str = "demo") -> None:
             Run(run_id="r5", values={"x1": 5.0, "x2": 2.5}, responses={"y": 4.5}),
             Run(run_id="r6", values={"x1": 6.0, "x2": 3.5}, responses={"y": 6.0}),
         ],
+    )
+
+
+def _seed_sparse_runs(name: str = "sparse_demo", n: int = 6) -> None:
+    """Observed runs that respect the study's sparsity budget (<= 1 active):
+    x1 varies, x2 parked at its off-value (0.0). The ingest gate rejects
+    dense observed rows under a budgeted spec, so seeding must comply."""
+    store.append_runs(
+        name,
+        [
+            Run(run_id=f"r{i}", values={"x1": 1.0 + i, "x2": 0.0}, responses={"y": 1.0 + i})
+            for i in range(n)
+        ],
+    )
+
+
+def _batch_df(at: AppTest) -> pd.DataFrame:
+    """The rendered candidate batch table (has a 'kind' column)."""
+    tables = [e.value for e in at.dataframe]
+    return next(
+        t for t in tables
+        if isinstance(t, pd.DataFrame) and "kind" in getattr(t, "columns", [])
     )
 
 
@@ -403,3 +444,76 @@ def test_every_input_widget_has_a_help_tooltip(home):
         for key in keys:
             assert key in help_map, f"{key} missing on page {page!r}"
             assert help_map[key].strip(), f"{key} on {page!r} has no help text"
+
+
+# --------------------------------------------------------------------------
+# sparsity & cardinality UI (phase 2)
+# --------------------------------------------------------------------------
+
+
+def test_new_study_page_sparsity_controls_inject_into_spec(home):
+    at = boot()
+    goto(at, "New study")
+    at.get_by_key("new-study-name").set_value("demo")
+    at.get_by_key("new-study-spec").set_value(json.dumps(SPEC))
+    at.get_by_key("new-study-sparsity-on").set_value(True)
+    at.get_by_key("new-study-sparsity-budget").set_value(1)
+    at.get_by_key("new-study-card-groups").set_value(GROUPS_JSON)
+    at.get_by_key("create-study").click()
+    at.run(timeout=300)
+    no_exception(at)
+    assert [s.name for s in store.list_studies()] == ["demo"]
+    spec = store.load_spec("demo")
+    assert spec.sparsity_budget == 1
+    assert len(spec.cardinality_groups) == 1
+    assert spec.cardinality_groups[0].name == "both"
+    assert spec.cardinality_groups[0].max_active == 1
+
+
+def test_request_page_sparsity_override_flows_to_candidates(home):
+    make_study()
+    seed_runs()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Request candidates")
+    at.get_by_key("req-sparsity-override").set_value(True)
+    at.get_by_key("req-sparsity-budget").set_value(1)
+    at.get_by_key("req-n").set_value(2)
+    at.get_by_key("req-generate").click()
+    at.run(timeout=300)
+    no_exception(at)
+    df = _batch_df(at)
+    assert len(df) == 2
+    assert _active_counts(df).max() <= 1
+
+
+def test_request_page_dense_explore_selectbox(home):
+    store.create_study("sparse_demo", spec_from_dict(SPARSE_SPEC))
+    _seed_sparse_runs("sparse_demo")
+    at = boot()
+    select_study(at, "sparse_demo")
+    goto(at, "Request candidates")
+    at.get_by_key("req-n-explore").set_value(2)
+    at.get_by_key("req-sparsity-explore").set_value("Dense explore")
+    at.get_by_key("req-generate").click()
+    at.run(timeout=300)
+    no_exception(at)
+    df = _batch_df(at)
+    explore = df[df["kind"] == "explore"]
+    assert len(explore) == 2
+    # dense explore opts out of the budget: both predictors can be active
+    assert _active_counts(explore).max() == 2
+    # the budget still binds the optimal picks
+    optimal = df[df["kind"] == "optimal"]
+    assert _active_counts(optimal).max() <= 1
+
+
+def test_overview_shows_sparsity_posture(home):
+    store.create_study("sparse_demo", spec_from_dict(SPARSE_SPEC))
+    at = boot()
+    select_study(at, "sparse_demo")
+    goto(at, "Overview")
+    no_exception(at)
+    text = all_text(at).lower()
+    assert "budget" in text
+    assert "explore" in text
