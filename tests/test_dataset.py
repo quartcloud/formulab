@@ -90,3 +90,50 @@ def test_training_frame_drops_rows_with_no_responses(spec):
     ds.add_run(failed)
     train = ds.training_frame()
     assert list(train.index) == ["r1"]
+
+
+def _card_spec(**kw):
+    predictors = (
+        PredictorSpec(name="a", min=0.0, max=10.0),
+        PredictorSpec(name="b", min=0.0, max=10.0),
+    )
+    return StudySpec(
+        name="s",
+        predictors=predictors,
+        responses=(ResponseSpec(name="y1"),),
+        **kw,
+    )
+
+
+def test_cardinality_violation_rejected():
+    from formulab.spec import CardinalityGroup
+
+    spec = _card_spec(cardinality_groups=(CardinalityGroup(name="g", members=("a", "b"), max_active=1),))
+    ds = Dataset(spec)
+    with pytest.raises(ValueError, match="cardinality"):
+        ds.add_run(_run("r1", 3.0, 4.0))  # both active -> exceeds max_active=1
+
+
+def test_cardinality_conforming_run_accepted():
+    from formulab.spec import CardinalityGroup
+
+    spec = _card_spec(cardinality_groups=(CardinalityGroup(name="g", members=("a", "b"), max_active=1),))
+    ds = Dataset(spec)
+    ds.add_run(_run("r1", 3.0, 0.0))  # b parked at off-value (min=0) -> one active
+    assert len(ds.runs) == 1
+
+
+def test_min_active_violation_rejected():
+    from formulab.spec import CardinalityGroup
+
+    spec = _card_spec(cardinality_groups=(CardinalityGroup(name="g", members=("a", "b"), min_active=2),))
+    ds = Dataset(spec)
+    with pytest.raises(ValueError, match="cardinality"):
+        ds.add_run(_run("r1", 3.0, 0.0))  # only one active -> below min_active=2
+
+
+def test_sparsity_budget_violation_rejected():
+    spec = _card_spec(sparsity_budget=1)
+    ds = Dataset(spec)
+    with pytest.raises(ValueError, match="cardinality"):
+        ds.add_run(_run("r1", 3.0, 4.0))  # two active > budget 1

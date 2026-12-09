@@ -115,7 +115,13 @@ def test_rounding_filter_drops_rows_violating_cardinality():
     )
     ds = Dataset(spec)
     for i in range(6):
-        ds.add_run(Run(f"r{i:02d}", {"a": float(i), "b": float(2 + (i % 3))}, {"y": float(i)}))
+        # observed runs must satisfy the ingest gate: with off_value=5.0 and
+        # max_active=1, each run keeps at most one predictor off the off-value
+        if i % 2 == 0:
+            vals: dict[str, float | str] = {"a": float(i), "b": 5.0}
+        else:
+            vals = {"a": 5.0, "b": float(i)}
+        ds.add_run(Run(f"r{i:02d}", vals, {"y": float(i)}))
     enc = Encoding(spec)
     X = enc.encode_batch([r.values for r in ds.runs])
     models = fit_response_models({"y": (X, np.array([r.responses["y"] for r in ds.runs]))})
