@@ -21,6 +21,8 @@ from formulab.encoding import Encoding
 from formulab.io import load_runs
 from formulab.model import (
     EnsembleModel,
+    FormulaModel,
+    SurrogateModel,
     fit_ensemble_response_models,
     fit_response_models,
 )
@@ -101,7 +103,17 @@ def _optimize_core(
     enc = Encoding(spec)
     train = ds.training_frame()
     data = {}
+    formula_models: dict[str, FormulaModel] = {}
     for rname in spec.response_names:
+        formula = spec.response(rname).formula
+        if formula is not None:
+            # Computed/deterministic response: exact by construction, so it
+            # never goes through GP/ensemble fitting — a FormulaModel is
+            # built directly from whatever rows have known predictor values.
+            rows = train.loc[:, spec.predictor_names].to_dict("records")
+            X = enc.encode_batch(rows)
+            formula_models[rname] = FormulaModel(rname, X, formula, enc.columns)
+            continue
         y = train[rname]
         keep = y.notna()
         rows = train.loc[keep, spec.predictor_names].to_dict("records")
@@ -121,6 +133,7 @@ def _optimize_core(
         models = fit_ensemble_response_models(data, n_jobs=-1, random_state=seed)
     else:  # ensemble+rf
         models = fit_ensemble_response_models(data, include_rf=True, n_jobs=-1, random_state=seed)
+    models: dict[str, SurrogateModel] = {**models, **formula_models}
 
     if weights is not None:
         known = set(spec.response_names)
