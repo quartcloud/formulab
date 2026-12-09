@@ -96,6 +96,35 @@ def test_load_spec_roundtrips_full_spec():
     assert store.load_spec("rt") == spec
 
 
+def test_append_runs_records_budget_violations_silently(tmp_path):
+    # Chris 2026-12-09: sparsity/cardinality are input constraints on the
+    # optimization and exploration — observed runs are never rejected for
+    # violating them, on any store write path.
+    spec = spec_from_dict(
+        {
+            "name": "sparse",
+            "predictors": [
+                {"name": "x", "min": 0.0, "max": 1.0},
+                {"name": "z", "min": 0.0, "max": 1.0},
+            ],
+            "responses": [{"name": "y"}],
+            "sparsity_budget": 1,
+        }
+    )
+    store.create_study("sparse", spec)
+    store.append_runs(
+        "sparse",
+        [
+            Run("r1", {"x": 0.5, "z": 0.5}, {"y": 1.0}),  # two active > budget 1
+            Run("r2", {"x": 0.5, "z": 0.0}, {"y": 1.0}),  # one active
+        ],
+    )
+    eff = {r.run_id: r for r in store.effective_runs("sparse")}
+    assert len(eff) == 2
+    train = store.training_runs("sparse")
+    assert len(train) == 2
+
+
 def test_load_spec_missing_study_raises():
     with pytest.raises(ValueError, match="not found"):
         store.load_spec("ghost")
