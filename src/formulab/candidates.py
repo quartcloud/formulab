@@ -237,11 +237,8 @@ def _sample_cardinality_constrained(
             k += 1
         U = qmc.Sobol(len(free_coords), scramble=True, seed=seed).random_base2(k)[:n]
 
-    # Sum-group bound arrays aligned to member order.
-    sg = []
-    for g in spec.sum_groups:
-        g_idx = [idx[m] for m in g.members]
-        sg.append((g, g_idx, np.array([lo[j] for j in g_idx]), np.array([hi[j] for j in g_idx])))
+    # Sum-group member coordinates (coordinate-indexed; bounds come from lo/hi).
+    sg = [(g, [idx[m] for m in g.members]) for g in spec.sum_groups]
 
     pts: list[dict[str, float | str]] = []
     for i in range(n):
@@ -256,29 +253,39 @@ def _sample_cardinality_constrained(
                     p[nm] = float(rng.uniform(lo[jj], hi[jj]))
             else:
                 p[nm] = float(off_cont[nm])
-        for g, g_idx, glo, ghi in sg:
-            active = [t for t in range(len(g_idx)) if z[g_idx[t]]]
+        for g, g_idx in sg:
+            active = [j for j in g_idx if z[j]]
+            inactive = [j for j in g_idx if not z[j]]
+            # Parked members consume their off-values from the cap, so active
+            # members split only the remaining room — never the full cap.
+            parked_off = sum(off_cont[pnames[j]] for j in inactive)
+            if parked_off > g.cap + 1e-9:
+                raise RuntimeError(
+                    f"sum group {g.name!r}: parked off-values sum to {parked_off}, "
+                    f"exceeding cap {g.cap} (cardinality constraints plus off-values "
+                    f"make this sum group infeasible)"
+                )
+            room = max(g.cap - parked_off, 0.0)
             if not active:
-                for j in g_idx:
+                for j in inactive:
                     p[pnames[j]] = float(off_cont[pnames[j]])
                 continue
             vals = None
             for _ in range(200):
-                total = rng.uniform(0.0, g.cap)
+                total = rng.uniform(0.0, room)
                 props = rng.dirichlet(np.ones(len(active)))
                 cand = total * props
-                if all(glo[t2] - 1e-9 <= cand[t2] <= ghi[t2] + 1e-9 for t2 in range(len(active))):
+                if all(lo[j] - 1e-9 <= c <= hi[j] + 1e-9 for j, c in zip(active, cand)):
                     vals = cand
                     break
             if vals is None:
                 raise RuntimeError(
                     f"could not sample sum group {g.name!r} within predictor bounds"
                 )
-            for t2, t in enumerate(active):
-                p[pnames[g_idx[t]]] = float(vals[t2])
-            for t, j in enumerate(g_idx):
-                if not z[j]:
-                    p[pnames[j]] = float(off_cont[pnames[j]])
+            for j, c in zip(active, vals):
+                p[pnames[j]] = float(c)
+            for j in inactive:
+                p[pnames[j]] = float(off_cont[pnames[j]])
         for jj in range(d):
             if not is_cat[jj]:
                 continue
