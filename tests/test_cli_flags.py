@@ -239,3 +239,45 @@ def test_sparsity_budget_zero_rejected(tmp_path):
                   "--n", "2", "--seed", "1", "--sparsity-budget", "0", "--out", str(out))
     assert r.returncode != 0
     assert "sparsity budget must be >= 1" in r.stderr
+
+
+def test_study_path_budget_dense_explore_appends_pending(tmp_path, monkeypatch):
+    """A budgeted study with dense explore picks (default sparsity_explore=False)
+    must not crash the study path: pending proposal rows are audit records,
+    not observations, so the cardinality gate exempts them."""
+    monkeypatch.setenv("FORMULAB_HOME", str(tmp_path / "home"))
+    spec = {"name": "s3",
+            "predictors": [{"name": "a", "min": 0.0, "max": 10.0},
+                           {"name": "b", "min": 0.0, "max": 10.0},
+                           {"name": "c", "min": 0.0, "max": 10.0}],
+            "responses": [{"name": "y"}],
+            "sparsity_budget": 1}
+    (tmp_path / "study.json").write_text(json.dumps(spec))
+    rng = np.random.default_rng(5)
+    rows = ["run_id,a,b,c,y"]
+    for i in range(24):
+        a = b = c = 0.0
+        if i % 3 == 0:
+            a = rng.uniform(1.0, 10.0)
+        elif i % 3 == 1:
+            b = rng.uniform(1.0, 10.0)
+        else:
+            c = rng.uniform(1.0, 10.0)
+        y = a + b + c + rng.normal(0.0, 0.1)
+        rows.append(f"r{i},{a:.6f},{b:.6f},{c:.6f},{y:.6f}")
+    (tmp_path / "runs.csv").write_text("\n".join(rows) + "\n")
+
+    r = _run_cli("study", "create", "s3", "--spec", str(tmp_path / "study.json"))
+    assert r.returncode == 0, r.stderr
+    r = _run_cli("results", "ingest", "s3", "--file", str(tmp_path / "runs.csv"))
+    assert r.returncode == 0, r.stderr
+    out = tmp_path / "c.csv"
+    r = _run_cli("optimize", "--study", "s3", "--n", "3", "--n-explore", "2",
+                  "--seed", "1", "--out", str(out))
+    assert r.returncode == 0, r.stderr
+    frame = pd.read_csv(out)
+    optimal = frame[frame["kind"] == "optimal"]
+    assert (_active_counts(optimal) <= 1).all()
+    # two-pool default: explore picks ignore the budget (dense)
+    explore = frame[frame["kind"] == "explore"]
+    assert (_active_counts(explore) == 3).all()
