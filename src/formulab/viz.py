@@ -269,7 +269,7 @@ def response_profile_figure(
         3 + n + n_detail_rows, 1 + m,
         height_ratios=[0.32, 0.26] + [1.0] * n + [0.26] + [1.25] * n_detail_rows,
         width_ratios=[2.1] + [1.0] * m,
-        hspace=0.42, wspace=0.10, left=0.015, right=0.995, top=0.955, bottom=0.035,
+        hspace=0.42, wspace=0.10, left=0.055, right=0.995, top=0.955, bottom=0.07,
     )
 
     def bare(ax):
@@ -376,8 +376,8 @@ def response_profile_figure(
                 ax.plot([mean], [0.74], marker="D", color="#C82423",
                         markersize=6.5, zorder=6)
                 ax.annotate("exact (formula)", xy=(mean, 0.74),
-                            xytext=(mean - (hi - lo) * 0.42, 0.92),
-                            fontsize=6.5, color="#C82423",
+                            xytext=(0.02, 0.50), textcoords=ax.transAxes,
+                            ha="left", fontsize=6.5, color="#C82423",
                             arrowprops={"arrowstyle": "->", "color": "#C82423", "lw": 0.8})
             else:
                 ax.errorbar([mean], [0.74], xerr=[[1.96 * std], [1.96 * std]],
@@ -393,9 +393,8 @@ def response_profile_figure(
         ax.tick_params(labelsize=6.5)
         ax.grid(axis="x", alpha=0.25)
 
-    fig.text(0.5, 0.008,
-             "cell encoding: blue boxplot = training distribution · red ● / ◆ = predicted "
-             "value · red —|— = 95% CI (formula responses are exact, no interval) · "
-             "green band = target range · ƒ = formula response",
-             ha="center", fontsize=9, style="italic", color="#555555")
+    fig.text(0.5, 0.012,
+             "cell encoding: blue box = training distribution · red ● / ◆ = predicted · "
+             "—|— = 95% CI (formula = exact, no interval) · green band = target · ƒ = formula",
+             ha="center", fontsize=8, style="italic", color="#555555")
     return fig
