@@ -345,6 +345,14 @@ def _cmd_optimize_study(args: argparse.Namespace) -> int:
         if all(hasattr(m, "theta") for m in models.values())
         else None
     )
+    # Model-performance visibility (M5): per-response CV R2 of the fitted
+    # surrogates. cv_report() is cached per model instance, so this is free
+    # even though the CLI also prints it later. NaN (fewer than 4 training
+    # rows) is stored as None for JSON cleanliness.
+    cv_map: dict[str, float | None] = {}
+    for _name, _m in models.items():
+        _r2 = _m.cv_report()["r2"]
+        cv_map[_name] = None if pd.isna(_r2) else float(_r2)
     store.append_iteration(
         name,
         {
@@ -366,6 +374,7 @@ def _cmd_optimize_study(args: argparse.Namespace) -> int:
             "seed": args.seed,
             "model": args.model,
             "theta": theta_map,
+            "cv_r2": cv_map,
             "n_runs": len(ds.training_frame()),
             "best_observed": best_obs,
             "predicted_improvement": pred_imp,
