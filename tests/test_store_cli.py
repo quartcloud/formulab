@@ -297,3 +297,94 @@ def test_optimize_study_cv_r2_none_below_four_runs(home, tmp_path):
     assert r.returncode == 0, r.stderr
     iters = _iterations(home)
     assert iters[0]["cv_r2"]["y"] is None
+
+
+# --------------------------------------------------------------------------- #
+# study export (NFR-3: no lock-in — full study export as CSV/JSON)
+# --------------------------------------------------------------------------- #
+
+
+def test_study_export_json_bundle_roundtrip(home, tmp_path):
+    """JSON export is the lossless archive: spec + effective runs + iterations."""
+    _run_cli("study", "create", "quad", "--spec", _spec_file(home), home=home)
+    _run_cli("results", "ingest", "quad", "--file", _initial_runs_csv(home), home=home)
+    _run_cli("optimize", "--study", "quad", "--n", "3", "--seed", "0",
+              "--out", home / "c1.csv", home=home)
+    out = home / "export.json"
+    r = _run_cli("study", "export", "quad", "--format", "json", "--out", out, home=home)
+    assert r.returncode == 0, r.stderr
+    bundle = json.loads(out.read_text())
+    assert bundle["study"] == "quad"
+    assert bundle["archived"] is False
+    assert bundle["spec"]["name"] == "quad"
+    assert len(bundle["runs"]) == 25
+    assert len(bundle["iterations"]) == 1
+    assert "cv_r2" in bundle["iterations"][0]
+    assert {run["run_id"] for run in bundle["runs"]} == {f"r{i:03d}" for i in range(25)}
+
+
+def test_study_export_csv_runs_table_roundtrip(home, tmp_path):
+    """CSV export is the flat runs table; it re-ingests into a fresh study."""
+    _run_cli("study", "create", "quad", "--spec", _spec_file(home), home=home)
+    _run_cli("results", "ingest", "quad", "--file", _initial_runs_csv(home), home=home)
+    out = home / "runs_export.csv"
+    r = _run_cli("study", "export", "quad", "--format", "csv", "--out", out, home=home)
+    assert r.returncode == 0, r.stderr
+    df = pd.read_csv(out)
+    assert list(df.columns) == ["run_id", "status", "x", "y"]
+    assert len(df) == 25
+    _run_cli("study", "create", "quad2", "--spec", _spec_file(home), home=home)
+    r = _run_cli("results", "ingest", "quad2", "--file", out, home=home)
+    assert r.returncode == 0, r.stderr
+    lines = (home / "studies" / "quad2" / "runs.jsonl").read_text().splitlines()
+    by_id = {json.loads(line)["run_id"]: json.loads(line) for line in lines}
+    assert len(by_id) == 25
+    for _, row in df.iterrows():
+        rec = by_id[str(row["run_id"])]
+        assert rec["values"]["x"] == pytest.approx(row["x"])
+        assert rec["responses"]["y"] == pytest.approx(row["y"])
+
+
+def test_study_export_archived_study_allowed(home, tmp_path):
+    """Export is read-only: archived studies export fine, flagged archived."""
+    _run_cli("study", "create", "quad", "--spec", _spec_file(home), home=home)
+    _run_cli("results", "ingest", "quad", "--file", _initial_runs_csv(home), home=home)
+    _run_cli("study", "archive", "quad", home=home)
+    out = home / "archived.json"
+    r = _run_cli("study", "export", "quad", "--format", "json", "--out", out, home=home)
+    assert r.returncode == 0, r.stderr
+    bundle = json.loads(out.read_text())
+    assert bundle["archived"] is True
+
+
+def test_study_export_missing_study_exit_1(home, tmp_path):
+    r = _run_cli("study", "export", "nope", "--format", "json",
+                  "--out", home / "x.json", home=home)
+    assert r.returncode == 1
+    assert "not found" in r.stderr
+
+
+def test_study_export_empty_study_has_header_only_csv(home, tmp_path):
+    _run_cli("study", "create", "quad", "--spec", _spec_file(home), home=home)
+    out = home / "empty.csv"
+    r = _run_cli("study", "export", "quad", "--format", "csv", "--out", out, home=home)
+    assert r.returncode == 0, r.stderr
+    df = pd.read_csv(out)
+    assert list(df.columns) == ["run_id", "status", "x", "y"]
+    assert len(df) == 0
+    outj = home / "empty.json"
+    r = _run_cli("study", "export", "quad", "--format", "json", "--out", outj, home=home)
+    assert r.returncode == 0, r.stderr
+    bundle = json.loads(outj.read_text())
+    assert bundle["runs"] == []
+    assert bundle["iterations"] == []
+
+
+def test_study_export_defaults_to_json_format(home, tmp_path):
+    _run_cli("study", "create", "quad", "--spec", _spec_file(home), home=home)
+    _run_cli("results", "ingest", "quad", "--file", _initial_runs_csv(home), home=home)
+    out = home / "default.json"
+    r = _run_cli("study", "export", "quad", "--out", out, home=home)
+    assert r.returncode == 0, r.stderr
+    bundle = json.loads(out.read_text())
+    assert bundle["study"] == "quad"
