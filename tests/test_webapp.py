@@ -45,7 +45,7 @@ RUNS_CSV = (
     "r6,6.0,3.5,6.0\n"
 )
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Response profiles", "Ingest results"]
 
 SPARSE_SPEC = {
     "name": "sparse_demo",
@@ -77,6 +77,7 @@ HELPED_WIDGETS = {
         "req-no-warm-start", "req-sparsity-override", "req-sparsity-budget",
         "req-sparsity-explore",
     ],
+    "Response profiles": ["resp-profile-candidate"],
     "Ingest results": ["ingest-file", "ingest-csv"],
 }
 
@@ -343,6 +344,66 @@ def test_correlations_page_is_readonly_for_archived_study(home):
     at = boot()
     select_study(at, "demo")
     goto(at, "Correlations")
+    no_exception(at)
+    assert "archived" in all_text(at).lower()
+
+
+# --------------------------------------------------------------------------
+# response-profiles page (M5): latest-batch candidate view
+# --------------------------------------------------------------------------
+
+
+def _batch_record(*cands):
+    """An iteration audit record shaped like the CLI writes."""
+    return {
+        "iteration": 1,
+        "candidates": [
+            {"run_id": rid, "kind": kind, "score": score, "values": {},
+             "predicted": {r: [m, s] for r, (m, s) in pred.items()}}
+            for rid, kind, score, pred in cands
+        ],
+    }
+
+
+def test_response_profiles_page_renders_latest_batch(home):
+    make_study()
+    seed_runs()
+    store.append_iteration("demo", _batch_record(
+        ("c1", "optimal", 0.9, {"y": (50.0, 2.0)}),
+        ("c2", "exploratory", 0.4, {"y": (30.0, 3.0)}),
+    ))
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Response profiles")
+    no_exception(at)
+    assert "response profiles" in all_text(at).lower()
+    assert "resp-profile-candidate" in widget_help(at)
+
+
+def test_response_profiles_page_onboarding_when_no_studies(home):
+    at = boot()
+    goto(at, "Response profiles")
+    no_exception(at)
+    assert "no studies yet" in all_text(at).lower()
+
+
+def test_response_profiles_page_empty_without_iterations(home):
+    make_study()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Response profiles")
+    no_exception(at)
+    assert "no candidates yet" in all_text(at).lower()
+
+
+def test_response_profiles_page_is_readonly_for_archived_study(home):
+    make_study()
+    seed_runs()
+    store.append_iteration("demo", _batch_record(("c1", "optimal", 0.9, {"y": (1.0, 0.0)})))
+    store.archive_study("demo")
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Response profiles")
     no_exception(at)
     assert "archived" in all_text(at).lower()
 
