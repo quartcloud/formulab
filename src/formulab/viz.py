@@ -195,3 +195,207 @@ def training_by_response(runs) -> dict[str, np.ndarray]:
             if value is not None and not (isinstance(value, float) and math.isnan(value)):
                 out.setdefault(name, []).append(float(value))
     return {name: np.asarray(vals) for name, vals in out.items()}
+
+
+_DIR_GLYPH = {"maximize": "↑", "minimize": "↓", "target": "◎"}
+
+
+def response_profile_figure(
+    spec: StudySpec,
+    profiles: list[CandidateProfile],
+    training: dict[str, np.ndarray],
+    selected: str | None = None,
+) -> matplotlib.figure.Figure:
+    """Approved M5 mockup 3: candidate table + selected-candidate detail grid.
+
+    ① Compact table — rows = candidates (run_id · kind · score labels),
+    columns = responses (direction glyph + ƒ marker for formulas); each
+    cell = training boxplot + predicted ± 95% CI + target band.
+    ② Detail grid — one full panel per response for the selected candidate.
+
+    Formula responses render as exact points (◆, no interval — Chris
+    approved 2026-12-09). Empty ``profiles`` yields a blank figure;
+    missing training/prediction entries degrade to empty cells.
+    """
+    fig = matplotlib.figure.Figure()
+    responses = list(spec.responses)
+    m = len(responses)
+    if not profiles or m == 0:
+        return fig
+
+    n = len(profiles)
+    sel = 0
+    if selected is not None:
+        for i, p in enumerate(profiles):
+            if p.run_id == selected:
+                sel = i
+                break
+
+    # per-response rendering info: (spec, glyph, is_formula, band)
+    info = []
+    for rs in responses:
+        glyph = "◉" if rs.role == "monitor" else _DIR_GLYPH.get(rs.direction, "")
+        band = None
+        if rs.direction == "target" and rs.target is not None and rs.band is not None:
+            band = (rs.target - rs.band, rs.target + rs.band)
+        info.append((rs, glyph, rs.formula is not None, band))
+
+    # shared xlim per response: training + predictions ± 95% CI + band, padded
+    xlims = []
+    for _rs, _g, _f, band in info:
+        ext = []
+        tr = np.asarray(training.get(_rs.name, np.array([])), dtype=float)
+        tr = tr[np.isfinite(tr)]
+        if len(tr):
+            ext += [float(tr.min()), float(tr.max())]
+        for p in profiles:
+            ms = p.predicted.get(_rs.name)
+            if ms is not None:
+                ext += [ms[0] - 1.96 * ms[1], ms[0] + 1.96 * ms[1]]
+        if band:
+            ext += [band[0], band[1]]
+        if not ext:
+            ext = [0.0, 1.0]
+        lo, hi = min(ext), max(ext)
+        pad = (hi - lo) * 0.10 + 1e-9
+        xlims.append((lo - pad, hi + pad))
+
+    n_detail_cols = min(m, 5)
+    n_detail_rows = math.ceil(m / n_detail_cols)
+    fig = matplotlib.figure.Figure(
+        figsize=(max(8.0, 2.2 + 1.6 * m), max(6.5, 2.6 + 1.05 * n + 1.35 * n_detail_rows))
+    )
+    gs = fig.add_gridspec(
+        3 + n + n_detail_rows, 1 + m,
+        height_ratios=[0.32, 0.26] + [1.0] * n + [0.26] + [1.25] * n_detail_rows,
+        width_ratios=[2.1] + [1.0] * m,
+        hspace=0.42, wspace=0.10, left=0.015, right=0.995, top=0.955, bottom=0.035,
+    )
+
+    def bare(ax):
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for s in ax.spines.values():
+            s.set_visible(False)
+        ax.set_facecolor("#FBFBFB")
+
+    # column headers
+    for j, (rs, glyph, is_formula, _band) in enumerate(info):
+        ax = fig.add_subplot(gs[0, 1 + j])
+        bare(ax)
+        label = f"{rs.name} {glyph}" + ("  ƒ" if is_formula else "")
+        ax.text(0.5, 0.5, label, transform=ax.transAxes, ha="center", va="center",
+                fontsize=9, fontweight="bold",
+                color="#B8860B" if is_formula else "#222222")
+
+    # section header ①
+    axs = fig.add_subplot(gs[1, :])
+    axs.axis("off")
+    axs.text(0.002, 0.5, "① candidate table — rows = candidates · columns = responses · "
+             "cell = training boxplot + predicted ± CI + target band",
+             transform=axs.transAxes, va="center", fontsize=10, fontweight="bold",
+             color="#333333")
+
+    # candidate rows
+    for i, p in enumerate(profiles):
+        lab = fig.add_subplot(gs[2 + i, 0])
+        bare(lab)
+        if i == sel:
+            lab.set_facecolor("#FFF6E0")
+        lab.set_xlim(0, 1)
+        lab.set_ylim(0, 1)
+        lab.text(0.02, 0.62, p.run_id, transform=lab.transAxes, fontsize=10,
+                 fontweight="bold", va="center")
+        tcol = "#2E8B57" if p.kind == "optimal" else "#D97B29"
+        lab.text(0.02, 0.22, f"{p.kind} · score {p.score:.2f}"
+                 + ("  ◀ selected" if i == sel else ""),
+                 transform=lab.transAxes, fontsize=8, color=tcol, va="center")
+        for j, (rs, _glyph, is_formula, band) in enumerate(info):
+            ax = fig.add_subplot(gs[2 + i, 1 + j])
+            bare(ax)
+            ax.get_yaxis().set_visible(False)
+            ax.set_xlim(*xlims[j])
+            if band:
+                ax.axvspan(*band, color="#2E8B57", alpha=0.14, zorder=0)
+            tr = np.asarray(training.get(rs.name, np.array([])), dtype=float)
+            tr = tr[np.isfinite(tr)]
+            if len(tr):
+                ax.boxplot([tr], orientation="horizontal", positions=[0], widths=0.42,
+                           patch_artist=True,
+                           boxprops={"facecolor": "#DCE9F5", "edgecolor": "#4C78A8", "lw": 0.7},
+                           medianprops={"color": "#C82423", "lw": 1.2},
+                           whiskerprops={"color": "#4C78A8", "lw": 0.7},
+                           capprops={"color": "#4C78A8", "lw": 0.7},
+                           flierprops={"marker": "o", "markersize": 2, "alpha": 0.45,
+                                           "markerfacecolor": "#4C78A8"})
+            ms = p.predicted.get(rs.name)
+            if ms is not None:
+                mean, std = ms
+                if is_formula:
+                    ax.plot([mean], [0], marker="D", color="#C82423",
+                            markersize=5.5, zorder=6)
+                else:
+                    ax.errorbar([mean], [0], xerr=[[1.96 * std], [1.96 * std]],
+                                fmt="none", ecolor="#C82423", elinewidth=1.4,
+                                capsize=3.5, zorder=5)
+                    ax.plot([mean], [0], marker="o", color="#C82423",
+                            markersize=4.5, zorder=6)
+
+    # section header ②
+    axs = fig.add_subplot(gs[2 + n, :])
+    axs.axis("off")
+    axs.text(0.002, 0.5, f"② detail — {profiles[sel].run_id} (selected row): "
+             "one panel per response",
+             transform=axs.transAxes, va="center", fontsize=10, fontweight="bold",
+             color="#333333")
+
+    # detail grid
+    gsd = gs[3 + n:, :].subgridspec(n_detail_rows, n_detail_cols,
+                                      wspace=0.30, hspace=0.55)
+    for j, (rs, glyph, is_formula, band) in enumerate(info):
+        ax = fig.add_subplot(gsd[j // n_detail_cols, j % n_detail_cols])
+        lo, hi = xlims[j]
+        ax.set_xlim(lo, hi)
+        if band:
+            ax.axvspan(*band, color="#2E8B57", alpha=0.14, zorder=0)
+        tr = np.asarray(training.get(rs.name, np.array([])), dtype=float)
+        tr = tr[np.isfinite(tr)]
+        if len(tr):
+            ax.boxplot([tr], orientation="horizontal", positions=[0.30], widths=0.20,
+                       patch_artist=True,
+                       boxprops={"facecolor": "#DCE9F5", "edgecolor": "#4C78A8"},
+                       medianprops={"color": "#C82423", "lw": 1.5},
+                       whiskerprops={"color": "#4C78A8"},
+                       capprops={"color": "#4C78A8"},
+                       flierprops={"marker": "o", "markersize": 2.5, "alpha": 0.5,
+                                       "markerfacecolor": "#4C78A8"})
+        ms = profiles[sel].predicted.get(rs.name)
+        if ms is not None:
+            mean, std = ms
+            if is_formula:
+                ax.plot([mean], [0.74], marker="D", color="#C82423",
+                        markersize=6.5, zorder=6)
+                ax.annotate("exact (formula)", xy=(mean, 0.74),
+                            xytext=(mean - (hi - lo) * 0.42, 0.92),
+                            fontsize=6.5, color="#C82423",
+                            arrowprops={"arrowstyle": "->", "color": "#C82423", "lw": 0.8})
+            else:
+                ax.errorbar([mean], [0.74], xerr=[[1.96 * std], [1.96 * std]],
+                            fmt="none", ecolor="#C82423", elinewidth=1.8,
+                            capsize=4.5, zorder=5)
+                ax.plot([mean], [0.74], marker="o", color="#C82423",
+                        markersize=5.5, zorder=6)
+        ax.set_yticks([0.30, 0.74])
+        ax.set_yticklabels(["train", "pred"], fontsize=6.5)
+        ax.set_title(f"{rs.name} {glyph}" + ("  ƒ" if is_formula else ""),
+                     fontsize=8.5, fontweight="bold",
+                     color="#B8860B" if is_formula else "#222222")
+        ax.tick_params(labelsize=6.5)
+        ax.grid(axis="x", alpha=0.25)
+
+    fig.text(0.5, 0.008,
+             "cell encoding: blue boxplot = training distribution · red ● / ◆ = predicted "
+             "value · red —|— = 95% CI (formula responses are exact, no interval) · "
+             "green band = target range · ƒ = formula response",
+             ha="center", fontsize=9, style="italic", color="#555555")
+    return fig
