@@ -1,0 +1,42 @@
+"""M5 visualization math — correlation matrix view (TDD cycles).
+
+Pure computation lives in formulab.viz; rendering lives in webapp.py.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from formulab.spec import spec_from_dict
+from formulab.viz import correlation_matrix
+
+
+def test_correlation_matrix_pearson_values_for_continuous_predictors_and_responses():
+    spec = spec_from_dict(
+        {
+            "name": "cont_demo",
+            "predictors": [
+                {"name": "x1", "min": 0.0, "max": 10.0},
+                {"name": "x2", "min": 0.0, "max": 5.0},
+            ],
+            "responses": [{"name": "y", "direction": "maximize"}],
+        }
+    )
+    frame = pd.DataFrame(
+        {
+            "x1": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            "x2": [6.0, 5.0, 4.0, 3.0, 2.0, 1.0],
+            "y": [2.0, 4.0, 6.0, 8.0, 10.0, 12.0],
+        }
+    )
+    names, R = correlation_matrix(spec, frame)
+    assert names == ["x1", "x2", "y"]
+    assert np.allclose(
+        R,
+        [
+            [1.0, -1.0, 1.0],
+            [-1.0, 1.0, -1.0],
+            [1.0, -1.0, 1.0],
+        ],
+    )
