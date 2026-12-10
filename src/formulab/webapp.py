@@ -38,7 +38,7 @@ from formulab.viz import (
     training_by_response,
 )
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Sensitivity", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Iterations", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Sensitivity", "Ingest results"]
 MODELS = ["gp", "ensemble", "ensemble+rf"]
 
 # Syntax/format help copy (pinned by tests/test_webapp.py::test_every_input_widget_has_a_help_tooltip)
@@ -132,6 +132,8 @@ def main() -> None:
         _page_seed(selected)
     elif page == "Data":
         _page_data(selected)
+    elif page == "Iterations":
+        _page_iterations(selected)
     elif page == "Correlations":
         _page_correlations(selected)
     elif page == "Request candidates":
@@ -496,6 +498,40 @@ def _page_data(summary) -> None:
         row.update(r.responses)
         rows.append(row)
     st.dataframe(pd.DataFrame(rows))
+
+
+def _page_iterations(summary) -> None:
+    st.header("Iterations")
+    if summary is None:
+        _no_studies()
+        return
+    if summary.archived:
+        st.warning(f"Study {summary.name!r} is archived — read-only.")
+    iters = store.iterations(summary.name)
+    if not iters:
+        st.caption("No iterations yet — request a candidate batch to start the loop.")
+        return
+    rows: list[dict[str, object]] = []
+    for rec in iters:
+        row: dict[str, object] = {
+            "iteration": rec.get("iteration"),
+            "timestamp": rec.get("timestamp"),
+            "model": rec.get("model"),
+            "seed": rec.get("seed"),
+            "n_runs": rec.get("n_runs"),
+        }
+        for k, v in (rec.get("cv_r2") or {}).items():
+            row[f"cv_r2::{k}"] = v
+        rows.append(row)
+    st.dataframe(pd.DataFrame(rows))
+    cv_traj = pd.DataFrame(
+        [{"iteration": rec.get("iteration"), **(rec.get("cv_r2") or {})} for rec in iters]
+    )
+    if len(cv_traj.columns) > 1:
+        st.caption("CV R² per response across iterations — model performance over time.")
+        st.line_chart(cv_traj.set_index("iteration"))
+    else:
+        st.caption("No CV R² recorded for these iterations yet.")
 
 
 def _page_request(summary) -> None:
