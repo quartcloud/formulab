@@ -30,12 +30,15 @@ from formulab.spec import CategoricalSpec, spec_from_dict
 from formulab.viz import (
     candidate_profiles,
     correlation_figure,
+    input_dependence,
+    interaction_figure,
     pareto_figure,
     response_profile_figure,
+    sensitivity_figure,
     training_by_response,
 )
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Sensitivity", "Ingest results"]
 MODELS = ["gp", "ensemble", "ensemble+rf"]
 
 # Syntax/format help copy (pinned by tests/test_webapp.py::test_every_input_widget_has_a_help_tooltip)
@@ -137,6 +140,8 @@ def main() -> None:
         _page_response_profiles(selected)
     elif page == "Pareto front":
         _page_pareto(selected)
+    elif page == "Sensitivity":
+        _page_sensitivity(selected)
     elif page == "Ingest results":
         _page_ingest(selected)
 
@@ -407,6 +412,69 @@ def _page_pareto(summary) -> None:
         "gold ring = Pareto front member (dominance over the optimize-role responses) · "
         "blue ● = observed runs · red ★ = latest-batch candidates · "
         "target responses participate via |value − target|"
+    )
+
+
+def _page_sensitivity(summary) -> None:
+    st.header("Sensitivity")
+    if summary is None:
+        _no_studies()
+        return
+    if summary.archived:
+        st.warning(f"Study {summary.name!r} is archived — read-only.")
+    spec = store.load_spec(summary.name)
+    runs = store.effective_runs(summary.name)
+    if not runs:
+        st.caption("No runs yet.")
+        return
+    rows: list[dict[str, object]] = []
+    for r in runs:
+        row: dict[str, object] = {}
+        row.update(r.values)
+        row.update(r.responses)
+        rows.append(row)
+    frame = pd.DataFrame(rows)
+    resp_names = list(spec.response_names)
+    resp = st.selectbox(
+        "Response",
+        resp_names,
+        key="sens-response",
+        help=(
+            "Which response to analyze. All responses are listed regardless of role — "
+            "the view is read-only statistics over observed runs."
+        ),
+    )
+    deps = input_dependence(spec, frame, resp)
+    if not deps:
+        st.caption(f"No dependence information available for {resp!r}.")
+        return
+    st.pyplot(sensitivity_figure(spec, frame, resp))
+    st.caption(
+        "ρ = Spearman rank correlation (continuous & ordinal inputs) · "
+        "η = correlation ratio (nominal inputs) · sorted by |dependence|"
+    )
+    cont = [p.name for p in spec.predictors if not isinstance(p, CategoricalSpec)]
+    if len(cont) < 2:
+        st.caption(
+            f"Interaction surface needs 2+ continuous inputs — this study has {len(cont)}."
+        )
+        return
+    x_name = st.selectbox(
+        "Interaction X",
+        cont,
+        key="sens-x",
+        help="Left axis of the interaction surface. Pick freely — the default is just the first continuous input.",
+    )
+    y_name = st.selectbox(
+        "Interaction Y",
+        [c for c in cont if c != x_name],
+        key="sens-y",
+        help="Right axis of the interaction surface. Any continuous input other than X.",
+    )
+    st.pyplot(interaction_figure(spec, frame, resp, x_name, y_name))
+    st.caption(
+        "GP surrogate mean fit to observed runs; other inputs fixed at median/mode. "
+        "For optimize-role responses the observed cloud is optimizer-shaped."
     )
 
 

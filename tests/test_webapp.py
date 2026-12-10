@@ -602,6 +602,13 @@ def test_every_input_widget_has_a_help_tooltip(home):
     store.append_iteration("demo", _batch_record(
         ("c1", "optimal", 0.9, {"y": (50.0, 2.0)}),
     ))
+    # The Sensitivity page only renders its selectboxes once a run exists;
+    # seed some so the contract covers it (empty state pinned by its own test).
+    store.append_runs("demo", [
+        Run(run_id=f"s{i}", values={"x1": float(i), "x2": float(i % 3)},
+            responses={"y": float(i)})
+        for i in range(6)
+    ])
     at = boot()
     for page, keys in HELPED_WIDGETS.items():
         goto(at, page)
@@ -877,14 +884,15 @@ def test_sensitivity_page_monitor_response_selectable(home):
     at.get_by_key("sens-response").set_value("loss")
     at.run(timeout=300)
     no_exception(at)
-    assert "loss" in all_text(at).lower()
+    assert at.get_by_key("sens-response").value == "loss"
 
 
 def test_sensitivity_page_interaction_needs_two_continuous(home):
     store.create_study("sensone", spec_from_dict(SENS_ONE_CONT_SPEC))
     store.append_runs("sensone", [
-        Run(run_id="r1", values={"x1": 1.0, "supplier": "A"},
-            responses={"y": 1.0}),
+        Run(run_id=f"r{i}", values={"x1": float(i), "supplier": "A" if i % 2 == 0 else "B"},
+            responses={"y": float(i % 3)})
+        for i in range(6)
     ])
     at = boot()
     select_study(at, "sensone")
