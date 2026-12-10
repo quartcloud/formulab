@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import tempfile
 
@@ -29,11 +30,12 @@ from formulab.spec import CategoricalSpec, spec_from_dict
 from formulab.viz import (
     candidate_profiles,
     correlation_figure,
+    pareto_figure,
     response_profile_figure,
     training_by_response,
 )
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Response profiles", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Ingest results"]
 MODELS = ["gp", "ensemble", "ensemble+rf"]
 
 # Syntax/format help copy (pinned by tests/test_webapp.py::test_every_input_widget_has_a_help_tooltip)
@@ -133,6 +135,8 @@ def main() -> None:
         _page_request(selected)
     elif page == "Response profiles":
         _page_response_profiles(selected)
+    elif page == "Pareto front":
+        _page_pareto(selected)
     elif page == "Ingest results":
         _page_ingest(selected)
 
@@ -352,6 +356,57 @@ def _page_response_profiles(summary) -> None:
         "blue boxplot = training distribution · red ● / ◆ = predicted value · "
         "red —|— = 95% CI (formula responses are exact) · green band = target range · "
         "ƒ = formula response"
+    )
+
+
+def _page_pareto(summary) -> None:
+    st.header("Pareto front")
+    if summary is None:
+        _no_studies()
+        return
+    if summary.archived:
+        st.warning(f"Study {summary.name!r} is archived — read-only.")
+    spec = store.load_spec(summary.name)
+    objs = [r for r in spec.responses if r.role == "optimize"]
+    if len(objs) < 2:
+        st.caption(
+            f"Pareto view needs 2+ optimize-role responses — this study has {len(objs)}."
+        )
+        return
+    names = [r.name for r in objs]
+    observed = []
+    for run in store.effective_runs(summary.name):
+        vals = []
+        ok = True
+        for n in names:
+            v = run.responses.get(n)
+            if v is None or (isinstance(v, float) and math.isnan(v)):
+                ok = False
+                break
+            vals.append(float(v))
+        if ok:
+            observed.append(tuple(vals))
+    candidates = []
+    for p in candidate_profiles(store.iterations(summary.name)):
+        vals = []
+        ok = True
+        for n in names:
+            ms = p.predicted.get(n)
+            if ms is None:
+                ok = False
+                break
+            vals.append(float(ms[0]))
+        if ok:
+            candidates.append(tuple(vals))
+    if not observed and not candidates:
+        st.caption("No data yet — seed data or request a batch.")
+        return
+    fig = pareto_figure(spec, observed, candidates)
+    st.pyplot(fig)
+    st.caption(
+        "gold ring = Pareto front member (dominance over the optimize-role responses) · "
+        "blue ● = observed runs · red ★ = latest-batch candidates · "
+        "target responses participate via |value − target|"
     )
 
 
