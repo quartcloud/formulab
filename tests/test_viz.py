@@ -96,6 +96,41 @@ def test_correlation_matrix_treats_nan_pairwise():
     assert not np.isclose(R[0, 1], R[1, 2])
 
 
+def test_correlation_matrix_degenerate_frames_are_all_zero():
+    spec = spec_from_dict(
+        {
+            "name": "degenerate_demo",
+            "predictors": [
+                {"name": "x1", "min": 0.0, "max": 10.0},
+                {"name": "x2", "min": 0.0, "max": 10.0},
+            ],
+            "responses": [{"name": "y", "direction": "maximize"}],
+        }
+    )
+    # empty frame: no runs yet
+    empty = pd.DataFrame(
+        {"x1": pd.Series(dtype=float), "x2": pd.Series(dtype=float), "y": pd.Series(dtype=float)}
+    )
+    _names, R = correlation_matrix(spec, empty)
+    assert np.all(R == 0.0)
+    # single row: no variance information at all
+    one = pd.DataFrame({"x1": [1.0], "x2": [2.0], "y": [3.0]})
+    _names, R = correlation_matrix(spec, one)
+    assert np.all(R == 0.0)
+    # all-NaN response column: that variable is neutral, others still correlate
+    nan_col = pd.DataFrame(
+        {
+            "x1": [1.0, 2.0, 3.0, 4.0],
+            "x2": [4.0, 3.0, 2.0, 1.0],
+            "y": [np.nan] * 4,
+        }
+    )
+    _names, R = correlation_matrix(spec, nan_col)
+    assert np.all(np.isfinite(R))
+    assert np.allclose(R[2], [0.0, 0.0, 0.0])
+    assert np.isclose(R[0, 1], -1.0)
+
+
 def test_correlation_matrix_encodes_ordinal_categoricals_as_level_indices():
     spec = spec_from_dict(
         {
