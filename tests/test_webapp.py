@@ -45,7 +45,7 @@ RUNS_CSV = (
     "r6,6.0,3.5,6.0\n"
 )
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Request candidates", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Ingest results"]
 
 SPARSE_SPEC = {
     "name": "sparse_demo",
@@ -315,6 +315,36 @@ def test_data_page_lists_effective_runs(home):
         and set(t.get("run_id", pd.Series(dtype=object))) >= {"r1", "r6"}
         for t in tables
     )
+
+
+def test_correlations_page_renders_from_runs(home):
+    make_study()
+    seed_runs()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Correlations")
+    no_exception(at)
+    text = all_text(at).lower()
+    assert "correlations" in text
+    assert "pearson" in text  # legend caption explains the encoding
+
+
+def test_correlations_page_shows_onboarding_when_no_studies(home):
+    at = boot()
+    goto(at, "Correlations")
+    no_exception(at)
+    assert "no studies yet" in all_text(at).lower()
+
+
+def test_correlations_page_is_readonly_for_archived_study(home):
+    make_study()
+    seed_runs()
+    store.archive_study("demo")
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Correlations")
+    no_exception(at)
+    assert "archived" in all_text(at).lower()
 
 
 def test_overview_renders_categorical_predictor(home):
