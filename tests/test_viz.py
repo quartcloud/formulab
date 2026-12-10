@@ -20,6 +20,7 @@ from formulab.viz import (
     candidate_profiles,
     correlation_figure,
     correlation_matrix,
+    response_profile_figure,
     training_by_response,
 )
 
@@ -304,3 +305,63 @@ def test_training_by_response_collects_finite_values_per_response():
 
 def test_training_by_response_empty_without_runs():
     assert training_by_response(()) == {}
+
+
+# --------------------------------------------------------------------------
+# response-profile view: figure builders (approved mockup 3 layout)
+# --------------------------------------------------------------------------
+
+
+def _profile_spec():
+    """3 responses: maximize (gp), target+band (gp), formula (exact)."""
+    return spec_from_dict(
+        {
+            "name": "prof_demo",
+            "predictors": [{"name": "x1", "min": 0.0, "max": 10.0}],
+            "responses": [
+                {"name": "yield", "direction": "maximize"},
+                {"name": "purity", "direction": "target", "target": 95.0, "band": 2.0},
+                {"name": "cost", "direction": "minimize", "formula": "x1 * 2"},
+            ],
+        }
+    )
+
+
+def _profiles():
+    return [
+        CandidateProfile(
+            run_id="c1", kind="optimal", score=0.9,
+            predicted={"yield": (50.0, 2.0), "purity": (94.0, 1.5), "cost": (7.0, 0.0)},
+        ),
+        CandidateProfile(
+            run_id="c2", kind="exploratory", score=0.4,
+            predicted={"yield": (30.0, 3.0), "purity": (90.0, 2.0), "cost": (9.0, 0.0)},
+        ),
+    ]
+
+
+def _training():
+    rng = np.random.default_rng(7)
+    return {name: rng.normal(50, 5, 12) for name in ("yield", "purity", "cost")}
+
+
+def test_response_profile_figure_layout_contract():
+    # axes = M headers + 1 section-A + N*(1 label + M cells) + 1 section-B + M detail
+    fig = response_profile_figure(_profile_spec(), _profiles(), _training())
+    assert isinstance(fig, matplotlib.figure.Figure)
+    m, n = 3, 2
+    assert len(fig.axes) == 2 * m + n * (m + 1) + 2
+
+
+def test_response_profile_figure_empty_profiles_is_blank():
+    fig = response_profile_figure(_profile_spec(), [], {})
+    assert isinstance(fig, matplotlib.figure.Figure)
+    assert len(fig.axes) == 0
+
+
+def test_response_profile_figure_survives_missing_training_and_predictions():
+    # training dict missing responses; profiles missing predicted entries
+    profiles = [CandidateProfile(run_id="c1", kind="optimal", score=0.5, predicted={})]
+    fig = response_profile_figure(_profile_spec(), profiles, {})
+    assert isinstance(fig, matplotlib.figure.Figure)
+    assert len(fig.axes) > 0
