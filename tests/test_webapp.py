@@ -45,7 +45,7 @@ RUNS_CSV = (
     "r6,6.0,3.5,6.0\n"
 )
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Sensitivity", "Ingest results"]
 
 SPARSE_SPEC = {
     "name": "sparse_demo",
@@ -78,6 +78,7 @@ HELPED_WIDGETS = {
         "req-sparsity-explore",
     ],
     "Response profiles": ["resp-profile-candidate"],
+    "Sensitivity": ["sens-response", "sens-x", "sens-y"],
     "Ingest results": ["ingest-file", "ingest-csv"],
 }
 
@@ -787,3 +788,107 @@ def test_workflow_splash_mentions_formula_responses(home):
     # NB: assert on the phrase, not the bare word — the app name "FormuLab"
     # contains "formula" as a substring and would make the check vacuous.
     assert "formula response" in all_text(at).lower()
+
+
+# --------------------------------------------------------------------------
+# Sensitivity page (M5 mockup 5): every response x every input, free axes
+# --------------------------------------------------------------------------
+
+
+SENS_SPEC = {
+    "name": "sensdemo",
+    "predictors": [
+        {"name": "x1", "min": 0.0, "max": 10.0},
+        {"name": "x2", "min": 0.0, "max": 10.0},
+        {"name": "supplier", "levels": ["A", "B"]},
+    ],
+    "responses": [
+        {"name": "y", "direction": "maximize"},
+        {"name": "loss", "direction": "minimize", "role": "monitor"},
+    ],
+}
+
+SENS_ONE_CONT_SPEC = {
+    "name": "sensone",
+    "predictors": [
+        {"name": "x1", "min": 0.0, "max": 10.0},
+        {"name": "supplier", "levels": ["A", "B"]},
+    ],
+    "responses": [{"name": "y", "direction": "maximize"}],
+}
+
+
+def _sens_runs():
+    return [
+        Run(
+            run_id=f"r{i}",
+            values={"x1": float(i), "x2": float(9 - i),
+                    "supplier": "A" if i % 2 == 0 else "B"},
+            responses={"y": float(i), "loss": float(9 - i)},
+        )
+        for i in range(6)
+    ]
+
+
+def test_sensitivity_page_onboarding_when_no_studies(home):
+    at = boot()
+    goto(at, "Sensitivity")
+    no_exception(at)
+    assert "no studies yet" in all_text(at).lower()
+
+
+def test_sensitivity_page_empty_without_runs(home):
+    store.create_study("sensdemo", spec_from_dict(SENS_SPEC))
+    at = boot()
+    select_study(at, "sensdemo")
+    goto(at, "Sensitivity")
+    no_exception(at)
+    assert "no runs yet" in all_text(at).lower()
+
+
+def test_sensitivity_page_is_readonly_for_archived_study(home):
+    store.create_study("sensdemo", spec_from_dict(SENS_SPEC))
+    store.archive_study("sensdemo")
+    at = boot()
+    select_study(at, "sensdemo")
+    goto(at, "Sensitivity")
+    no_exception(at)
+    assert "archived" in all_text(at).lower()
+
+
+def test_sensitivity_page_selector_lists_every_response(home):
+    # Chris 2026-12-10: the view serves ALL responses regardless of role
+    store.create_study("sensdemo", spec_from_dict(SENS_SPEC))
+    store.append_runs("sensdemo", _sens_runs())
+    at = boot()
+    select_study(at, "sensdemo")
+    goto(at, "Sensitivity")
+    no_exception(at)
+    options = list(at.get_by_key("sens-response").proto.options)
+    assert set(options) >= {"y", "loss"}
+
+
+def test_sensitivity_page_monitor_response_selectable(home):
+    store.create_study("sensdemo", spec_from_dict(SENS_SPEC))
+    store.append_runs("sensdemo", _sens_runs())
+    at = boot()
+    select_study(at, "sensdemo")
+    goto(at, "Sensitivity")
+    at.get_by_key("sens-response").set_value("loss")
+    at.run(timeout=300)
+    no_exception(at)
+    assert "loss" in all_text(at).lower()
+
+
+def test_sensitivity_page_interaction_needs_two_continuous(home):
+    store.create_study("sensone", spec_from_dict(SENS_ONE_CONT_SPEC))
+    store.append_runs("sensone", [
+        Run(run_id="r1", values={"x1": 1.0, "supplier": "A"},
+            responses={"y": 1.0}),
+    ])
+    at = boot()
+    select_study(at, "sensone")
+    goto(at, "Sensitivity")
+    no_exception(at)
+    assert "needs 2+ continuous" in all_text(at).lower()
+    assert "sens-x" not in widget_help(at)
