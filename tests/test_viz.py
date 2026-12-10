@@ -42,6 +42,32 @@ def test_correlation_matrix_pearson_values_for_continuous_predictors_and_respons
     )
 
 
+def test_correlation_matrix_constant_column_is_neutral():
+    spec = spec_from_dict(
+        {
+            "name": "const_demo",
+            "predictors": [
+                {"name": "x1", "min": 0.0, "max": 10.0},
+                {"name": "x2", "min": 0.0, "max": 5.0},
+            ],
+            "responses": [{"name": "y", "direction": "maximize"}],
+        }
+    )
+    frame = pd.DataFrame(
+        {
+            "x1": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            "x2": [3.0] * 6,  # constant: never varied in the lab
+            "y": [2.0, 4.0, 6.0, 8.0, 10.0, 12.0],
+        }
+    )
+    names, R = correlation_matrix(spec, frame)
+    assert names == ["x1", "x2", "y"]
+    assert np.all(np.isfinite(R))
+    # a constant column correlates with nothing: its whole row/column is neutral 0
+    assert np.allclose(R[1], [0.0, 0.0, 0.0])
+    assert np.allclose(R[0, 2], 1.0)
+
+
 def test_correlation_matrix_encodes_ordinal_categoricals_as_level_indices():
     spec = spec_from_dict(
         {
