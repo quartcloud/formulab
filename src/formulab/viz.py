@@ -22,19 +22,30 @@ def _ordinal_indices(spec: StudySpec) -> dict[str, dict[str, int]]:
 
 
 def _pearson_matrix(X: np.ndarray) -> np.ndarray:
-    """Pearson correlation matrix; zero-variance columns are neutral (0).
+    """Pairwise-complete Pearson correlation matrix.
 
-    Pearson r is scale-invariant, so standardizing each column and taking
-    ``Z.T @ Z / n`` yields exact correlations; columns with zero variance
-    contribute nothing (their standardized values are all 0).
+    Each pair (i, j) is computed over the rows where both columns are
+    finite (pandas ``.corr()`` semantics): NaN response cells from failed
+    runs drop out per-pair instead of poisoning the whole matrix. Pairs
+    with fewer than two complete observations, and zero-variance columns,
+    are neutral zeros.
     """
-    n = X.shape[0]
-    mu = X.mean(axis=0)
-    sd = X.std(axis=0)
-    Z = np.zeros_like(X)
-    ok = sd > 0
-    Z[:, ok] = (X[:, ok] - mu[ok]) / sd[ok]
-    return Z.T @ Z / n
+    k = X.shape[1]
+    R = np.zeros((k, k))
+    finite = np.isfinite(X)
+    for i in range(k):
+        for j in range(i, k):
+            mask = finite[:, i] & finite[:, j]
+            n = int(mask.sum())
+            if n < 2:
+                continue
+            xi, xj = X[mask, i], X[mask, j]
+            si, sj = xi.std(), xj.std()
+            if si > 0 and sj > 0:
+                r = float((xi - xi.mean()) @ (xj - xj.mean())) / (n * si * sj)
+                R[i, j] = r
+                R[j, i] = r
+    return R
 
 
 def correlation_matrix(spec: StudySpec, frame: pd.DataFrame) -> tuple[list[str], np.ndarray]:

@@ -86,7 +86,7 @@ def test_correlation_matrix_treats_nan_pairwise():
             "y": [np.nan, 4.0, 6.0, 8.0, 10.0, 12.0],  # failed run -> NaN response
         }
     )
-    names, R = correlation_matrix(spec, frame)
+    _names, R = correlation_matrix(spec, frame)
     assert np.all(np.isfinite(R))
     # x1/x2 have no NaN: r uses all 6 rows = 14.5/17.5 (hand-verified)
     assert np.isclose(R[0, 1], 14.5 / 17.5)
