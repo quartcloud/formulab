@@ -21,10 +21,12 @@ from formulab.viz import (
     correlation_figure,
     correlation_matrix,
     input_dependence,
+    interaction_figure,
     pareto_connects_front,
     pareto_figure,
     pareto_front_indices,
     response_profile_figure,
+    sensitivity_figure,
     training_by_response,
 )
 
@@ -627,3 +629,49 @@ def test_input_dependence_constant_input_column_is_zero():
     deps = {d.name: d for d in input_dependence(spec, frame, "y")}
     assert deps["x2"].value == 0.0
 
+
+
+# --------------------------------------------------------------------------
+# sensitivity-page figure builders (M5 mockup 5)
+# --------------------------------------------------------------------------
+
+
+def _dep_frame(y=None, x2=None):
+    return pd.DataFrame({
+        "x1": [0.0, 1.0, 2.0, 3.0, 4.0],
+        "x2": x2 if x2 is not None else [4.0, 3.0, 2.0, 1.0, 0.0],
+        "grade": ["low", "med", "low", "high", "med"],
+        "supplier": ["A", "B", "A", "C", "B"],
+        "y": y if y is not None else [0.0, 2.0, 1.0, 4.0, 3.0],
+    })
+
+
+def test_sensitivity_figure_one_bar_per_input():
+    spec = spec_from_dict(DEP_SPEC)
+    fig = sensitivity_figure(spec, _dep_frame(), "y")
+    assert len(fig.axes) == 1
+    assert len(fig.axes[0].patches) == 4  # one bar per predictor
+
+
+def test_sensitivity_figure_blank_for_degenerate_target():
+    spec = spec_from_dict(DEP_SPEC)
+    fig = sensitivity_figure(spec, _dep_frame(y=[float("nan")] * 5), "y")
+    assert len(fig.axes) == 0
+
+
+def test_interaction_figure_surface_and_observed_points():
+    spec = spec_from_dict(DEP_SPEC)
+    fig = interaction_figure(spec, _dep_frame(), "y", "x1", "x2")
+    assert len(fig.axes) >= 1
+    ax = fig.axes[0]
+    scatters = [c for c in ax.collections if hasattr(c, "get_offsets")]
+    assert scatters and len(scatters[0].get_offsets()) == 5
+
+
+def test_interaction_figure_blank_for_degenerate_target():
+    spec = spec_from_dict(DEP_SPEC)
+    fig = interaction_figure(spec, _dep_frame(y=[float("nan")] * 5), "y", "x1", "x2")
+    assert len(fig.axes) == 0
+    # constant response carries no surface information either
+    fig = interaction_figure(spec, _dep_frame(y=[1.0] * 5), "y", "x1", "x2")
+    assert len(fig.axes) == 0
