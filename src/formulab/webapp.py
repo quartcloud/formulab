@@ -26,8 +26,9 @@ from formulab import store
 from formulab.cli import _cmd_optimize_study
 from formulab.convergence import convergence_report
 from formulab.spec import CategoricalSpec, spec_from_dict
+from formulab.viz import correlation_figure
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Request candidates", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Ingest results"]
 MODELS = ["gp", "ensemble", "ensemble+rf"]
 
 # Syntax/format help copy (pinned by tests/test_webapp.py::test_every_input_widget_has_a_help_tooltip)
@@ -121,6 +122,8 @@ def main() -> None:
         _page_seed(selected)
     elif page == "Data":
         _page_data(selected)
+    elif page == "Correlations":
+        _page_correlations(selected)
     elif page == "Request candidates":
         _page_request(selected)
     elif page == "Ingest results":
@@ -287,6 +290,34 @@ def _page_overview(summary) -> None:
     traj = pd.DataFrame([rec.get("best_observed", {}) for rec in iters])
     if not traj.empty:
         st.line_chart(traj)
+
+
+def _page_correlations(summary) -> None:
+    st.header("Correlations")
+    if summary is None:
+        _no_studies()
+        return
+    if summary.archived:
+        st.warning(f"Study {summary.name!r} is archived — read-only.")
+    runs = store.effective_runs(summary.name)
+    if not runs:
+        st.caption("No runs yet.")
+        return
+    spec = store.load_spec(summary.name)
+    rows = []
+    for r in runs:
+        row: dict[str, object] = {}
+        row.update(r.values)
+        row.update(r.responses)
+        rows.append(row)
+    frame = pd.DataFrame(rows)
+    fig = correlation_figure(spec, frame)
+    st.pyplot(fig)
+    st.caption(
+        "lower triangle = Pearson r (blue = positive, red = negative) · "
+        "upper triangle = scatter · diagonal = distribution · "
+        "unordered categoricals are excluded; ordinal levels encode 0..k−1"
+    )
 
 
 def _page_data(summary) -> None:
