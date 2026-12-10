@@ -12,6 +12,15 @@ import pandas as pd
 from formulab.spec import CategoricalSpec, StudySpec
 
 
+def _ordinal_indices(spec: StudySpec) -> dict[str, dict[str, int]]:
+    """name -> {level: index} for ordinal categorical predictors (0..k-1)."""
+    return {
+        p.name: {level: i for i, level in enumerate(p.levels)}
+        for p in spec.predictors
+        if isinstance(p, CategoricalSpec) and p.ordered
+    }
+
+
 def correlation_matrix(spec: StudySpec, frame: pd.DataFrame) -> tuple[list[str], np.ndarray]:
     """Pearson r matrix for the study's correlatable variables.
 
@@ -28,5 +37,15 @@ def correlation_matrix(spec: StudySpec, frame: pd.DataFrame) -> tuple[list[str],
         if not (isinstance(p, CategoricalSpec) and not p.ordered)
     ]
     names += list(spec.response_names)
-    X = frame[names].to_numpy(dtype=float)
+    ordinal = _ordinal_indices(spec)
+    columns = []
+    for name in names:
+        col = frame[name].to_numpy()
+        if name in ordinal:
+            index = ordinal[name]
+            col = np.array([index[v] for v in col], dtype=float)
+        else:
+            col = col.astype(float)
+        columns.append(col)
+    X = np.column_stack(columns)
     return names, np.corrcoef(X, rowvar=False)
