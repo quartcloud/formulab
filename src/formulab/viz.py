@@ -6,6 +6,9 @@ Streamlit layer (page layout, widgets, captions) lives in webapp.py.
 
 from __future__ import annotations
 
+import math
+from dataclasses import dataclass, field
+
 import matplotlib
 import matplotlib.figure
 import numpy as np
@@ -133,3 +136,62 @@ def correlation_figure(spec: StudySpec, frame: pd.DataFrame) -> matplotlib.figur
                                     rotation=90, labelpad=6)
     fig.tight_layout()
     return fig
+
+
+# --------------------------------------------------------------------------
+# response-profile view: extraction from iteration records / runs
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CandidateProfile:
+    """One proposed candidate from the latest optimization batch.
+
+    ``predicted`` maps response name -> (mean, std); formula responses
+    carry std 0 (exact by construction).
+    """
+
+    run_id: str
+    kind: str  # optimal | exploratory
+    score: float
+    predicted: dict[str, tuple[float, float]] = field(default_factory=dict)
+
+
+def candidate_profiles(records: list[dict]) -> list[CandidateProfile]:
+    """Candidates from the newest iteration record that carries any.
+
+    ``records`` are the store's iteration audit rows in append order.
+    Scans newest-first so a trailing record without candidates (schema
+    evolution, manual edit) falls back to the previous batch, mirroring
+    the ``last_theta`` convention.
+    """
+    for rec in reversed(records):
+        cands = rec.get("candidates") or []
+        if cands:
+            return [
+                CandidateProfile(
+                    run_id=str(c["run_id"]),
+                    kind=str(c.get("kind", "")),
+                    score=float(c.get("score", 0.0)),
+                    predicted={
+                        r: (float(ms[0]), float(ms[1])) for r, ms in c.get("predicted", {}).items()
+                    },
+                )
+                for c in cands
+            ]
+    return []
+
+
+def training_by_response(runs) -> dict[str, np.ndarray]:
+    """response name -> finite observed values, in encounter order.
+
+    ``runs`` is any iterable of ``formulab.dataset.Run``; None/NaN
+    response cells are dropped per value (pairwise, like the correlation
+    matrix).
+    """
+    out: dict[str, list[float]] = {}
+    for run in runs:
+        for name, value in run.responses.items():
+            if value is not None and not (isinstance(value, float) and math.isnan(value)):
+                out.setdefault(name, []).append(float(value))
+    return {name: np.asarray(vals) for name, vals in out.items()}
