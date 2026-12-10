@@ -20,6 +20,7 @@ from formulab.viz import (
     candidate_profiles,
     correlation_figure,
     correlation_matrix,
+    pareto_front_indices,
     response_profile_figure,
     training_by_response,
 )
@@ -365,3 +366,77 @@ def test_response_profile_figure_survives_missing_training_and_predictions():
     fig = response_profile_figure(_profile_spec(), profiles, {})
     assert isinstance(fig, matplotlib.figure.Figure)
     assert len(fig.axes) > 0
+
+# --------------------------------------------------------------------------
+# Pareto front (M5): direction-aware dominance over optimize-role responses
+# --------------------------------------------------------------------------
+
+
+def test_pareto_front_2d_max_min_positively_correlated_is_upward_sloping():
+    # (maximize yield, minimize cost): front sorted by yield has cost
+    # non-decreasing — higher yield comes at higher cost (Markowitz-style).
+    points = [(1.0, 2.0), (2.0, 4.0), (3.0, 6.0), (2.5, 9.0)]
+    objectives = [("maximize", None), ("minimize", None)]
+    idx = pareto_front_indices(points, objectives)
+    assert idx == [0, 1, 2]  # (2.5, 9.0) dominated by (3.0, 6.0)
+
+
+def test_pareto_front_2d_anticorrelated_collapses_to_single_point():
+    points = [(1.0, 10.0), (2.0, 5.0), (3.0, 1.0)]
+    objectives = [("maximize", None), ("minimize", None)]
+    assert pareto_front_indices(points, objectives) == [2]
+
+
+def test_pareto_front_target_direction_uses_abs_distance_to_target():
+    # target 95: |v - 95| closer is better; yield breaks distance ties.
+    points = [(50.0, 90.0), (60.0, 96.0), (55.0, 94.0)]
+    objectives = [("maximize", None), ("target", 95.0)]
+    # (60, 96): best yield AND closest to target → dominates everything.
+    assert pareto_front_indices(points, objectives) == [1]
+
+
+def test_pareto_front_target_tie_broken_by_other_objective():
+    # |90-95| == |100-95| == 5; yield breaks the tie.
+    points = [(50.0, 90.0), (60.0, 100.0)]
+    objectives = [("maximize", None), ("target", 95.0)]
+    assert pareto_front_indices(points, objectives) == [1]
+
+
+def test_pareto_front_identical_points_never_dominate_each_other():
+    points = [(1.0, 5.0), (1.0, 5.0)]
+    objectives = [("maximize", None), ("minimize", None)]
+    assert pareto_front_indices(points, objectives) == [0, 1]
+
+
+def test_pareto_front_empty_points_returns_empty():
+    assert pareto_front_indices([], [("maximize", None)]) == []
+
+
+def test_pareto_front_single_point_is_its_own_front():
+    assert pareto_front_indices([(5.0, 2.0)], [("maximize", None), ("minimize", None)]) == [0]
+
+
+def test_pareto_front_min_max_directions():
+    points = [(5.0, 1.0), (3.0, 3.0), (1.0, 5.0)]  # (minimize cost, maximize yield)
+    objectives = [("minimize", None), ("maximize", None)]
+    assert pareto_front_indices(points, objectives) == [2]
+
+
+def test_pareto_front_3d_target_participates_in_dominance():
+    # A=(10,1,90) beats C on yield+cost but is 5 away from target;
+    # B=(9,2,95) sits exactly on target and dominates C. A survives via cost.
+    points = [(10.0, 1.0, 90.0), (9.0, 2.0, 95.0), (8.0, 3.0, 95.0)]
+    objectives = [("maximize", None), ("minimize", None), ("target", 95.0)]
+    assert pareto_front_indices(points, objectives) == [0, 1]
+
+
+def test_pareto_front_returns_indices_in_input_order():
+    points = [(3.0, 1.0), (1.0, 9.0), (2.0, 4.0)]
+    objectives = [("maximize", None), ("minimize", None)]
+    idx = pareto_front_indices(points, objectives)
+    assert idx == sorted(idx)
+
+
+def test_pareto_front_target_without_target_value_raises():
+    with pytest.raises(ValueError, match="target"):
+        pareto_front_indices([(1.0,)], [("target", None)])
