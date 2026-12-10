@@ -7,6 +7,7 @@ Streamlit layer (page layout, widgets, captions) lives in webapp.py.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import matplotlib
@@ -398,3 +399,46 @@ def response_profile_figure(
              "—|— = 95% CI (formula = exact, no interval) · green band = target · ƒ = formula",
              ha="center", fontsize=8, style="italic", color="#555555")
     return fig
+
+
+def _objective_utility(value: float, direction: str, target: float | None) -> float:
+    """Map one objective value to a utility where higher is always better."""
+    if direction == "maximize":
+        return value
+    if direction == "minimize":
+        return -value
+    if target is None:
+        raise ValueError("target-direction objective requires a target value")
+    return -abs(value - target)
+
+
+def pareto_front_indices(
+    points: Sequence[Sequence[float]],
+    objectives: Sequence[tuple[str, float | None]],
+) -> list[int]:
+    """Indices of the non-dominated points (Pareto front), in input order.
+
+    ``points`` is a sequence of objective-value tuples aligned with
+    ``objectives`` = ((direction, target|None), ...). A point is dominated
+    when another point is at least as good on every objective (maximize:
+    higher; minimize: lower; target: closer to target) and strictly better
+    on at least one. Identical points never dominate each other.
+    """
+    if not points:
+        return []
+    utils = [
+        tuple(_objective_utility(v, d, t) for v, (d, t) in zip(p, objectives))
+        for p in points
+    ]
+    front: list[int] = []
+    for i, ui in enumerate(utils):
+        dominated = False
+        for j, uj in enumerate(utils):
+            if i == j:
+                continue
+            if all(b >= a for a, b in zip(ui, uj)) and any(b > a for a, b in zip(ui, uj)):
+                dominated = True
+                break
+        if not dominated:
+            front.append(i)
+    return front
