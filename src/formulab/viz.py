@@ -412,6 +412,116 @@ def _objective_utility(value: float, direction: str, target: float | None) -> fl
     return -abs(value - target)
 
 
+def pareto_connects_front(objectives: Sequence[tuple[str, float | None]]) -> bool:
+    """Whether a connecting line through the front is meaningful.
+
+    The line is monotone only when the dominance space is exactly 2-D and
+    fully directional (maximize/minimize). A target objective makes the raw
+    2-D projection non-monotone (values sit on either side of the target),
+    and 3+ objectives project non-monotone into any 2-D view — rings only.
+    """
+    return len(objectives) == 2 and all(d in ("maximize", "minimize") for d, _ in objectives)
+
+
+def pareto_figure(
+    spec: StudySpec,
+    observed: Sequence[Sequence[float]],
+    candidates: Sequence[Sequence[float]],
+) -> matplotlib.figure.Figure:
+    """Approved M5 mockup 4: Pareto front in response space.
+
+    ``observed`` / ``candidates`` are objective-value tuples aligned with
+    the spec's optimize-role responses (spec order). Fewer than two
+    optimize responses yields a blank figure. Two fully-directional
+    objectives get a connecting line through the front; three or more
+    render C(m, 2) pairwise panels with gold rings only.
+    """
+    fig = matplotlib.figure.Figure()
+    objs = [r for r in spec.responses if r.role == "optimize"]
+    m = len(objs)
+    if m < 2:
+        return fig
+
+    objectives = [(r.direction, r.target) for r in objs]
+    points = [tuple(float(v) for v in p) for p in observed] + [
+        tuple(float(v) for v in p) for p in candidates
+    ]
+    n_obs = len(observed)
+    front = set(pareto_front_indices(points, objectives))
+
+    # per-objective axis range; empty or constant dimensions get a sane span
+    ranges = []
+    for i in range(m):
+        vals = [p[i] for p in points]
+        if not vals:
+            ranges.append((0.0, 1.0))
+            continue
+        lo, hi = min(vals), max(vals)
+        if hi == lo:
+            lo, hi = lo - 0.5, hi + 0.5
+        pad = (hi - lo) * 0.08
+        ranges.append((lo - pad, hi + pad))
+
+    k = m * (m - 1) // 2
+    pairs = [(i, j) for i in range(m) for j in range(i + 1, m)]
+    ncols = k if k <= 4 else math.ceil(math.sqrt(k))
+    nrows = math.ceil(k / ncols)
+    fig = matplotlib.figure.Figure(
+        figsize=(max(6.5, 2.8 * ncols + 1.2), max(5.0, 3.1 * nrows + 1.3))
+    )
+    gs = fig.add_gridspec(
+        nrows, ncols, hspace=0.36, wspace=0.30,
+        left=0.075, right=0.985, top=0.93, bottom=0.085,
+    )
+
+    connect = pareto_connects_front(objectives)
+    for r, (i, j) in enumerate(pairs):
+        ax = fig.add_subplot(gs[r // ncols, r % ncols])
+        # target band shading on target-direction axes
+        for axis_idx, is_x in ((i, True), (j, False)):
+            rs = objs[axis_idx]
+            if rs.direction == "target" and rs.target is not None and rs.band is not None:
+                span = ax.axvspan if is_x else ax.axhspan
+                span(rs.target - rs.band, rs.target + rs.band,
+                     color="#2E8B57", alpha=0.10, zorder=0)
+        xs = [p[i] for p in points]
+        ys = [p[j] for p in points]
+        if n_obs:
+            ax.scatter(xs[:n_obs], ys[:n_obs], s=42, color="#4C78A8",
+                       alpha=0.75, edgecolors="white", linewidths=0.5, zorder=3)
+        if len(points) > n_obs:
+            ax.scatter(xs[n_obs:], ys[n_obs:], s=110, marker="*",
+                       color="#C82423", zorder=4)
+        if front:
+            fidx = sorted(front)
+            ax.scatter([points[t][i] for t in fidx], [points[t][j] for t in fidx],
+                       s=230, facecolors="none", edgecolors="#D4A017",
+                       linewidths=1.7, zorder=5)
+        if connect and len(front) >= 2:
+            order = sorted(front, key=lambda t: points[t][i])
+            ax.plot([points[t][i] for t in order], [points[t][j] for t in order],
+                    color="#D4A017", lw=1.8, zorder=2)
+        ax.set_xlabel(f"{objs[i].name} {_DIR_GLYPH.get(objs[i].direction, '')}", fontsize=8)
+        ax.set_ylabel(f"{objs[j].name} {_DIR_GLYPH.get(objs[j].direction, '')}", fontsize=8)
+        ax.set_title(
+            f"{objs[i].name} {_DIR_GLYPH.get(objs[i].direction, '')} vs "
+            f"{objs[j].name} {_DIR_GLYPH.get(objs[j].direction, '')}",
+            fontsize=9, fontweight="bold", color="#222222",
+        )
+        ax.set_xlim(*ranges[i])
+        ax.set_ylim(*ranges[j])
+        ax.tick_params(labelsize=7)
+        ax.grid(alpha=0.25)
+
+    fig.text(
+        0.5, 0.015,
+        "gold ring = Pareto front member · blue ● = observed runs · red ★ = latest-batch "
+        "candidates · dominance: ↑ higher · ↓ lower · ◎ closer to target",
+        ha="center", fontsize=8, style="italic", color="#555555",
+    )
+    return fig
+
+
 def pareto_front_indices(
     points: Sequence[Sequence[float]],
     objectives: Sequence[tuple[str, float | None]],

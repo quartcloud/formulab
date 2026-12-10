@@ -20,6 +20,8 @@ from formulab.viz import (
     candidate_profiles,
     correlation_figure,
     correlation_matrix,
+    pareto_connects_front,
+    pareto_figure,
     pareto_front_indices,
     response_profile_figure,
     training_by_response,
