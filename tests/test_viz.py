@@ -12,9 +12,16 @@ matplotlib.use("Agg")
 import matplotlib.figure
 import numpy as np
 import pandas as pd
+import pytest
 
 from formulab.spec import spec_from_dict
-from formulab.viz import correlation_figure, correlation_matrix
+from formulab.viz import (
+    CandidateProfile,
+    candidate_profiles,
+    correlation_figure,
+    correlation_matrix,
+    training_by_response,
+)
 
 
 def test_correlation_matrix_pearson_values_for_continuous_predictors_and_responses():
@@ -232,3 +239,68 @@ def test_correlation_figure_survives_degenerate_columns():
     )
     fig = correlation_figure(_fig_spec(), nan_col)
     assert len(fig.axes) == 9
+
+
+# --------------------------------------------------------------------------
+# response-profile view: candidate extraction from iteration records
+# --------------------------------------------------------------------------
+
+
+def _records(*batches):
+    """Iteration records as the store writes them (one dict per batch)."""
+    return [
+        {
+            "iteration": i + 1,
+            "candidates": [
+                {
+                    "run_id": rid,
+                    "kind": kind,
+                    "score": score,
+                    "values": {"x1": 1.0},
+                    "predicted": {r: [m, s] for r, (m, s) in predicted.items()},
+                }
+                for rid, kind, score, predicted in batch
+            ],
+        }
+        for i, batch in enumerate(batches)
+    ]
+
+
+def test_candidate_profiles_takes_the_latest_batch():
+    records = _records(
+        [("c1", "optimal", 0.9, {"y": (2.0, 0.0)}), ("c2", "exploratory", 0.1, {"y": (1.0, 0.5)})],
+        [("c3", "optimal", 0.8, {"y": (3.0, 0.0)})],
+    )
+    profiles = candidate_profiles(records)
+    assert [p.run_id for p in profiles] == ["c3"]
+    assert profiles[0].kind == "optimal"
+    assert profiles[0].score == 0.8
+    assert profiles[0].predicted == {"y": (3.0, 0.0)}
+
+
+def test_candidate_profiles_empty_without_iterations():
+    assert candidate_profiles([]) == []
+
+
+def test_candidate_profile_is_frozen():
+    p = CandidateProfile(run_id="c1", kind="optimal", score=0.5, predicted={})
+    with pytest.raises(AttributeError):
+        p.run_id = "other"  # type: ignore[misc]
+
+
+def test_training_by_response_collects_finite_values_per_response():
+    from formulab.dataset import Run
+
+    runs = (
+        Run(run_id="r1", values={}, responses={"y": 1.0, "z": None}, status="completed"),
+        Run(run_id="r2", values={}, responses={"y": None, "z": 4.0}, status="failed"),
+        Run(run_id="r3", values={}, responses={"y": 3.0, "z": 5.0}, status="completed"),
+    )
+    out = training_by_response(runs)
+    assert sorted(out) == ["y", "z"]
+    assert np.allclose(out["y"], [1.0, 3.0])  # None dropped, order preserved
+    assert np.allclose(out["z"], [4.0, 5.0])
+
+
+def test_training_by_response_empty_without_runs():
+    assert training_by_response(()) == {}
