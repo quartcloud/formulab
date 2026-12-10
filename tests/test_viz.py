@@ -440,3 +440,77 @@ def test_pareto_front_returns_indices_in_input_order():
 def test_pareto_front_target_without_target_value_raises():
     with pytest.raises(ValueError, match="target"):
         pareto_front_indices([(1.0,)], [("target", None)])
+
+
+# --------------------------------------------------------------------------
+# Pareto figure (M5): pairwise response-space panels, mockup-4 layout
+# --------------------------------------------------------------------------
+
+
+def _pareto_spec(responses: list[dict]):
+    return spec_from_dict(
+        {
+            "name": "pareto_demo",
+            "predictors": [{"name": "x1", "min": 0.0, "max": 10.0}],
+            "responses": responses,
+        }
+    )
+
+
+def test_pareto_figure_blank_with_fewer_than_two_objectives():
+    # 0 optimize responses (all monitor) and 1 optimize response → blank.
+    mon = _pareto_spec([{"name": "m1", "direction": "maximize", "role": "monitor"}])
+    assert len(pareto_figure(mon, [], []).axes) == 0
+    one = _pareto_spec([{"name": "y", "direction": "maximize"}])
+    assert len(pareto_figure(one, [(1.0,)], [(2.0,)]).axes) == 0
+
+
+def test_pareto_figure_two_objectives_single_panel():
+    spec = _pareto_spec([
+        {"name": "yield", "direction": "maximize"},
+        {"name": "cost", "direction": "minimize"},
+    ])
+    fig = pareto_figure(spec, [(1.0, 2.0), (3.0, 6.0)], [(2.0, 4.0)])
+    assert isinstance(fig, matplotlib.figure.Figure)
+    assert len(fig.axes) == 1
+
+
+def test_pareto_figure_three_objectives_pairwise_panels():
+    spec = _pareto_spec([
+        {"name": "yield", "direction": "maximize"},
+        {"name": "cost", "direction": "minimize"},
+        {"name": "purity", "direction": "target", "target": 95.0, "band": 2.0},
+    ])
+    pts = [(1.0, 2.0, 90.0), (3.0, 6.0, 95.0)]
+    assert len(pareto_figure(spec, pts, []).axes) == 3  # C(3,2)
+
+
+def test_pareto_figure_four_objectives_six_panels():
+    spec = _pareto_spec([
+        {"name": "a", "direction": "maximize"},
+        {"name": "b", "direction": "minimize"},
+        {"name": "c", "direction": "maximize"},
+        {"name": "d", "direction": "minimize"},
+    ])
+    pts = [(1.0, 2.0, 3.0, 4.0)]
+    assert len(pareto_figure(spec, pts, []).axes) == 6  # C(4,2)
+
+
+def test_pareto_figure_empty_points_still_renders_panels():
+    spec = _pareto_spec([
+        {"name": "yield", "direction": "maximize"},
+        {"name": "cost", "direction": "minimize"},
+    ])
+    fig = pareto_figure(spec, [], [])
+    assert len(fig.axes) == 1  # grid comes from the spec, not the data
+
+
+def test_pareto_connects_front_only_for_two_directional_objectives():
+    # Line is monotone only when the dominance space is exactly 2-D and
+    # fully directional (no target objective — its raw projection zig-zags).
+    assert pareto_connects_front([("maximize", None), ("minimize", None)]) is True
+    assert pareto_connects_front([("minimize", None), ("maximize", None)]) is True
+    assert pareto_connects_front([("maximize", None), ("target", 95.0)]) is False
+    assert pareto_connects_front([("maximize", None), ("minimize", None), ("maximize", None)]) is False
+    assert pareto_connects_front([("maximize", None)]) is False
+    assert pareto_connects_front([]) is False
