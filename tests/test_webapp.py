@@ -45,7 +45,7 @@ RUNS_CSV = (
     "r6,6.0,3.5,6.0\n"
 )
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Sensitivity", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Iterations", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Sensitivity", "Ingest results"]
 
 SPARSE_SPEC = {
     "name": "sparse_demo",
@@ -900,3 +900,71 @@ def test_sensitivity_page_interaction_needs_two_continuous(home):
     no_exception(at)
     assert "needs 2+ continuous" in all_text(at).lower()
     assert "sens-x" not in widget_help(at)
+
+
+# --------------------------------------------------------------------------
+# Iteration history page (M5)
+# --------------------------------------------------------------------------
+
+
+def _it_record(i: int, cv: dict | None = None) -> dict:
+    """A minimal optimize iteration record for page tests."""
+    rec = {
+        "iteration": i,
+        "timestamp": f"2026-12-10T1{ i:02d}:00:00+00:00",
+        "model": "gp",
+        "seed": 0,
+        "n_runs": 25,
+        "best_observed": {"y": float(i)},
+    }
+    if cv is not None:
+        rec["cv_r2"] = cv
+    return rec
+
+
+def test_iterations_page_lists_records_with_cv_r2(home):
+    make_study()
+    store.append_iteration("demo", _it_record(1, {"y": 0.91}))
+    store.append_iteration("demo", _it_record(2, {"y": 0.95}))
+    at = boot()
+    at = goto(at, "Iterations")
+    no_exception(at)
+    tables = [e.value for e in at.dataframe]
+    rec_table = next(t for t in tables if isinstance(t, pd.DataFrame))
+    assert len(rec_table) == 2
+    assert "cv_r2::y" in rec_table.columns
+    assert list(rec_table["cv_r2::y"]) == [0.91, 0.95]
+
+
+def test_iterations_page_empty_state(home):
+    make_study()
+    at = boot()
+    at = goto(at, "Iterations")
+    no_exception(at)
+    assert "No iterations yet" in all_text(at)
+
+
+def test_iterations_page_onboarding_when_no_studies(home):
+    at = boot()
+    at = goto(at, "Iterations")
+    no_exception(at)
+    assert "No studies yet" in all_text(at)
+
+
+def test_iterations_page_archived_readonly(home):
+    make_study()
+    store.append_iteration("demo", _it_record(1, {"y": 0.5}))
+    store.archive_study("demo")
+    at = boot()
+    at = goto(at, "Iterations")
+    no_exception(at)
+    assert "archived" in all_text(at).lower()
+
+
+def test_iterations_page_handles_legacy_records_without_cv_r2(home):
+    make_study()
+    store.append_iteration("demo", _it_record(1))  # no cv_r2 key
+    at = boot()
+    at = goto(at, "Iterations")
+    no_exception(at)
+    assert "No CV R" in all_text(at) or "cv_r2" in all_text(at).lower()
