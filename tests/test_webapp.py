@@ -528,6 +528,12 @@ def test_seed_page_shows_onboarding_when_no_studies(home):
 
 def test_every_input_widget_has_a_help_tooltip(home):
     make_study()
+    # The Response profiles page only renders its candidate selectbox once a
+    # batch exists; seed one so the contract covers it (the empty state is
+    # pinned by test_response_profiles_page_empty_without_iterations).
+    store.append_iteration("demo", _batch_record(
+        ("c1", "optimal", 0.9, {"y": (50.0, 2.0)}),
+    ))
     at = boot()
     for page, keys in HELPED_WIDGETS.items():
         goto(at, page)

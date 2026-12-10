@@ -26,9 +26,14 @@ from formulab import store
 from formulab.cli import _cmd_optimize_study
 from formulab.convergence import convergence_report
 from formulab.spec import CategoricalSpec, spec_from_dict
-from formulab.viz import correlation_figure
+from formulab.viz import (
+    candidate_profiles,
+    correlation_figure,
+    response_profile_figure,
+    training_by_response,
+)
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Response profiles", "Ingest results"]
 MODELS = ["gp", "ensemble", "ensemble+rf"]
 
 # Syntax/format help copy (pinned by tests/test_webapp.py::test_every_input_widget_has_a_help_tooltip)
@@ -126,6 +131,8 @@ def main() -> None:
         _page_correlations(selected)
     elif page == "Request candidates":
         _page_request(selected)
+    elif page == "Response profiles":
+        _page_response_profiles(selected)
     elif page == "Ingest results":
         _page_ingest(selected)
 
@@ -317,6 +324,34 @@ def _page_correlations(summary) -> None:
         "lower triangle = Pearson r (blue = positive, red = negative) · "
         "upper triangle = scatter · diagonal = distribution · "
         "unordered categoricals are excluded; ordinal levels encode 0..k−1"
+    )
+
+
+def _page_response_profiles(summary) -> None:
+    st.header("Response profiles")
+    if summary is None:
+        _no_studies()
+        return
+    if summary.archived:
+        st.warning(f"Study {summary.name!r} is archived — read-only.")
+    profiles = candidate_profiles(store.iterations(summary.name))
+    if not profiles:
+        st.caption("No candidates yet — request a batch on the **Request candidates** page.")
+        return
+    training = training_by_response(store.training_runs(summary.name))
+    ids = [p.run_id for p in profiles]
+    selected = st.selectbox(
+        "Candidate", ids, key="resp-profile-candidate",
+        help="Which candidate's detail grid to show below the table. "
+             "The table above always shows every candidate in the latest batch.",
+    )
+    fig = response_profile_figure(store.load_spec(summary.name), profiles, training, selected)
+    st.pyplot(fig)
+    st.caption(
+        "rows = candidates from the latest optimization batch · "
+        "blue boxplot = training distribution · red ● / ◆ = predicted value · "
+        "red —|— = 95% CI (formula responses are exact) · green band = target range · "
+        "ƒ = formula response"
     )
 
 
