@@ -364,10 +364,14 @@ lives headless in `viz.py` (Agg-safe, unit-tested); the Streamlit layer in
   cells carry each variable's distribution; the color scale is flipped (blue = positive)
   per Chris's mockup-1 feedback.
 - **Response profiles** (`candidate_profiles`, `training_by_response` →
-  `response_profile_figure`): candidates from the newest iteration record, rendered as
-  a table row per candidate with per-response detail grids — predicted value ± interval,
-  target band where applicable, and a boxplot of the observed training values. Enabled
-  for every response regardless of role (Chris, 2026-12-09).
+  `profile_summary_frame`, `profile_detail_frame`, `training_boxplot_chart`):
+  candidates from the newest iteration record, rendered as native Streamlit
+  components instead of a matplotlib image (Chris, 2026-12-10): a sortable
+  comparison table (predicted means per candidate), a detail table for the
+  selected candidate (95% CI bounds, target band where applicable, training
+  counts — formula responses are exact), and an interactive altair boxplot of
+  the observed training values. Enabled for every response regardless of role
+  (Chris, 2026-12-09).
 - **Pareto front** (`pareto_front_indices` → `pareto_figure`): direction-aware dominance
   over the full candidate set — maximize (higher), minimize (lower), target (closer to
   target, via utility `−|value − target|`). Identical points never dominate each other.

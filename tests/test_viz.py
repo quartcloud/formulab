@@ -25,8 +25,10 @@ from formulab.viz import (
     pareto_connects_front,
     pareto_figure,
     pareto_front_indices,
-    response_profile_figure,
+    profile_detail_frame,
+    profile_summary_frame,
     sensitivity_figure,
+    training_boxplot_chart,
     training_by_response,
 )
 
@@ -368,26 +370,77 @@ def _training():
     return {name: rng.normal(50, 5, 12) for name in ("yield", "purity", "cost")}
 
 
-def test_response_profile_figure_layout_contract():
-    # axes = M headers + 1 section-A + N*(1 label + M cells) + 1 section-B + M detail
-    fig = response_profile_figure(_profile_spec(), _profiles(), _training())
-    assert isinstance(fig, matplotlib.figure.Figure)
-    m, n = 3, 2
-    assert len(fig.axes) == 2 * m + n * (m + 1) + 2
+def test_profile_summary_frame_columns_and_values():
+    frame = profile_summary_frame(_profiles(), _profile_spec())
+    assert list(frame.columns) == ["run_id", "kind", "score",
+                                   "yield ↑", "purity ◎", "cost ↓ ƒ"]
+    assert frame["run_id"].tolist() == ["c1", "c2"]
+    assert frame["kind"].tolist() == ["optimal", "exploratory"]
+    assert frame["yield ↑"].tolist() == [50.0, 30.0]
+    assert frame["cost ↓ ƒ"].tolist() == [7.0, 9.0]
 
 
-def test_response_profile_figure_empty_profiles_is_blank():
-    fig = response_profile_figure(_profile_spec(), [], {})
-    assert isinstance(fig, matplotlib.figure.Figure)
-    assert len(fig.axes) == 0
+def test_profile_summary_frame_empty_profiles_has_columns():
+    frame = profile_summary_frame([], _profile_spec())
+    assert len(frame) == 0
+    assert list(frame.columns) == ["run_id", "kind", "score",
+                                   "yield ↑", "purity ◎", "cost ↓ ƒ"]
 
 
-def test_response_profile_figure_survives_missing_training_and_predictions():
-    # training dict missing responses; profiles missing predicted entries
+def test_profile_summary_frame_missing_prediction_is_nan():
+    profiles = [CandidateProfile(run_id="c1", kind="optimal", score=0.5,
+                                 predicted={"yield": (50.0, 2.0)})]
+    frame = profile_summary_frame(profiles, _profile_spec())
+    assert frame["yield ↑"].iloc[0] == 50.0
+    assert np.isnan(frame["purity ◎"].iloc[0])
+    assert np.isnan(frame["cost ↓ ƒ"].iloc[0])
+
+
+def test_profile_detail_frame_rows_ci_band_and_train_n():
+    training = {"yield": np.array([1.0, 2.0, np.nan]), "purity": np.array([90.0, 96.0])}
+    frame = profile_detail_frame(_profile_spec(), _profiles()[0], training)
+    assert list(frame.columns) == ["response", "predicted", "ci_lo", "ci_hi",
+                                   "target_band", "train_n"]
+    assert frame["response"].tolist() == ["yield ↑", "purity ◎", "cost ↓ ƒ"]
+    assert frame["predicted"].tolist() == [50.0, 94.0, 7.0]
+    # 95% CI = mean ± 1.96σ
+    assert frame["ci_lo"].iloc[0] == pytest.approx(50.0 - 1.96 * 2.0)
+    assert frame["ci_hi"].iloc[0] == pytest.approx(50.0 + 1.96 * 2.0)
+    # formula response: std 0 → degenerate interval (exact value)
+    assert frame["ci_lo"].iloc[2] == frame["ci_hi"].iloc[2] == 7.0
+    # target band as "lo–hi"; em dash for non-target rows
+    assert frame["target_band"].tolist() == ["—", "93–97", "—"]
+    # training counts drop NaN
+    assert frame["train_n"].tolist() == [2, 2, 0]
+
+
+def test_profile_detail_frame_missing_prediction_is_nan():
     profiles = [CandidateProfile(run_id="c1", kind="optimal", score=0.5, predicted={})]
-    fig = response_profile_figure(_profile_spec(), profiles, {})
-    assert isinstance(fig, matplotlib.figure.Figure)
-    assert len(fig.axes) > 0
+    frame = profile_detail_frame(_profile_spec(), profiles[0], {})
+    assert frame["predicted"].isna().all()
+    assert frame["ci_lo"].isna().all()
+    assert frame["train_n"].tolist() == [0, 0, 0]
+
+
+def test_training_boxplot_chart_mark_and_order():
+    training = {"yield": np.array([1.0, 2.0, np.nan]), "purity": np.array([90.0, 96.0])}
+    chart = training_boxplot_chart(training, ["yield", "purity", "cost"])
+    spec_dict = chart.to_dict()
+    mark = spec_dict["mark"]
+    mark_type = mark if isinstance(mark, str) else mark.get("type")
+    assert mark_type == "boxplot"
+    values = spec_dict["data"]["values"]
+    assert len(values) == 4  # NaN dropped
+    y_enc = spec_dict["encoding"]["y"]
+    assert y_enc["field"] == "response"
+    assert y_enc["sort"] == ["yield", "purity", "cost"]
+
+
+def test_training_boxplot_chart_empty_training_renders():
+    chart = training_boxplot_chart({}, ["yield"])
+    mark = chart.to_dict()["mark"]
+    mark_type = mark if isinstance(mark, str) else mark.get("type")
+    assert mark_type == "boxplot"
 
 # --------------------------------------------------------------------------
 # Pareto front (M5): direction-aware dominance over optimize-role responses

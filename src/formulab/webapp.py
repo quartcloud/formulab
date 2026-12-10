@@ -33,8 +33,10 @@ from formulab.viz import (
     input_dependence,
     interaction_figure,
     pareto_figure,
-    response_profile_figure,
+    profile_detail_frame,
+    profile_summary_frame,
     sensitivity_figure,
+    training_boxplot_chart,
     training_by_response,
 )
 
@@ -350,19 +352,24 @@ def _page_response_profiles(summary) -> None:
         st.caption("No candidates yet — request a batch on the **Request candidates** page.")
         return
     training = training_by_response(store.training_runs(summary.name))
+    spec = store.load_spec(summary.name)
     ids = [p.run_id for p in profiles]
     selected = st.selectbox(
         "Candidate", ids, key="resp-profile-candidate",
-        help="Which candidate's detail grid to show below the table. "
-             "The table above always shows every candidate in the latest batch.",
+        help="Which candidate the detail table below focuses on. "
+             "The comparison table always shows every candidate in the latest batch.",
     )
-    fig = response_profile_figure(store.load_spec(summary.name), profiles, training, selected)
-    st.pyplot(fig)
+    st.subheader(f"Candidates — latest batch ({len(profiles)})")
+    st.dataframe(profile_summary_frame(profiles, spec), width="stretch", hide_index=True)
+    sel = next(p for p in profiles if p.run_id == selected)
+    st.subheader(f"Detail — {selected}")
+    st.dataframe(profile_detail_frame(spec, sel, training), width="stretch", hide_index=True)
+    st.subheader("Training distributions")
+    st.altair_chart(training_boxplot_chart(training, [rs.name for rs in spec.responses]),
+                    width="stretch")
     st.caption(
-        "rows = candidates from the latest optimization batch · "
-        "blue boxplot = training distribution · red ● / ◆ = predicted value · "
-        "red —|— = 95% CI (formula responses are exact) · green band = target range · "
-        "ƒ = formula response"
+        "comparison table: predicted means per candidate · detail table: 95% CI "
+        "(formula responses are exact) · boxplot: observed training values — hover for stats"
     )
 
 
