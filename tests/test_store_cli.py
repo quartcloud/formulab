@@ -264,3 +264,36 @@ def test_stateless_optimize_still_works(home, tmp_path):
     assert r.returncode == 0, r.stderr
     out = pd.read_csv(tmp_path / "o.csv")
     assert len(out) == 3
+
+# --------------------------------------------------------------------------- #
+# cv_r2 persistence in iteration records (M5: model-performance visibility)
+# --------------------------------------------------------------------------- #
+
+
+def test_optimize_study_records_cv_r2_in_iteration(home, tmp_path):
+    """Every optimize iteration persists per-response CV R2 in the record so the
+    webapp can show model performance over time (NaN -> None for JSON cleanliness).
+    """
+    _run_cli("study", "create", "quad", "--spec", _spec_file(home), home=home)
+    _run_cli("results", "ingest", "quad", "--file", _initial_runs_csv(home), home=home)
+    r = _run_cli("optimize", "--study", "quad", "--n", "3", "--seed", "0",
+                  "--out", home / "c1.csv", home=home)
+    assert r.returncode == 0, r.stderr
+    iters = _iterations(home)
+    assert len(iters) == 1
+    cv = iters[0]["cv_r2"]
+    assert set(cv) == {"y"}
+    # a learnable quadratic signal on 25 points: CV R2 should be high
+    assert isinstance(cv["y"], float) and cv["y"] > 0.5
+
+
+def test_optimize_study_cv_r2_none_below_four_runs(home, tmp_path):
+    """CV R2 is undefined with fewer than 4 training rows; the record must
+    store None rather than a NaN literal."""
+    _run_cli("study", "create", "quad", "--spec", _spec_file(home), home=home)
+    _run_cli("results", "ingest", "quad", "--file", _initial_runs_csv(home, n=3), home=home)
+    r = _run_cli("optimize", "--study", "quad", "--n", "3", "--seed", "0",
+                  "--out", home / "c1.csv", home=home)
+    assert r.returncode == 0, r.stderr
+    iters = _iterations(home)
+    assert iters[0]["cv_r2"]["y"] is None

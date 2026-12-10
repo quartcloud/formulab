@@ -227,3 +227,35 @@ def test_study_optimize_mixed_formula_and_gp_skips_warm_start_cleanly(tmp_path, 
     # theta_map is None whenever any model lacks .theta (formula models do)
     assert iterations[0]["theta"] is None
     assert iterations[1]["theta"] is None
+
+
+def test_study_optimize_records_cv_r2_for_formula_response(tmp_path, home):
+    """Formula responses are exact by construction: cv_r2 must record 1.0 for
+    them, and a real CV number for the GP-fit response."""
+    env = {"FORMULAB_HOME": str(home)}
+    spec_path = tmp_path / "spec.json"
+    spec_path.write_text(json.dumps(FORMULA_SPEC))
+
+    r = _run_cli("study", "create", "mix", "--spec", str(spec_path), env=env)
+    assert r.returncode == 0, r.stderr
+
+    rng = np.random.default_rng(7)
+    n = 20
+    x1 = rng.uniform(0.0, 10.0, n)
+    x2 = rng.uniform(0.0, 10.0, n)
+    yld = -((x1 - 5) ** 2) - ((x2 - 5) ** 2) + rng.normal(0.0, 0.01, n)
+    df = pd.DataFrame({"run_id": [f"r{i:03d}" for i in range(n)], "x1": x1, "x2": x2, "yield": yld})
+    results_path = tmp_path / "results.csv"
+    df.to_csv(results_path, index=False)
+    r = _run_cli("results", "ingest", "mix", "--file", str(results_path), env=env)
+    assert r.returncode == 0, r.stderr
+
+    out = tmp_path / "c1.csv"
+    r = _run_cli("optimize", "--study", "mix", "--n", "3", "--seed", "0", "--out", str(out), env=env)
+    assert r.returncode == 0, r.stderr
+
+    iterations_path = home / "studies" / "mix" / "iterations.jsonl"
+    iterations = [json.loads(line) for line in iterations_path.read_text().splitlines()]
+    cv = iterations[0]["cv_r2"]
+    assert cv["cost"] == 1.0  # exact by construction
+    assert cv["yield"] > 0.5  # learnable smooth signal
