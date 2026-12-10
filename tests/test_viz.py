@@ -5,11 +5,16 @@ Pure computation lives in formulab.viz; rendering lives in webapp.py.
 
 from __future__ import annotations
 
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.figure
 import numpy as np
 import pandas as pd
 
 from formulab.spec import spec_from_dict
-from formulab.viz import correlation_matrix
+from formulab.viz import correlation_matrix, correlation_figure
 
 
 def test_correlation_matrix_pearson_values_for_continuous_predictors_and_responses():
@@ -187,3 +192,43 @@ def test_correlation_matrix_excludes_unordered_categorical_predictors():
             [1.0, -1.0, 1.0],
         ],
     )
+
+
+def _fig_spec():
+    return spec_from_dict(
+        {
+            "name": "fig_demo",
+            "predictors": [
+                {"name": "x1", "min": 0.0, "max": 10.0},
+                {"name": "x2", "min": 0.0, "max": 5.0},
+            ],
+            "responses": [{"name": "y", "direction": "maximize"}],
+        }
+    )
+
+
+def test_correlation_figure_is_an_nx_n_grid_of_axes():
+    frame = pd.DataFrame(
+        {
+            "x1": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            "x2": [6.0, 5.0, 4.0, 3.0, 2.0, 1.0],
+            "y": [2.0, 4.0, 6.0, 8.0, 10.0, 12.0],
+        }
+    )
+    fig = correlation_figure(_fig_spec(), frame)
+    assert isinstance(fig, matplotlib.figure.Figure)
+    assert len(fig.axes) == 9  # 3 variables -> 3x3 grid
+
+
+def test_correlation_figure_survives_degenerate_columns():
+    # empty frame and an all-NaN response column must not raise
+    empty = pd.DataFrame(
+        {"x1": pd.Series(dtype=float), "x2": pd.Series(dtype=float), "y": pd.Series(dtype=float)}
+    )
+    fig = correlation_figure(_fig_spec(), empty)
+    assert len(fig.axes) == 9
+    nan_col = pd.DataFrame(
+        {"x1": [1.0, 2.0, 3.0, 4.0], "x2": [4.0, 3.0, 2.0, 1.0], "y": [np.nan] * 4}
+    )
+    fig = correlation_figure(_fig_spec(), nan_col)
+    assert len(fig.axes) == 9
