@@ -42,6 +42,32 @@ def test_correlation_matrix_pearson_values_for_continuous_predictors_and_respons
     )
 
 
+def test_correlation_matrix_encodes_ordinal_categoricals_as_level_indices():
+    spec = spec_from_dict(
+        {
+            "name": "ord_demo",
+            "predictors": [
+                {"name": "x1", "min": 0.0, "max": 10.0},
+                {"name": "grade", "levels": ["low", "med", "high"], "ordered": True},
+            ],
+            "responses": [{"name": "y", "direction": "maximize"}],
+        }
+    )
+    frame = pd.DataFrame(
+        {
+            "x1": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            "grade": ["low", "med", "high", "low", "med", "high"],
+            "y": [2.0, 4.0, 6.0, 8.0, 10.0, 12.0],
+        }
+    )
+    names, R = correlation_matrix(spec, frame)
+    assert names == ["x1", "grade", "y"]
+    # grade encodes to [0,1,2,0,1,2]: r with x1=[1..6] is 0.478091... (hand-verified)
+    assert np.allclose(R, [[1.0, 0.478091, 1.0],
+                           [0.478091, 1.0, 0.478091],
+                           [1.0, 0.478091, 1.0]], atol=1e-5)
+
+
 def test_correlation_matrix_excludes_unordered_categorical_predictors():
     spec = spec_from_dict(
         {
