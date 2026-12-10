@@ -471,7 +471,7 @@ def pareto_figure(
     )
     gs = fig.add_gridspec(
         nrows, ncols, hspace=0.36, wspace=0.30,
-        left=0.075, right=0.985, top=0.93, bottom=0.085,
+        left=0.075, right=0.985, top=0.93, bottom=0.13,
     )
 
     connect = pareto_connects_front(objectives)
