@@ -40,3 +40,35 @@ def test_correlation_matrix_pearson_values_for_continuous_predictors_and_respons
             [1.0, -1.0, 1.0],
         ],
     )
+
+
+def test_correlation_matrix_excludes_unordered_categorical_predictors():
+    spec = spec_from_dict(
+        {
+            "name": "cat_demo",
+            "predictors": [
+                {"name": "x1", "min": 0.0, "max": 10.0},
+                {"name": "x2", "min": 0.0, "max": 5.0},
+                {"name": "supplier", "levels": ["a", "b", "c"]},
+            ],
+            "responses": [{"name": "y", "direction": "maximize"}],
+        }
+    )
+    frame = pd.DataFrame(
+        {
+            "x1": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            "x2": [6.0, 5.0, 4.0, 3.0, 2.0, 1.0],
+            "supplier": ["a", "b", "c", "a", "b", "c"],
+            "y": [2.0, 4.0, 6.0, 8.0, 10.0, 12.0],
+        }
+    )
+    names, R = correlation_matrix(spec, frame)
+    assert names == ["x1", "x2", "y"]
+    assert np.allclose(
+        R,
+        [
+            [1.0, -1.0, 1.0],
+            [-1.0, 1.0, -1.0],
+            [1.0, -1.0, 1.0],
+        ],
+    )
