@@ -552,3 +552,65 @@ def pareto_front_indices(
         if not dominated:
             front.append(i)
     return front
+
+@dataclass(frozen=True)
+class InputDependence:
+    """Signed dependence of one response on one input (M5 mockup 5)."""
+
+    name: str
+    value: float
+    metric: str  # "rho" = Spearman (continuous/ordinal), "eta" = correlation ratio (nominal)
+
+
+def _correlation_ratio(groups: np.ndarray, values: np.ndarray) -> float:
+    """eta = sqrt(between-group SS / total SS); 0.0 when total SS is 0."""
+    grand = float(values.mean())
+    ss_total = float(((values - grand) ** 2).sum())
+    if ss_total <= 0:
+        return 0.0
+    ss_between = 0.0
+    for g in np.unique(groups):
+        mask = groups == g
+        n_g = int(mask.sum())
+        ss_between += n_g * (float(values[mask].mean()) - grand) ** 2
+    return math.sqrt(ss_between / ss_total)
+
+
+def input_dependence(
+    spec: StudySpec, frame: pd.DataFrame, response_name: str
+) -> list[InputDependence]:
+    """Signed dependence of ``response_name`` on every input predictor.
+
+    Continuous and ordinal inputs get a Spearman rho (ordinal levels encode
+    0..k-1, same convention as the correlation view); unordered categorical
+    inputs get a correlation ratio eta. Rows where the response is not finite
+    are dropped; fewer than two finite response values yields ``[]``. Sorted
+    by |value| descending (stable: ties keep spec order). Constant input
+    columns score 0.0 (Spearman undefined).
+    """
+    if response_name not in frame.columns:
+        return []
+    col = frame[response_name].to_numpy(dtype=float)
+    keep = np.isfinite(col)
+    if int(keep.sum()) < 2:
+        return []
+    target = col[keep]
+    ordinal = _ordinal_indices(spec)
+    deps: list[InputDependence] = []
+    for p in spec.predictors:
+        raw = frame[p.name].to_numpy()[keep]
+        if isinstance(p, CategoricalSpec) and not p.ordered:
+            value = _correlation_ratio(raw, target)
+            metric = "eta"
+        else:
+            if p.name in ordinal:
+                index = ordinal[p.name]
+                enc = np.array([index[v] for v in raw], dtype=float)
+            else:
+                enc = raw.astype(float)
+            rho = pd.Series(enc).corr(pd.Series(target), method="spearman")
+            value = 0.0 if not np.isfinite(rho) else float(rho)
+            metric = "rho"
+        deps.append(InputDependence(name=p.name, value=value, metric=metric))
+    deps.sort(key=lambda d: -abs(d.value))
+    return deps
