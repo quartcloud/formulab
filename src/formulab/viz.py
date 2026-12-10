@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from formulab.spec import StudySpec
+from formulab.spec import CategoricalSpec, StudySpec
 
 
 def correlation_matrix(spec: StudySpec, frame: pd.DataFrame) -> tuple[list[str], np.ndarray]:
@@ -18,7 +18,15 @@ def correlation_matrix(spec: StudySpec, frame: pd.DataFrame) -> tuple[list[str],
     Returns ``(names, R)``: ``names`` lists included variables in order
     (predictors in spec order, then responses) and ``R`` is the symmetric
     Pearson correlation matrix aligned to ``names``.
+
+    Unordered categorical predictors are excluded entirely (Chris,
+    2026-12-09); ordinal levels encode 0..k-1 and stay in the matrix.
     """
-    names = [*spec.predictor_names, *spec.response_names]
+    names = [
+        p.name
+        for p in spec.predictors
+        if not (isinstance(p, CategoricalSpec) and not p.ordered)
+    ]
+    names += list(spec.response_names)
     X = frame[names].to_numpy(dtype=float)
     return names, np.corrcoef(X, rowvar=False)
