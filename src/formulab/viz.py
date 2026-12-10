@@ -21,6 +21,22 @@ def _ordinal_indices(spec: StudySpec) -> dict[str, dict[str, int]]:
     }
 
 
+def _pearson_matrix(X: np.ndarray) -> np.ndarray:
+    """Pearson correlation matrix; zero-variance columns are neutral (0).
+
+    Pearson r is scale-invariant, so standardizing each column and taking
+    ``Z.T @ Z / n`` yields exact correlations; columns with zero variance
+    contribute nothing (their standardized values are all 0).
+    """
+    n = X.shape[0]
+    mu = X.mean(axis=0)
+    sd = X.std(axis=0)
+    Z = np.zeros_like(X)
+    ok = sd > 0
+    Z[:, ok] = (X[:, ok] - mu[ok]) / sd[ok]
+    return Z.T @ Z / n
+
+
 def correlation_matrix(spec: StudySpec, frame: pd.DataFrame) -> tuple[list[str], np.ndarray]:
     """Pearson r matrix for the study's correlatable variables.
 
@@ -48,4 +64,4 @@ def correlation_matrix(spec: StudySpec, frame: pd.DataFrame) -> tuple[list[str],
             col = col.astype(float)
         columns.append(col)
     X = np.column_stack(columns)
-    return names, np.corrcoef(X, rowvar=False)
+    return names, _pearson_matrix(X)
