@@ -394,3 +394,52 @@ def last_theta(name: str) -> dict[str, list[float]] | None:
 def config_hash(payload: dict) -> str:
     """Stable sha256 over a canonical-JSON config payload (FR-12)."""
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
+
+
+# --------------------------------------------------------------------------- #
+# export (NFR-3: no lock-in — full study export as CSV/JSON)
+# --------------------------------------------------------------------------- #
+
+
+def export_bundle(name: str) -> dict:
+    """Lossless JSON bundle of a whole study: spec + effective runs + iterations.
+
+    Runs are the *effective* (last-wins) view — the study's current truth,
+    not the raw append-only log. Raises ValueError for missing studies.
+    """
+    from formulab import __version__  # lazy: avoids an import cycle at module load
+
+    spec = load_spec(name)  # raises ValueError "not found" for missing studies
+    st = _read_status(name)
+    return {
+        "study": name,
+        "formulab_version": __version__,
+        "exported_at": _now(),
+        "archived": bool(st.get("archived", False)),
+        "spec": spec_to_dict(spec),
+        "runs": [
+            {"run_id": r.run_id, "values": r.values, "responses": r.responses, "status": r.status}
+            for r in effective_runs(name)
+        ],
+        "iterations": iterations(name),
+    }
+
+
+def export_runs_frame(name: str) -> pd.DataFrame:
+    """Flat CSV-ready runs table: run_id, status, predictors, responses.
+
+    Column order: run_id, status, then predictors in spec order, then
+    responses in spec order. This shape round-trips through ``ingest_csv``.
+    """
+    spec = load_spec(name)
+    pnames = list(spec.predictor_names)
+    rnames = list(spec.response_names)
+    rows = []
+    for r in effective_runs(name):
+        row: dict = {"run_id": r.run_id, "status": r.status}
+        for pn in pnames:
+            row[pn] = r.values.get(pn)
+        for rn in rnames:
+            row[rn] = r.responses.get(rn)
+        rows.append(row)
+    return pd.DataFrame(rows, columns=["run_id", "status", *pnames, *rnames])

@@ -482,6 +482,20 @@ def cmd_study_rename(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_study_export(args: argparse.Namespace) -> int:
+    out = Path(args.out)
+    if out.parent and not out.parent.exists():
+        out.parent.mkdir(parents=True, exist_ok=True)
+    if args.format == "json":
+        bundle = store.export_bundle(args.name)
+        out.write_text(json.dumps(bundle, indent=2, sort_keys=True, default=str) + "\n")
+    else:
+        frame = store.export_runs_frame(args.name)
+        frame.to_csv(out, index=False)
+    print(f"exported study {args.name!r} ({args.format}) -> {out}")
+    return 0
+
+
 def cmd_results_ingest(args: argparse.Namespace) -> int:
     summary = store.ingest_csv(args.name, args.file)
     print(
@@ -570,7 +584,7 @@ def build_parser() -> argparse.ArgumentParser:
     opt.add_argument("--out", required=True, help="output CSV path for candidates")
     opt.set_defaults(func=cmd_optimize)
 
-    study_p = sub.add_parser("study", help="manage studies (create/list/show/archive/rename)")
+    study_p = sub.add_parser("study", help="manage studies (create/list/show/archive/rename/export)")
     study_sub = study_p.add_subparsers(dest="study_command", required=True)
 
     c = study_sub.add_parser("create", help="create a study from a spec JSON file")
@@ -593,6 +607,17 @@ def build_parser() -> argparse.ArgumentParser:
     rn.add_argument("old")
     rn.add_argument("new")
     rn.set_defaults(func=cmd_study_rename)
+
+    ex = study_sub.add_parser("export", help="export a study (NFR-3: CSV/JSON, no lock-in)")
+    ex.add_argument("name", help="study name")
+    ex.add_argument(
+        "--format",
+        choices=["json", "csv"],
+        default="json",
+        help="json = lossless bundle (spec + runs + iterations); csv = flat runs table",
+    )
+    ex.add_argument("--out", required=True, help="output file path")
+    ex.set_defaults(func=cmd_study_export)
 
     res_p = sub.add_parser("results", help="ingest lab results into a study")
     res_sub = res_p.add_subparsers(dest="results_command", required=True)

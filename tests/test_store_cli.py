@@ -317,10 +317,12 @@ def test_study_export_json_bundle_roundtrip(home, tmp_path):
     assert bundle["study"] == "quad"
     assert bundle["archived"] is False
     assert bundle["spec"]["name"] == "quad"
-    assert len(bundle["runs"]) == 25
+    assert len(bundle["runs"]) == 28  # 25 ingested + 3 pending candidates from optimize
     assert len(bundle["iterations"]) == 1
     assert "cv_r2" in bundle["iterations"][0]
-    assert {run["run_id"] for run in bundle["runs"]} == {f"r{i:03d}" for i in range(25)}
+    assert {run["run_id"] for run in bundle["runs"]} == (
+        {f"r{i:03d}" for i in range(25)} | {f"it001-c{i:03d}" for i in range(1, 4)}
+    )
 
 
 def test_study_export_csv_runs_table_roundtrip(home, tmp_path):
