@@ -10,10 +10,10 @@
 | M2.5 | Benchmark harness on public data + first performance stats | ✅ done this session |
 | Phase 2 | NFR-2 performance: CV kernel reuse, parallel fits, optimizer knobs | ✅ closed 2026-12-07 — NFR-2 relaxed to regression guard (quality over speed) |
 | M3 | Model ensembles (kernel ensemble + Bayesian RF) | ✅ done 2026-12-07 — shipped opt-in; gp stays default (see verdict) |
-| M4 | Web UI (Streamlit — user decision 2026-12-08, replaces FastAPI + Jinja2) | 🚧 first iteration 2026-12-08 |
+| M4 | Web UI (Streamlit — user decision 2026-12-08, replaces FastAPI + Jinja2) | ✅ shipped 2026-12-08; completed with M5 analysis pages 2026-12-10 (12 pages) |
 | Phase 4.5 | Algorithm hardening: Sobol pool, L-BFGS refinement, GP warm-start | ✅ closed 2026-12-08 — uniform stays default; 288-run grid verdict in docs/plans/2026-12-08-mo-suite-expansion.md |
 | Phase 5.5 (proposed) | Per-study landscape probe | — proposed 2026-12-08 |
-| M5 | Polish (Pareto viz, sensitivity, export, docs) | — planned |
+| M5 | Polish (Pareto viz, sensitivity, export, docs) | ✅ shipped 2026-12-10 — see docs/algorithm.md Stage 8 + PRD milestone row |
 
 ### M2.5 benchmark baseline (3 seeds × 6 datasets × 2 methods, `benchmarks/results/`)
 
@@ -197,7 +197,7 @@ is a candidate for a later hardening pass, not a Phase 4.5 blocker.
 
 - Suite: 201 passed (179 baseline + 22 new Phase 4.5 contract tests). ruff clean.
 
-### Phase 5 — M4 web UI 🚧 (first iteration shipped 2026-12-08)
+### Phase 5 — M4 web UI ✅ (shipped 2026-12-08; M5 analysis pages 2026-12-10)
 
 **Stack decision (Chris, 2026-12-08): Streamlit, replacing the planned FastAPI +
 Jinja2.** Streamlit is session-scoped and single-process, which fits the resolved
@@ -259,10 +259,30 @@ meaningful (R1 small-n overfitting is measured and real), so the probe reports
 
 Status: **proposed, unscheduled.** Prerequisite for scheduling: Chris's go.
 
-### Phase 6 — M5 polish
+### Phase 6 — M5 polish ✅ shipped 2026-12-10
 
 Pareto visualization, interaction/sensitivity views for monitor responses, iteration
 history view, full CSV/JSON export, docs.
+
+**Shipped 2026-12-10** (commits `bef6c00`..`7364765`, pushed to org/main):
+
+- **Correlations page** — pairwise-complete Pearson matrix with diagonal distribution
+  plots, flipped color scale (Chris's mockup-1 feedback).
+- **Response profiles page** — candidate × response table + per-response detail grids
+  (predicted ± interval, target band, training boxplot); enabled for every response
+  regardless of role.
+- **Pareto front page** — direction-aware dominance rings (↑/↓/◎ target semantics);
+  rings only for 3+ objectives, connecting line for the exactly-2-D directional case.
+- **Sensitivity page** — Spearman ρ (continuous/ordinal) / correlation-ratio η
+  (unordered categorical) bars per response + GP interaction surface over two
+  user-picked continuous axes.
+- **Iterations page** — full iteration-record table + CV R² trajectory line chart;
+  `cv_r2` persisted per iteration record (NaN → None; FormulaModel records 1.0).
+- **Export** — `formulab study export NAME --format json|csv --out FILE`; JSON =
+  lossless bundle, CSV = flat runs table that round-trips through `results ingest`
+  (NFR-3 satisfied).
+- **Docs sweep** — README (web app section, export row, 464 tests), PRD v5,
+  algorithm.md Stage 8. Mockups archived in `docs/mockups/`.
 
 ## Known issues / tech debt
 

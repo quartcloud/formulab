@@ -14,11 +14,14 @@ audit trail of every iteration.
 
 ## Status
 
-Phases 1–4.5 are complete: the optimization engine (GP surrogates, multi-objective
+Phases 1–5 are complete: the optimization engine (GP surrogates, multi-objective
 acquisition, opt-in ensembles), the persisted study store (`FORMULAB_HOME`, default
 `~/.formulab`), the benchmark harness (24 studies: 23 public + 1 synthetic stress),
-and the Phase 4.5 search-strategy grid (288 runs across 24 datasets × 4 configs × 3
-seeds) that settled the default flags. See
+the Phase 4.5 search-strategy grid (288 runs across 24 datasets × 4 configs × 3
+seeds) that settled the default flags, and the M5 polish layer (2026-12-10): the
+12-page Streamlit web app, full CSV/JSON study export (NFR-3), and the analysis
+views (correlation matrix, response profiles, Pareto front, sensitivity,
+iteration history). See
 [docs/plans/2026-12-05-next-phases.md](docs/plans/2026-12-05-next-phases.md) and
 [docs/plans/2026-12-08-mo-suite-expansion.md](docs/plans/2026-12-08-mo-suite-expansion.md)
 for milestone history and acceptance verdicts. Requirements live in [PRD.md](PRD.md).
@@ -134,6 +137,30 @@ Input formats:
 - `runs.csv`: columns `run_id,<predictors...>,<responses...>` — missing response cells
   are allowed (failed runs); every run is validated against the spec at ingest.
 
+## Web app
+
+A 12-page Streamlit app (`src/formulab/webapp.py`) over the same study store as
+the CLI — the two stay interchangeable:
+
+```bash
+pip install -e ".[web]" && streamlit run src/formulab/webapp.py
+```
+
+| Page | What it does |
+|------|--------------|
+| Workflow | Splash landing page — the study loop at a glance |
+| Overview | Study status: run counts, convergence signals (best observed, predicted improvement, interval width, stability flag) |
+| New study | Spec builder: predictors, responses, sum groups, cardinality groups, formula responses |
+| Seed data | Upload initial runs CSV (validated, audited) |
+| Data | Browse/inspect the effective run table |
+| Iterations | Per-iteration records table + CV R² trajectory (M5) |
+| Correlations | Pearson correlation matrix of inputs + responses, distribution plots on the diagonal (M5) |
+| Request candidates | Generate the next batch: optimal + exploratory, with predictions ± interval |
+| Response profiles | Candidate × response table + per-response detail panels (M5) |
+| Pareto front | Response-space scatter with direction-aware dominance rings (M5) |
+| Sensitivity | Input-dependence bars (Spearman ρ / correlation-ratio η) + GP interaction surface with free-pick axes (M5) |
+| Ingest results | Append lab outcomes by run_id |
+
 ## CLI reference
 
 All commands run as `python -m formulab <command>` (no console-script entry point).
@@ -145,6 +172,7 @@ All commands run as `python -m formulab <command>` (no console-script entry poin
 | `study list` | List studies with run counts | |
 | `study show` | Show study status + convergence signals | `NAME` |
 | `study archive` / `study rename` | Lifecycle management (archive blocks writes, never reads) | |
+| `study export` | Full study export (NFR-3, no lock-in) | `NAME --format json\|csv --out FILE` — json = lossless bundle (spec + effective runs + iterations + archived flag); csv = flat runs table (run_id, status, predictors, responses) that round-trips through `results ingest` |
 | `results ingest` | Append lab outcomes, last-wins per run_id | `NAME --file FILE` |
 
 Errors exit 1 with `error: <message>` on stderr. Note that the Phase 4.5 search
@@ -167,8 +195,10 @@ formulab/
 │   ├── constraints.py         # per-request hard constraint profiles
 │   ├── dataset.py             # Run / Dataset + spec validation at ingest
 │   ├── io.py                  # CSV import/export
-│   ├── store.py               # persisted study store (~/.formulab, JSONL append-only)
+│   ├── store.py               # persisted study store (~/.formulab, JSONL append-only) + export
 │   ├── convergence.py         # convergence signals over iteration history
+│   ├── viz.py                 # M5 analysis math: correlation matrix, input dependence, Pareto front, figures
+│   ├── webapp.py              # 12-page Streamlit app over the study store
 │   ├── benchmarks.py          # benchmark harness: k-NN oracle, simulated lab loop, MO metrics
 │   ├── cli.py                 # command-line interface
 │   └── __main__.py            # `python -m formulab` entry
@@ -179,9 +209,10 @@ formulab/
 │   ├── specs/                 # 23 study-spec JSONs (one per public benchmark dataset)
 │   ├── data/normalized/       # 23 normalized benchmark CSVs (committed for reproducibility)
 │   └── results/               # committed result CSVs + run logs (grid verdicts)
-├── tests/                     # pytest suite — 389 tests, TDD (tests first, always)
+├── tests/                     # pytest suite — 464 tests, TDD (tests first, always)
 ├── docs/
 │   ├── algorithm.md            # full algorithm reference: pipeline, diagrams, math
+│   ├── mockups/               # approved M5 visualization mockups (PNG)
 │   └── plans/                 # milestone records and acceptance verdicts
 ├── PRD.md                     # product requirements (goals, FRs, NFRs, risks)
 └── README.md                  # you are here
@@ -219,7 +250,7 @@ degeneracy near zero optima) are documented in
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                    # 389 tests
+pytest                    # 464 tests
 ruff check src tests benchmarks
 ```
 
@@ -229,17 +260,17 @@ commit lands.
 
 ## Roadmap
 
-- **Phase 5 (M4): web UI** — Streamlit app over the study store
-  (`src/formulab/webapp.py`). First iteration shipped 2026-12-08: study setup,
-  data table, candidate request, results ingest, convergence dashboard. Iteration
-  2 (2026-12-08): Workflow splash landing page, seed-data upload page
-  (`store.seed_csv` — run_id optional, validated, audited), and syntax/format
-  help tooltips on every input widget. Launch:
-  `pip install -e ".[web]" && streamlit run src/formulab/webapp.py`.
+- **Phase 5 (M4/M5): web UI + polish — complete.** The Streamlit app over the study
+  store (`src/formulab/webapp.py`) shipped in iterations on 2026-12-08 (study setup,
+  data table, candidate request, results ingest, convergence dashboard, Workflow
+  splash, seed-data upload, help tooltips) and M5 on 2026-12-10 (Iterations page,
+  Correlations matrix, Response profiles, Pareto front, Sensitivity views, CSV/JSON
+  export). Launch: `pip install -e ".[web]" && streamlit run src/formulab/webapp.py`.
 - **Per-study landscape probe (proposed, 2026-12-08):** the MO grid showed no
   problem-*shape* statistic predicts which search strategy wins — the deciding factor
   is internal landscape structure (correlation, ruggedness, GP fit quality). The probe
   measures the user's actual study and recommends pool/acquisition settings per study,
   instead of shipping one static default. See
   [docs/plans/2026-12-05-next-phases.md](docs/plans/2026-12-05-next-phases.md).
-- **Phase 6 (M5): polish** — packaging, docs site, performance hardening.
+- **Backlog (proposed):** multi-budget/sweep view (empirical sparsity-budget
+  exploration across the loop), packaging, docs site, performance hardening.

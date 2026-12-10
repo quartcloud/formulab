@@ -33,6 +33,8 @@ flowchart TD
     EXP --> OUT["candidates CSV: values + predicted mean/std + score"]
     OUT --> LOOP["persisted study loop (store.py + cli.py)"]
     LOOP --> CONV["convergence signals (convergence.py)"]
+    LOOP -.-> VIZ["M5 analysis (viz.py): correlation matrix, response profiles, Pareto front, sensitivity"]
+    VIZ -.-> UI["Streamlit web app (webapp.py) + study export"]
 ```
 
 The loop is closed by the study store: every `optimize --study` iteration
@@ -346,6 +348,42 @@ random?" on public data:
   `|gbest|` denominator degenerates when the true optimum is near zero
   (0.0% or >100% values); within-dataset config ordering stays valid,
   cross-dataset comparison of absolute gaps does not.
+
+## Stage 8 — Analysis & visualization (M5, `src/formulab/viz.py`, `src/formulab/webapp.py`)
+
+The M5 layer is a read-only analysis surface over the persisted store — all math
+lives headless in `viz.py` (Agg-safe, unit-tested); the Streamlit layer in
+`webapp.py` only lays out widgets and figures. Mockups approved by Chris live in
+`docs/mockups/`.
+
+- **Correlation matrix** (`correlation_matrix` → `correlation_figure`): pairwise-complete
+  Pearson r over the encoded design matrix — predictors in spec order, then responses.
+  Ordinal categoricals encode 0..k-1; unordered categoricals are excluded entirely
+  (Chris, 2026-12-09). Failed-run NaN response cells drop out per-pair, not globally;
+  pairs with < 2 complete observations or zero-variance columns score 0. Diagonal
+  cells carry each variable's distribution; the color scale is flipped (blue = positive)
+  per Chris's mockup-1 feedback.
+- **Response profiles** (`candidate_profiles`, `training_by_response` →
+  `response_profile_figure`): candidates from the newest iteration record, rendered as
+  a table row per candidate with per-response detail grids — predicted value ± interval,
+  target band where applicable, and a boxplot of the observed training values. Enabled
+  for every response regardless of role (Chris, 2026-12-09).
+- **Pareto front** (`pareto_front_indices` → `pareto_figure`): direction-aware dominance
+  over the full candidate set — maximize (higher), minimize (lower), target (closer to
+  target, via utility `−|value − target|`). Identical points never dominate each other.
+  Rings only; a connecting line is drawn only when the dominance space is exactly 2-D
+  and fully directional (`pareto_connects_front`).
+- **Sensitivity / interaction** (`input_dependence` → `sensitivity_figure`,
+  `interaction_figure`): per response, one signed dependence score per predictor —
+  Spearman ρ for continuous/ordinal inputs, correlation ratio
+  η = √(between-group SS / total SS) for unordered categorical ones; constant columns
+  score 0.0. The interaction view fits a GP surrogate mean over two user-picked
+  continuous axes (filled-contour surface).
+- **Export** (`store.export_bundle`, `store.export_runs_frame`):
+  `formulab study export NAME --format json|csv --out FILE` — JSON = lossless bundle
+  (spec + effective last-wins runs + full iteration history + archived flag +
+  version/exported_at provenance); CSV = flat runs table (run_id, status, predictors,
+  responses in spec order) that round-trips through `results ingest`. Satisfies NFR-3.
 
 ## Invariants & guarantees
 
