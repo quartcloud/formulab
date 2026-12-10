@@ -45,7 +45,7 @@ RUNS_CSV = (
     "r6,6.0,3.5,6.0\n"
 )
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Response profiles", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Ingest results"]
 
 SPARSE_SPEC = {
     "name": "sparse_demo",
@@ -404,6 +404,73 @@ def test_response_profiles_page_is_readonly_for_archived_study(home):
     at = boot()
     select_study(at, "demo")
     goto(at, "Response profiles")
+    no_exception(at)
+    assert "archived" in all_text(at).lower()
+
+
+# --------------------------------------------------------------------------
+# Pareto front page (M5): response-space dominance view (mockup 4, option a)
+# --------------------------------------------------------------------------
+
+PARETO_SPEC = {
+    "name": "paredemo",
+    "predictors": [{"name": "x1", "min": 0.0, "max": 10.0}],
+    "responses": [
+        {"name": "yield", "direction": "maximize"},
+        {"name": "cost", "direction": "minimize"},
+    ],
+}
+
+
+def test_pareto_front_page_renders_for_two_objectives(home):
+    store.create_study("paredemo", spec_from_dict(PARETO_SPEC))
+    store.append_runs(
+        "paredemo",
+        [
+            Run(run_id=f"r{i}", values={"x1": float(i)},
+                responses={"yield": float(i), "cost": 10.0 - float(i)})
+            for i in range(6)
+        ],
+    )
+    at = boot()
+    select_study(at, "paredemo")
+    goto(at, "Pareto front")
+    no_exception(at)
+    assert "pareto" in all_text(at).lower()
+
+
+def test_pareto_front_page_onboarding_when_no_studies(home):
+    at = boot()
+    goto(at, "Pareto front")
+    no_exception(at)
+    assert "no studies yet" in all_text(at).lower()
+
+
+def test_pareto_front_page_needs_two_objectives(home):
+    make_study()  # single-response spec → no Pareto view
+    seed_runs()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Pareto front")
+    no_exception(at)
+    assert "needs 2+" in all_text(at).lower()
+
+
+def test_pareto_front_page_empty_without_data(home):
+    store.create_study("paredemo", spec_from_dict(PARETO_SPEC))
+    at = boot()
+    select_study(at, "paredemo")
+    goto(at, "Pareto front")
+    no_exception(at)
+    assert "no data yet" in all_text(at).lower()
+
+
+def test_pareto_front_page_is_readonly_for_archived_study(home):
+    store.create_study("paredemo", spec_from_dict(PARETO_SPEC))
+    store.archive_study("paredemo")
+    at = boot()
+    select_study(at, "paredemo")
+    goto(at, "Pareto front")
     no_exception(at)
     assert "archived" in all_text(at).lower()
 
