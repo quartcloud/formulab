@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from formulab.spec import spec_from_dict
-from formulab.viz import correlation_matrix, correlation_figure
+from formulab.viz import correlation_figure, correlation_matrix
 
 
 def test_correlation_matrix_pearson_values_for_continuous_predictors_and_responses():

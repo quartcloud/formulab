@@ -1,11 +1,13 @@
-"""M5 visualization math — pure computation over study data.
+"""M5 visualization — correlation matrix math and headless figure rendering.
 
-Rendering (Streamlit pages, matplotlib figures) lives in webapp.py; everything
-here is headless and testable without a UI.
+Everything here is headless and testable without a UI (Agg-safe); the
+Streamlit layer (page layout, widgets, captions) lives in webapp.py.
 """
 
 from __future__ import annotations
 
+import matplotlib
+import matplotlib.figure
 import numpy as np
 import pandas as pd
 
@@ -19,6 +21,33 @@ def _ordinal_indices(spec: StudySpec) -> dict[str, dict[str, int]]:
         for p in spec.predictors
         if isinstance(p, CategoricalSpec) and p.ordered
     }
+
+
+def _design_matrix(spec: StudySpec, frame: pd.DataFrame) -> tuple[list[str], np.ndarray]:
+    """Encoded design matrix for the correlatable variables.
+
+    Returns ``(names, X)``: variable names in matrix order (predictors in
+    spec order, then responses) and ``X`` the float column stack aligned to
+    them. Unordered categorical predictors are excluded entirely (Chris,
+    2026-12-09); ordinal levels encode 0..k-1.
+    """
+    names = [
+        p.name
+        for p in spec.predictors
+        if not (isinstance(p, CategoricalSpec) and not p.ordered)
+    ]
+    names += list(spec.response_names)
+    ordinal = _ordinal_indices(spec)
+    columns = []
+    for name in names:
+        col = frame[name].to_numpy()
+        if name in ordinal:
+            index = ordinal[name]
+            col = np.array([index[v] for v in col], dtype=float)
+        else:
+            col = col.astype(float)
+        columns.append(col)
+    return names, np.column_stack(columns)
 
 
 def _pearson_matrix(X: np.ndarray) -> np.ndarray:
@@ -54,25 +83,53 @@ def correlation_matrix(spec: StudySpec, frame: pd.DataFrame) -> tuple[list[str],
     Returns ``(names, R)``: ``names`` lists included variables in order
     (predictors in spec order, then responses) and ``R`` is the symmetric
     Pearson correlation matrix aligned to ``names``.
-
-    Unordered categorical predictors are excluded entirely (Chris,
-    2026-12-09); ordinal levels encode 0..k-1 and stay in the matrix.
     """
-    names = [
-        p.name
-        for p in spec.predictors
-        if not (isinstance(p, CategoricalSpec) and not p.ordered)
-    ]
-    names += list(spec.response_names)
-    ordinal = _ordinal_indices(spec)
-    columns = []
-    for name in names:
-        col = frame[name].to_numpy()
-        if name in ordinal:
-            index = ordinal[name]
-            col = np.array([index[v] for v in col], dtype=float)
-        else:
-            col = col.astype(float)
-        columns.append(col)
-    X = np.column_stack(columns)
+    names, X = _design_matrix(spec, frame)
     return names, _pearson_matrix(X)
+
+
+def correlation_figure(spec: StudySpec, frame: pd.DataFrame) -> matplotlib.figure.Figure:
+    """N×N correlation matrix figure (approved M5 mockup 1 design).
+
+    Diagonal = per-variable distribution (histogram); lower triangle =
+    Pearson r cell colored on the flipped RdBu scale (blue = positive,
+    red = negative — Chris, 2026-12-09) with the r value as text; upper
+    triangle = scatter of the pair. Degenerate columns (empty, all-NaN)
+    render as blank cells instead of raising.
+    """
+    names, X = _design_matrix(spec, frame)
+    n = len(names)
+    fig = matplotlib.figure.Figure(figsize=(2.2 * n + 0.5, 2.0 * n + 0.5))
+    cmap = matplotlib.colormaps["RdBu"]
+    _, R = correlation_matrix(spec, frame)
+    for i in range(n):
+        for j in range(n):
+            ax = fig.add_subplot(n, n, i * n + j + 1)
+            ax.set_xticks([])
+            ax.set_yticks([])
+            for spine in ax.spines.values():
+                spine.set_color("#cccccc")
+            if i == j:
+                col = X[:, i]
+                col = col[np.isfinite(col)]
+                ax.hist(col, bins=10, color="#4C78A8", edgecolor="white", linewidth=0.5)
+            elif i > j:
+                v = R[i, j]
+                ax.set_facecolor(cmap((v + 1) / 2 * 0.85 + 0.075))
+                ax.text(
+                    0.5, 0.5, f"{v:+.2f}", ha="center", va="center",
+                    fontsize=10, fontweight="bold",
+                    color="white" if abs(v) > 0.55 else "#222222",
+                )
+            else:
+                xi, xj = X[:, i], X[:, j]
+                mask = np.isfinite(xi) & np.isfinite(xj)
+                ax.scatter(xj[mask], xi[mask], s=14, alpha=0.55,
+                           color="#4C78A8", edgecolor="none")
+    for j in range(n):
+        fig.axes[j].set_title(names[j], fontsize=10, fontweight="bold")
+    for i in range(n):
+        fig.axes[i * n].set_ylabel(names[i], fontsize=10, fontweight="bold",
+                                    rotation=90, labelpad=6)
+    fig.tight_layout()
+    return fig
