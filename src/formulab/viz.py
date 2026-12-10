@@ -14,6 +14,8 @@ import matplotlib
 import matplotlib.figure
 import numpy as np
 import pandas as pd
+from sklearn.gaussian_process import GaussianProcessRegressor
+from sklearn.gaussian_process.kernels import RBF, ConstantKernel, WhiteKernel
 
 from formulab.spec import CategoricalSpec, StudySpec
 
@@ -614,3 +616,129 @@ def input_dependence(
         deps.append(InputDependence(name=p.name, value=value, metric=metric))
     deps.sort(key=lambda d: -abs(d.value))
     return deps
+
+
+def sensitivity_figure(
+    spec: StudySpec, frame: pd.DataFrame, response_name: str
+) -> matplotlib.figure.Figure:
+    """Horizontal bars: signed dependence of a response on every input.
+
+    One bar per predictor, sorted by |dependence| (input_dependence order,
+    reversed so the strongest sits on top). Blue = positive, red = negative;
+    each bar is annotated with its value and method tag (rho/eta). Blank
+    figure when the response carries no dependence information.
+    """
+    deps = input_dependence(spec, frame, response_name)
+    fig = matplotlib.figure.Figure()
+    if not deps:
+        return fig
+    names = [d.name for d in deps][::-1]
+    values = [d.value for d in deps][::-1]
+    metrics = [d.metric for d in deps][::-1]
+    ax = fig.add_subplot(111)
+    colors = ["#4C78A8" if v >= 0 else "#C82423" for v in values]
+    bars = ax.barh(names, values, color=colors, height=0.62)
+    for bar, v, m in zip(bars, values, metrics):
+        ax.text(
+            v + (0.03 if v >= 0 else -0.03),
+            bar.get_y() + bar.get_height() / 2,
+            f"{v:+.2f} ({m})",
+            va="center", ha="left" if v >= 0 else "right", fontsize=9,
+        )
+    ax.axvline(0, color="#888888", lw=0.8)
+    ax.set_xlim(-1.08, 1.08)
+    ax.set_title(f"Sensitivity — {response_name!r}", fontsize=11, weight="bold")
+    ax.set_xlabel("signed dependence on input")
+    ax.grid(axis="x", color="#dddddd", lw=0.6)
+    ax.set_axisbelow(True)
+    return fig
+
+
+def _fix_value(arr: np.ndarray):
+    """Median for numeric columns, mode for string columns.
+
+    Returns the mode unchanged for string columns — GPR consumes only the
+    numeric columns; string columns are fixed at their mode for display
+    bookkeeping (the page never plots them as axes).
+    """
+    if arr.dtype.kind in "fi":
+        return float(np.median(arr))
+    vals, counts = np.unique(arr, return_counts=True)
+    return vals[int(np.argmax(counts))]
+
+
+def _axis_grid(col: np.ndarray, n: int = 90) -> np.ndarray:
+    """Linspace over the column's range; +-0.5 pad when constant."""
+    lo, hi = float(col.min()), float(col.max())
+    if lo == hi:
+        return np.linspace(lo - 0.5, hi + 0.5, n)
+    return np.linspace(lo, hi, n)
+
+
+def interaction_figure(
+    spec: StudySpec,
+    frame: pd.DataFrame,
+    response_name: str,
+    x_name: str,
+    y_name: str,
+) -> matplotlib.figure.Figure:
+    """Filled-contour GP surrogate mean over two selected input axes.
+
+    The surrogate is fit on the full predictor space; the two selected axes
+    vary over their observed range while every other input is fixed at its
+    median (numeric) or mode (categorical). Observed runs are overlaid.
+    Blank figure when the response has fewer than two distinct finite values.
+    """
+    fig = matplotlib.figure.Figure()
+    col = frame[response_name].to_numpy(dtype=float)
+    keep = np.isfinite(col)
+    target = col[keep]
+    if target.size < 2 or len(np.unique(target)) < 2:
+        return fig
+    columns: dict[str, np.ndarray] = {}
+    fit_names: list[str] = []
+    for p in spec.predictors:
+        arr = frame[p.name].to_numpy()
+        if p.name in (x_name, y_name):
+            columns[p.name] = arr[keep].astype(float)
+            fit_names.append(p.name)
+        elif arr.dtype.kind in "fi":
+            # numeric (continuous or ordinal-encoded) — fix at median for the fit
+            columns[p.name] = np.full(int(keep.sum()), float(np.median(arr)))
+            fit_names.append(p.name)
+        else:
+            # nominal string column — not GPR-consumable; fixed at mode, unused
+            columns[p.name] = np.full(int(keep.sum()), _fix_value(arr))
+    X = np.column_stack([columns[n] for n in fit_names])
+    gpr = GaussianProcessRegressor(
+        kernel=ConstantKernel(1.0) * RBF(length_scale=3.0) + WhiteKernel(0.1),
+        normalize_y=True, n_restarts_optimizer=2, random_state=0,
+    )
+    gpr.fit(X, target)
+    gx = _axis_grid(columns[x_name])
+    gy = _axis_grid(columns[y_name])
+    GGx, GGy = np.meshgrid(gx, gy)
+    n_grid = GGx.size
+    grid = np.column_stack([
+        GGx.ravel() if n == x_name
+        else GGy.ravel() if n == y_name
+        else np.full(n_grid, columns[n][0])
+        for n in fit_names
+    ])
+    Z = gpr.predict(grid).reshape(GGx.shape)
+    ax = fig.add_subplot(111)
+    cf = ax.contourf(GGx, GGy, Z, levels=24, cmap="viridis", alpha=0.9)
+    ax.contour(GGx, GGy, Z, levels=8, colors="white", linewidths=0.5, alpha=0.6)
+    ax.scatter(
+        columns[x_name], columns[y_name], s=34, color="#1a1a1a",
+        edgecolors="white", linewidths=0.6, zorder=5, label="observed runs",
+    )
+    ax.set_xlabel(x_name)
+    ax.set_ylabel(y_name)
+    ax.set_title(
+        f"Interaction surface — {response_name!r} over {x_name} × {y_name}",
+        fontsize=11, weight="bold",
+    )
+    fig.colorbar(cf, ax=ax, shrink=0.85, pad=0.02)
+    ax.legend(loc="upper right", framealpha=0.85, fontsize=9)
+    return fig

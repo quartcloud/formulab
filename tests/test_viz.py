@@ -660,11 +660,16 @@ def test_sensitivity_figure_blank_for_degenerate_target():
 
 
 def test_interaction_figure_surface_and_observed_points():
+    import matplotlib.collections
+
     spec = spec_from_dict(DEP_SPEC)
     fig = interaction_figure(spec, _dep_frame(), "y", "x1", "x2")
     assert len(fig.axes) >= 1
     ax = fig.axes[0]
-    scatters = [c for c in ax.collections if hasattr(c, "get_offsets")]
+    scatters = [
+        c for c in ax.collections
+        if isinstance(c, matplotlib.collections.PathCollection)
+    ]
     assert scatters and len(scatters[0].get_offsets()) == 5
 
 
