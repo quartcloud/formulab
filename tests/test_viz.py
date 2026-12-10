@@ -68,6 +68,34 @@ def test_correlation_matrix_constant_column_is_neutral():
     assert np.allclose(R[0, 2], 1.0)
 
 
+def test_correlation_matrix_treats_nan_pairwise():
+    spec = spec_from_dict(
+        {
+            "name": "nan_demo",
+            "predictors": [
+                {"name": "x1", "min": 0.0, "max": 10.0},
+                {"name": "x2", "min": 0.0, "max": 10.0},
+            ],
+            "responses": [{"name": "y", "direction": "maximize"}],
+        }
+    )
+    frame = pd.DataFrame(
+        {
+            "x1": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            "x2": [2.0, 1.0, 4.0, 3.0, 6.0, 5.0],
+            "y": [np.nan, 4.0, 6.0, 8.0, 10.0, 12.0],  # failed run -> NaN response
+        }
+    )
+    names, R = correlation_matrix(spec, frame)
+    assert np.all(np.isfinite(R))
+    # x1/x2 have no NaN: r uses all 6 rows = 14.5/17.5 (hand-verified)
+    assert np.isclose(R[0, 1], 14.5 / 17.5)
+    # x2/y share only the 5 finite-y rows: r = 20/sqrt(592) (hand-verified);
+    # listwise deletion would give 0.8220 instead — this pins pairwise semantics
+    assert np.isclose(R[1, 2], 20 / np.sqrt(592))
+    assert not np.isclose(R[0, 1], R[1, 2])
+
+
 def test_correlation_matrix_encodes_ordinal_categoricals_as_level_indices():
     spec = spec_from_dict(
         {
