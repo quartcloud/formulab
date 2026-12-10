@@ -248,6 +248,23 @@ def test_correlation_figure_survives_degenerate_columns():
     assert len(fig.axes) == 9
 
 
+def test_correlation_figure_size_is_capped_for_wide_studies():
+    # Chris 2026-12-10: unbounded figsize (2.2in per variable) blew past
+    # Streamlit's websocket message limit on wide studies -> the figure must
+    # stay bounded no matter how many variables the spec has.
+    n_pred, n_resp = 30, 6
+    predictors = [{"name": f"x{i}", "min": 0.0, "max": 1.0} for i in range(n_pred)]
+    responses = [{"name": f"y{i}", "direction": "maximize"} for i in range(n_resp)]
+    spec = spec_from_dict({"name": "wide", "predictors": predictors, "responses": responses})
+    cols = [f"x{i}" for i in range(n_pred)] + [f"y{i}" for i in range(n_resp)]
+    rng = np.random.default_rng(0)
+    frame = pd.DataFrame(rng.normal(size=(25, len(cols))), columns=cols)
+    fig = correlation_figure(spec, frame)
+    w, h = fig.get_size_inches()
+    assert w <= 16.0
+    assert h <= 16.0
+
+
 # --------------------------------------------------------------------------
 # response-profile view: candidate extraction from iteration records
 # --------------------------------------------------------------------------

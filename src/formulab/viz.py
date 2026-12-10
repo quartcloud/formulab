@@ -105,7 +105,14 @@ def correlation_figure(spec: StudySpec, frame: pd.DataFrame) -> matplotlib.figur
     """
     names, X = _design_matrix(spec, frame)
     n = len(names)
-    fig = matplotlib.figure.Figure(figsize=(2.2 * n + 0.5, 2.0 * n + 0.5))
+    # Bound the total figure size: the unbounded 2.2in-per-variable sizing
+    # blew past Streamlit's websocket message limit on wide studies
+    # (Chris, 2026-12-10 — "image is too big for streamlit to display").
+    fig_w = min(2.2 * n + 0.5, 16.0)
+    fig_h = min(2.0 * n + 0.5, 16.0)
+    fig = matplotlib.figure.Figure(figsize=(fig_w, fig_h))
+    cell = fig_w / max(n, 1)  # inches per cell column once capped
+    fs = 10.0 if cell >= 2.0 else max(5.0, cell * 4.5)
     cmap = matplotlib.colormaps["RdBu"]
     _, R = correlation_matrix(spec, frame)
     for i in range(n):
@@ -124,7 +131,7 @@ def correlation_figure(spec: StudySpec, frame: pd.DataFrame) -> matplotlib.figur
                 ax.set_facecolor(cmap((v + 1) / 2 * 0.85 + 0.075))
                 ax.text(
                     0.5, 0.5, f"{v:+.2f}", ha="center", va="center",
-                    fontsize=10, fontweight="bold",
+                    fontsize=fs, fontweight="bold",
                     color="white" if abs(v) > 0.55 else "#222222",
                 )
             else:
@@ -133,9 +140,9 @@ def correlation_figure(spec: StudySpec, frame: pd.DataFrame) -> matplotlib.figur
                 ax.scatter(xj[mask], xi[mask], s=14, alpha=0.55,
                            color="#4C78A8", edgecolor="none")
     for j in range(n):
-        fig.axes[j].set_title(names[j], fontsize=10, fontweight="bold")
+        fig.axes[j].set_title(names[j], fontsize=fs, fontweight="bold")
     for i in range(n):
-        fig.axes[i * n].set_ylabel(names[i], fontsize=10, fontweight="bold",
+        fig.axes[i * n].set_ylabel(names[i], fontsize=fs, fontweight="bold",
                                     rotation=90, labelpad=6)
     fig.tight_layout()
     return fig
