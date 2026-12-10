@@ -20,6 +20,7 @@ from formulab.viz import (
     candidate_profiles,
     correlation_figure,
     correlation_matrix,
+    input_dependence,
     pareto_connects_front,
     pareto_figure,
     pareto_front_indices,
@@ -516,3 +517,113 @@ def test_pareto_connects_front_only_for_two_directional_objectives():
     assert pareto_connects_front([("maximize", None), ("minimize", None), ("maximize", None)]) is False
     assert pareto_connects_front([("maximize", None)]) is False
     assert pareto_connects_front([]) is False
+
+
+# --------------------------------------------------------------------------
+# input dependence (M5 mockup 5): sensitivity of every response to every input
+# --------------------------------------------------------------------------
+
+
+DEP_SPEC = {
+    "name": "deps",
+    "predictors": [
+        {"name": "x1", "min": 0.0, "max": 10.0},
+        {"name": "x2", "min": 0.0, "max": 10.0},
+        {"name": "grade", "levels": ["low", "med", "high"], "ordered": True},
+        {"name": "supplier", "levels": ["A", "B", "C"]},
+    ],
+    "responses": [{"name": "y", "direction": "maximize"}],
+}
+
+
+def test_input_dependence_continuous_uses_spearman():
+    spec = spec_from_dict(DEP_SPEC)
+    frame = pd.DataFrame({
+        "x1": [0.0, 1.0, 2.0, 3.0, 4.0],
+        "x2": [4.0, 3.0, 2.0, 1.0, 0.0],
+        "grade": ["low", "med", "low", "high", "med"],
+        "supplier": ["A", "B", "A", "C", "B"],
+        "y": [0.0, 2.0, 1.0, 4.0, 3.0],
+    })
+    deps = {d.name: d for d in input_dependence(spec, frame, "y")}
+    # Spearman of x1=[0..4] vs y=[0,2,1,4,3] is exactly 0.8
+    assert deps["x1"].value == pytest.approx(0.8)
+    assert deps["x1"].metric == "rho"
+    # x2 is the exact reverse of x1 -> -0.8
+    assert deps["x2"].value == pytest.approx(-0.8)
+
+
+def test_input_dependence_ordinal_encodes_levels():
+    spec = spec_from_dict(DEP_SPEC)
+    frame = pd.DataFrame({
+        "x1": [0.0, 1.0, 2.0, 3.0, 4.0],
+        "x2": [0.0, 1.0, 2.0, 3.0, 4.0],
+        "grade": ["low", "med", "high", "low", "med"],
+        "supplier": ["A", "B", "A", "C", "B"],
+        "y": [0.0, 1.0, 2.0, 0.0, 1.0],
+    })
+    deps = {d.name: d for d in input_dependence(spec, frame, "y")}
+    # encoded grade [0,1,2,0,1] vs y [0,1,2,0,1] -> perfect rank agreement
+    assert deps["grade"].value == pytest.approx(1.0)
+    assert deps["grade"].metric == "rho"
+
+
+def test_input_dependence_nominal_uses_correlation_ratio():
+    spec = spec_from_dict(DEP_SPEC)
+    frame = pd.DataFrame({
+        "x1": [0.0, 1.0, 2.0, 3.0, 4.0],
+        "x2": [0.0, 1.0, 2.0, 3.0, 4.0],
+        "grade": ["low", "med", "low", "high", "med"],
+        "supplier": ["A", "B", "A", "C", "B"],
+        "y": [1.0, 2.0, 1.0, 0.0, 2.0],
+    })
+    deps = {d.name: d for d in input_dependence(spec, frame, "y")}
+    # supplier groups are each constant -> eta = 1.0 (groups explain all variance)
+    assert deps["supplier"].value == pytest.approx(1.0)
+    assert deps["supplier"].metric == "eta"
+
+
+def test_input_dependence_sorted_by_absolute_value():
+    spec = spec_from_dict(DEP_SPEC)
+    frame = pd.DataFrame({
+        "x1": [0.0, 1.0, 2.0, 3.0, 4.0],   # strong positive
+        "x2": [0.0, 1.0, 2.0, 3.0, 4.0],   # identical -> tie with x1
+        "grade": ["low", "med", "high", "low", "med"],
+        "supplier": ["A", "A", "A", "B", "B"],
+        "y": [4.0, 3.0, 2.0, 1.0, 0.0],     # strong negative
+    })
+    deps = input_dependence(spec, frame, "y")
+    values = [d.value for d in deps]
+    abs_values = [abs(v) for v in values]
+    assert abs_values == sorted(abs_values, reverse=True)
+    # stable sort: ties keep spec order (x1 before x2)
+    names = [d.name for d in deps]
+    assert names[:2] == ["x1", "x2"]
+
+
+def test_input_dependence_degenerate_target_returns_empty():
+    spec = spec_from_dict(DEP_SPEC)
+    frame = pd.DataFrame({
+        "x1": [0.0, 1.0, 2.0],
+        "x2": [0.0, 1.0, 2.0],
+        "grade": ["low", "med", "high"],
+        "supplier": ["A", "B", "C"],
+        "y": [float("nan")] * 3,
+    })
+    assert input_dependence(spec, frame, "y") == []
+    frame2 = frame.assign(y=[1.0, float("nan"), float("nan")])
+    assert input_dependence(spec, frame2, "y") == []
+
+
+def test_input_dependence_constant_input_column_is_zero():
+    spec = spec_from_dict(DEP_SPEC)
+    frame = pd.DataFrame({
+        "x1": [0.0, 1.0, 2.0, 3.0, 4.0],
+        "x2": [2.0, 2.0, 2.0, 2.0, 2.0],   # constant -> no signal
+        "grade": ["low", "med", "low", "high", "med"],
+        "supplier": ["A", "B", "A", "C", "B"],
+        "y": [0.0, 2.0, 1.0, 4.0, 3.0],
+    })
+    deps = {d.name: d for d in input_dependence(spec, frame, "y")}
+    assert deps["x2"].value == 0.0
+
