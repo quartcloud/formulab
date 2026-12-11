@@ -446,7 +446,8 @@ def test_response_profile_chart_maximize_strip_box_point_ci():
     chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
     spec = chart.to_dict()
     strip = spec["vconcat"][0]
-    assert _strip_marks(strip) == ["boxplot", "point", "rule"]
+    # the hover-overlay rect sits between the box and the predicted marks
+    assert _strip_marks(strip) == ["boxplot", "rect", "point", "rule"]
     # CI rule data: mean ± 1.96σ (yield: 50.0, 2.0)
     ci_rows = _strip_rows(spec, strip, "rule")
     assert ci_rows[0]["lo"] == pytest.approx(50.0 - 1.96 * 2.0)
@@ -459,17 +460,23 @@ def test_response_profile_chart_formula_strip_has_no_ci_rule():
     chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
     spec = chart.to_dict()
     strip = spec["vconcat"][2]  # cost ↓ ƒ — formula, std 0
-    assert _strip_marks(strip) == ["boxplot", "point"]
+    assert _strip_marks(strip) == ["boxplot", "rect", "point"]
 
 
 def test_response_profile_chart_target_strip_band_and_center_rule():
     chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
     spec = chart.to_dict()
     strip = spec["vconcat"][1]  # purity ◎ target 95 band 2
-    assert _strip_marks(strip) == ["boxplot", "point", "rule", "rect", "rule"]
-    rect_rows = _strip_rows(spec, strip, "rect")
-    assert rect_rows[0]["lo"] == 93.0
-    assert rect_rows[0]["hi"] == 97.0
+    assert _strip_marks(strip) == ["boxplot", "rect", "point", "rule", "rect", "rule"]
+    rect_rows = [
+        row
+        for layer in strip["layer"]
+        if (layer["mark"] if isinstance(layer["mark"], str) else layer["mark"]["type"]) == "rect"
+        for row in _rows_of(spec, layer.get("data") or strip.get("data"))
+    ]
+    band = next(r for r in rect_rows if "lo" in r)
+    assert band["lo"] == 93.0
+    assert band["hi"] == 97.0
 
 
 def test_response_profile_chart_point_tracks_selected_profile():
@@ -518,16 +525,17 @@ def test_response_profile_chart_palette_is_bright_for_dark_mode():
     # Chris 2026-12-11: the muted palette was dull in Streamlit dark mode.
     chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
     spec = chart.to_dict()
-    colors = {}
+    pairs = []
     for strip in spec["vconcat"]:
         for layer in strip["layer"]:
             mark = layer["mark"]
             if isinstance(mark, dict) and "color" in mark:
-                colors[mark["type"]] = mark["color"]
-    assert colors["boxplot"] == "#64B5F6"
-    assert colors["point"] == "#FF5252"
-    assert colors["rect"] == "#4ADE80"
-    assert colors["rule"] == "#FF5252"
+                pairs.append((mark["type"], mark["color"]))
+    assert ("boxplot", "#64B5F6") in pairs
+    assert ("point", "#FF5252") in pairs
+    assert ("rect", "#4ADE80") in pairs
+    assert ("rule", "#FF5252") in pairs  # CI rule
+    assert ("rule", "#4ADE80") in pairs  # target centre line
 
 
 def test_response_profile_chart_spacing_separates_panels():
@@ -544,7 +552,7 @@ def test_response_profile_chart_y_axis_labels_are_large():
     for strip in spec["vconcat"]:
         for layer in strip["layer"]:
             y = layer.get("encoding", {}).get("y", {})
-            assert y.get("axis", {}).get("labelFontSize") == 14
+            assert y.get("axis", {}).get("labelFontSize") == 16
 
 
 def test_response_profile_chart_boxplot_tooltip_names_the_response():
@@ -595,6 +603,7 @@ def test_response_profile_chart_target_marks_have_named_tooltips():
     rect_layer = next(
         layer for layer in strip["layer"]
         if (layer["mark"] if isinstance(layer["mark"], str) else layer["mark"]["type"]) == "rect"
+        and layer["mark"].get("color") == "#4ADE80"  # the target band, not the hover overlay
     )
     assert [t["title"] for t in rect_layer["encoding"]["tooltip"]] == [
         "band low of purity ◎",

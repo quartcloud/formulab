@@ -213,7 +213,7 @@ _DIR_GLYPH = {"maximize": "↑", "minimize": "↓", "target": "◎"}
 
 def _response_label(rs) -> str:
     """Display label for a response: name + direction glyph + ƒ marker."""
-    glyph = "◉" if rs.role == "monitor" else _DIR_GLYPH.get(rs.direction, "")
+    glyph = "◇" if rs.role == "monitor" else _DIR_GLYPH.get(rs.direction, "")
     label = f"{rs.name} {glyph}"
     if rs.formula is not None:
         label += " ƒ"
@@ -243,10 +243,11 @@ def profile_summary_frame(
     return pd.DataFrame(rows, columns=cols)
 
 
-_BOX_COLOR = "#4C78A8"
-_PRED_COLOR = "#C82423"
-_BAND_COLOR = "#2E8B57"
+_BOX_COLOR = "#64B5F6"
+_PRED_COLOR = "#FF5252"
+_BAND_COLOR = "#4ADE80"
 _STRIP_HEIGHT = 80
+_Y_LABEL_AXIS = alt.Axis(labelFontSize=16)
 
 
 def response_profile_chart(
@@ -262,7 +263,7 @@ def response_profile_chart(
     exact) — and, for target-direction responses, a green band + centre line.
     """
     strips = [_profile_strip_chart(rs, profile, training) for rs in spec.responses]
-    return alt.vconcat(*strips, spacing=6).resolve_scale(x="independent", y="independent")
+    return alt.vconcat(*strips, spacing=30).resolve_scale(x="independent", y="independent")
 
 
 def _profile_strip_chart(
@@ -278,7 +279,42 @@ def _profile_strip_chart(
         layers.append(
             alt.Chart(alt.Data(values=rows))
             .mark_boxplot(color=_BOX_COLOR, opacity=0.5)
-            .encode(x=alt.X("value:Q", title=None), y=alt.Y("g:N", title=None))
+            .encode(
+                x=alt.X("value:Q", title=None),
+                y=alt.Y("g:N", title=None, axis=_Y_LABEL_AXIS),
+                tooltip=[
+                    alt.Tooltip("max_value:Q", title=f"Max of {label} (training set)"),
+                    alt.Tooltip("upper_box_value:Q", title=f"Q3 of {label} (training set)"),
+                    alt.Tooltip("mid_box_value:Q", title=f"Median of {label} (training set)"),
+                    alt.Tooltip("lower_box_value:Q", title=f"Q1 of {label} (training set)"),
+                    alt.Tooltip("min_value:Q", title=f"Min of {label} (training set)"),
+                ],
+            )
+        )
+        # vega compiles the boxplot mark into sub-marks, and some of them keep
+        # vega's default tooltips ("Max of null") no matter what the layer
+        # encodes. An invisible overlay rect spanning min..max guarantees the
+        # named tooltip across the whole box and its whiskers.
+        q0, q1, q2, q3, q4 = (float(v) for v in np.percentile(tr, [0, 25, 50, 75, 100]))
+        layers.append(
+            alt.Chart(alt.Data(values=[{
+                "g": label,
+                "min_value": q0, "lower_box_value": q1, "mid_box_value": q2,
+                "upper_box_value": q3, "max_value": q4,
+            }]))
+            .mark_rect(color=_BOX_COLOR, opacity=0.0)
+            .encode(
+                x=alt.X("min_value:Q"),
+                x2=alt.X2("max_value:Q"),
+                y=alt.Y("g:N", axis=_Y_LABEL_AXIS),
+                tooltip=[
+                    alt.Tooltip("max_value:Q", title=f"Max of {label} (training set)"),
+                    alt.Tooltip("upper_box_value:Q", title=f"Q3 of {label} (training set)"),
+                    alt.Tooltip("mid_box_value:Q", title=f"Median of {label} (training set)"),
+                    alt.Tooltip("lower_box_value:Q", title=f"Q1 of {label} (training set)"),
+                    alt.Tooltip("min_value:Q", title=f"Min of {label} (training set)"),
+                ],
+            )
         )
     ms = profile.predicted.get(rs.name)
     if ms is not None:
@@ -289,7 +325,7 @@ def _profile_strip_chart(
             .mark_point(color=_PRED_COLOR, filled=True, size=60)
             .encode(
                 x=alt.X("mean:Q", title=None),
-                y=alt.Y("g:N", title=None),
+                y=alt.Y("g:N", title=None, axis=_Y_LABEL_AXIS),
                 tooltip=[
                     alt.Tooltip("mean:Q", title="predicted mean"),
                     alt.Tooltip("std:Q", title="std"),
@@ -300,29 +336,51 @@ def _profile_strip_chart(
         if std > 0:
             layers.append(
                 alt.Chart(alt.Data(values=[{
-                    "g": label, "lo": mean - 1.96 * std, "hi": mean + 1.96 * std,
+                    "g": label, "mean": mean,
+                    "lo": mean - 1.96 * std, "hi": mean + 1.96 * std,
                 }]))
-                .mark_rule(color=_PRED_COLOR, opacity=0.25, size=6)
-                .encode(x=alt.X("lo:Q"), x2=alt.X2("hi:Q"), y=alt.Y("g:N"))
+                .mark_rule(color=_PRED_COLOR, opacity=0.4, size=6)
+                .encode(
+                    x=alt.X("lo:Q"),
+                    x2=alt.X2("hi:Q"),
+                    y=alt.Y("g:N", axis=_Y_LABEL_AXIS),
+                    tooltip=[
+                        alt.Tooltip("mean:Q", title=f"predicted mean of {label}"),
+                        alt.Tooltip("lo:Q", title=f"95% CI low of {label}"),
+                        alt.Tooltip("hi:Q", title=f"95% CI high of {label}"),
+                    ],
+                )
             )
     if rs.direction == "target" and rs.target is not None and rs.band is not None:
         layers.append(
             alt.Chart(alt.Data(values=[{
                 "g": label, "lo": rs.target - rs.band, "hi": rs.target + rs.band,
             }]))
-            .mark_rect(color=_BAND_COLOR, opacity=0.14)
-            .encode(x=alt.X("lo:Q"), x2=alt.X2("hi:Q"), y=alt.Y("g:N"))
+            .mark_rect(color=_BAND_COLOR, opacity=0.2)
+            .encode(
+                x=alt.X("lo:Q"),
+                x2=alt.X2("hi:Q"),
+                y=alt.Y("g:N", axis=_Y_LABEL_AXIS),
+                tooltip=[
+                    alt.Tooltip("lo:Q", title=f"band low of {label}"),
+                    alt.Tooltip("hi:Q", title=f"band high of {label}"),
+                ],
+            )
         )
         layers.append(
             alt.Chart(alt.Data(values=[{"g": label, "target": rs.target}]))
             .mark_rule(color=_BAND_COLOR, opacity=0.5, size=1.5)
-            .encode(x=alt.X("target:Q"), y=alt.Y("g:N"))
+            .encode(
+                x=alt.X("target:Q"),
+                y=alt.Y("g:N", axis=_Y_LABEL_AXIS),
+                tooltip=[alt.Tooltip("target:Q", title=f"target of {label}")],
+            )
         )
     if not layers:
         # keep the strip (height + axis frame) alive when there is nothing to show
         layers = [
             alt.Chart(alt.Data(values=[])).mark_point()
-            .encode(x=alt.X("value:Q"), y=alt.Y("g:N"))
+            .encode(x=alt.X("value:Q"), y=alt.Y("g:N", axis=_Y_LABEL_AXIS))
         ]
     return alt.layer(*layers).properties(height=_STRIP_HEIGHT)
 
