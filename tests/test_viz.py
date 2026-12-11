@@ -488,6 +488,129 @@ def test_response_profile_chart_renders_with_no_training_or_predictions():
     rows = _strip_rows(spec, spec["vconcat"][0], "boxplot")
     assert len(rows) == 1  # NaN dropped
 
+
+def _monitor_spec():
+    return spec_from_dict(
+        {
+            "name": "mon_demo",
+            "predictors": [{"name": "x1", "min": 0.0, "max": 10.0}],
+            "responses": [
+                {"name": "watch", "direction": "maximize", "role": "monitor"},
+                {"name": "purity", "direction": "target", "target": 95.0, "band": 2.0},
+            ],
+        }
+    )
+
+
+def test_monitor_glyph_is_distinct_from_target_glyph():
+    # Chris 2026-12-11: monitor ◉ and target ◎ were near-identical circles
+    # at render size — the monitor marker must be a distinct shape family.
+    frame = profile_summary_frame(
+        [CandidateProfile(run_id="c1", kind="optimal", score=0.5,
+                          predicted={"watch": (1.0, 0.0), "purity": (95.0, 0.0)})],
+        _monitor_spec(),
+    )
+    assert "watch ◇" in frame.columns
+    assert "purity ◎" in frame.columns
+
+
+def test_response_profile_chart_palette_is_bright_for_dark_mode():
+    # Chris 2026-12-11: the muted palette was dull in Streamlit dark mode.
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    colors = {}
+    for strip in spec["vconcat"]:
+        for layer in strip["layer"]:
+            mark = layer["mark"]
+            if isinstance(mark, dict) and "color" in mark:
+                colors[mark["type"]] = mark["color"]
+    assert colors["boxplot"] == "#64B5F6"
+    assert colors["point"] == "#FF5252"
+    assert colors["rect"] == "#4ADE80"
+    assert colors["rule"] == "#FF5252"
+
+
+def test_response_profile_chart_spacing_separates_panels():
+    # Chris 2026-12-11: panels sat 6px apart — axis labels bled into the
+    # chart below; the stack needs real breathing room.
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    assert chart.to_dict()["spacing"] == 30
+
+
+def test_response_profile_chart_y_axis_labels_are_large():
+    # Chris 2026-12-11: the goal glyphs on the response labels were tiny.
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    for strip in spec["vconcat"]:
+        for layer in strip["layer"]:
+            y = layer.get("encoding", {}).get("y", {})
+            assert y.get("axis", {}).get("labelFontSize") == 14
+
+
+def test_response_profile_chart_boxplot_tooltip_names_the_response():
+    # Chris 2026-12-11: training boxplot tooltips read "Max of null" /
+    # "Q1 of null" — they must name the response and its set.
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    strip = spec["vconcat"][0]  # yield ↑
+    box_layer = next(
+        layer for layer in strip["layer"]
+        if (layer["mark"] if isinstance(layer["mark"], str) else layer["mark"]["type"]) == "boxplot"
+    )
+    titles = [t["title"] for t in box_layer["encoding"]["tooltip"]]
+    assert titles == [
+        "Max of yield ↑ (training set)",
+        "Q3 of yield ↑ (training set)",
+        "Median of yield ↑ (training set)",
+        "Q1 of yield ↑ (training set)",
+        "Min of yield ↑ (training set)",
+    ]
+
+
+def test_response_profile_chart_ci_rule_tooltip_shows_prediction_value():
+    # Chris 2026-12-11: hovering the red point/bar showed raw lo/hi fields
+    # and the response name where the predicted value belongs.
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    strip = spec["vconcat"][0]  # yield ↑
+    rule_layer = next(
+        layer for layer in strip["layer"]
+        if (layer["mark"] if isinstance(layer["mark"], str) else layer["mark"]["type"]) == "rule"
+        and "tooltip" in layer.get("encoding", {})
+    )
+    titles = [t["title"] for t in rule_layer["encoding"]["tooltip"]]
+    assert titles == [
+        "predicted mean of yield ↑",
+        "95% CI low of yield ↑",
+        "95% CI high of yield ↑",
+    ]
+    rows = _strip_rows(spec, strip, "rule")
+    assert rows[0]["mean"] == pytest.approx(50.0)
+
+
+def test_response_profile_chart_target_marks_have_named_tooltips():
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    strip = spec["vconcat"][1]  # purity ◎ target 95 band 2
+    rect_layer = next(
+        layer for layer in strip["layer"]
+        if (layer["mark"] if isinstance(layer["mark"], str) else layer["mark"]["type"]) == "rect"
+    )
+    assert [t["title"] for t in rect_layer["encoding"]["tooltip"]] == [
+        "band low of purity ◎",
+        "band high of purity ◎",
+    ]
+    target_rule = next(
+        (
+            layer for layer in strip["layer"]
+            if (layer["mark"] if isinstance(layer["mark"], str) else layer["mark"]["type"]) == "rule"
+            and "tooltip" in layer.get("encoding", {})
+            and [t["title"] for t in layer["encoding"]["tooltip"]] == ["target of purity ◎"]
+        ),
+        None,
+    )
+    assert target_rule is not None
+
 # --------------------------------------------------------------------------
 # Pareto front (M5): direction-aware dominance over optimize-role responses
 # --------------------------------------------------------------------------
