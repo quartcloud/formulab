@@ -379,15 +379,15 @@ def test_response_profiles_page_renders_latest_batch(home):
     no_exception(at)
     assert "response profiles" in all_text(at).lower()
     assert "resp-profile-candidate" in widget_help(at)
-    # native tables replace the matplotlib image (Chris, 2026-12-10)
-    assert len(at.dataframe) == 2
+    # summary table + faceted chart replace the old tables+strip (Chris, 2026-12-11)
+    assert len(at.dataframe) == 1
     summary_df = at.dataframe[0].value
     assert list(summary_df.columns) == ["run_id", "kind", "score", "y ↑"]
     assert summary_df["run_id"].tolist() == ["c1", "c2"]
     assert summary_df["y ↑"].tolist() == [50.0, 30.0]
 
 
-def test_response_profiles_detail_table_follows_selected_candidate(home):
+def test_response_profiles_selecting_candidate_reruns_cleanly(home):
     make_study()
     seed_runs()
     store.append_iteration("demo", _batch_record(
@@ -401,11 +401,11 @@ def test_response_profiles_detail_table_follows_selected_candidate(home):
     at.get_by_key("resp-profile-candidate").set_value("c2")
     at.run(timeout=300)
     no_exception(at)
-    detail = at.dataframe[1].value
-    row = detail[detail["response"] == "y ↑"].iloc[0]
-    assert row["predicted"] == 30.0
-    assert row["ci_lo"] == pytest.approx(30.0 - 1.96 * 3.0)
-    assert row["train_n"] > 0
+    # the faceted chart is not an AppTest-visible element (probed); the summary
+    # table stays intact across candidate switches
+    assert len(at.dataframe) == 1
+    summary_df = at.dataframe[0].value
+    assert summary_df["y ↑"].tolist() == [50.0, 30.0]
 
 
 def test_response_profiles_page_onboarding_when_no_studies(home):

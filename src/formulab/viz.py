@@ -18,7 +18,7 @@ import pandas as pd
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF, ConstantKernel, WhiteKernel
 
-from formulab.spec import CategoricalSpec, StudySpec
+from formulab.spec import CategoricalSpec, ResponseSpec, StudySpec
 
 
 def _ordinal_indices(spec: StudySpec) -> dict[str, dict[str, int]]:
@@ -243,55 +243,88 @@ def profile_summary_frame(
     return pd.DataFrame(rows, columns=cols)
 
 
-def profile_detail_frame(
+_BOX_COLOR = "#4C78A8"
+_PRED_COLOR = "#C82423"
+_BAND_COLOR = "#2E8B57"
+_STRIP_HEIGHT = 80
+
+
+def response_profile_chart(
     spec: StudySpec, profile: CandidateProfile, training: dict[str, np.ndarray]
-) -> pd.DataFrame:
-    """One row per response for the selected candidate (native view).
+) -> alt.Chart:
+    """Faceted profile chart: one horizontal strip per response, in spec order.
 
-    Columns: response label, predicted mean, 95% CI bounds, target band
-    ("lo–hi" for target-direction responses, em dash otherwise), and the
-    count of finite training values. Formula responses carry std 0, so
-    their CI collapses to the exact value.
+    Each strip gets its own x scale (vconcat + independent resolve), so
+    responses with wildly different magnitudes each get room to breathe.
+    Per strip: a faint boxplot of observed training values, a red point at
+    the predicted mean (hover for mean/std/train-n), a red rule for the 95%
+    CI — skipped when the interval is degenerate (formula responses are
+    exact) — and, for target-direction responses, a green band + centre line.
     """
-    rows = []
-    for rs in spec.responses:
-        ms = profile.predicted.get(rs.name)
-        predicted = float("nan") if ms is None else float(ms[0])
-        ci_lo = float("nan") if ms is None else ms[0] - 1.96 * ms[1]
-        ci_hi = float("nan") if ms is None else ms[0] + 1.96 * ms[1]
-        band = "—"
-        if rs.direction == "target" and rs.target is not None and rs.band is not None:
-            band = f"{rs.target - rs.band:g}–{rs.target + rs.band:g}"
-        tr = np.asarray(training.get(rs.name, np.array([])), dtype=float)
-        rows.append({
-            "response": _response_label(rs),
-            "predicted": predicted,
-            "ci_lo": ci_lo,
-            "ci_hi": ci_hi,
-            "target_band": band,
-            "train_n": int(np.isfinite(tr).sum()),
-        })
-    return pd.DataFrame(rows)
+    strips = [_profile_strip_chart(rs, profile, training) for rs in spec.responses]
+    return alt.vconcat(*strips, spacing=6).resolve_scale(x="independent", y="independent")
 
 
-def training_boxplot_chart(training: dict[str, np.ndarray], order: list[str]) -> alt.Chart:
-    """Native altair boxplot of observed training values, one row per response.
-
-    ``order`` fixes the categorical y ordering (spec response order);
-    responses missing from ``training`` simply have no box. NaN values are
-    dropped.
-    """
-    rows = [
-        {"response": name, "value": float(v)}
-        for name in order
-        for v in np.asarray(training.get(name, np.array([])), dtype=float)
-        if np.isfinite(v)
-    ]
-    # altair 6 rejects bare list data — wrap in alt.Data(values=...)
-    return alt.Chart(alt.Data(values=rows)).mark_boxplot().encode(
-        x=alt.X("value:Q", title="observed value"),
-        y=alt.Y("response:N", sort=order, title=None),
-    )
+def _profile_strip_chart(
+    rs: ResponseSpec, profile: CandidateProfile, training: dict[str, np.ndarray]
+) -> alt.Chart:
+    """One response's strip: training box + predicted point + CI/target marks."""
+    label = _response_label(rs)
+    layers: list[alt.Chart] = []
+    tr = np.asarray(training.get(rs.name, np.array([])), dtype=float)
+    tr = tr[np.isfinite(tr)]
+    if len(tr):
+        rows = [{"g": label, "value": float(v)} for v in tr]
+        layers.append(
+            alt.Chart(alt.Data(values=rows))
+            .mark_boxplot(color=_BOX_COLOR, opacity=0.5)
+            .encode(x=alt.X("value:Q", title=None), y=alt.Y("g:N", title=None))
+        )
+    ms = profile.predicted.get(rs.name)
+    if ms is not None:
+        mean, std = float(ms[0]), float(ms[1])
+        rows = [{"g": label, "mean": mean, "std": std, "n": len(tr)}]
+        layers.append(
+            alt.Chart(alt.Data(values=rows))
+            .mark_point(color=_PRED_COLOR, filled=True, size=60)
+            .encode(
+                x=alt.X("mean:Q", title=None),
+                y=alt.Y("g:N", title=None),
+                tooltip=[
+                    alt.Tooltip("mean:Q", title="predicted mean"),
+                    alt.Tooltip("std:Q", title="std"),
+                    alt.Tooltip("n:Q", title="train n"),
+                ],
+            )
+        )
+        if std > 0:
+            layers.append(
+                alt.Chart(alt.Data(values=[{
+                    "g": label, "lo": mean - 1.96 * std, "hi": mean + 1.96 * std,
+                }]))
+                .mark_rule(color=_PRED_COLOR, opacity=0.25, size=6)
+                .encode(x=alt.X("lo:Q"), x2=alt.X2("hi:Q"), y=alt.Y("g:N"))
+            )
+    if rs.direction == "target" and rs.target is not None and rs.band is not None:
+        layers.append(
+            alt.Chart(alt.Data(values=[{
+                "g": label, "lo": rs.target - rs.band, "hi": rs.target + rs.band,
+            }]))
+            .mark_rect(color=_BAND_COLOR, opacity=0.14)
+            .encode(x=alt.X("lo:Q"), x2=alt.X2("hi:Q"), y=alt.Y("g:N"))
+        )
+        layers.append(
+            alt.Chart(alt.Data(values=[{"g": label, "target": rs.target}]))
+            .mark_rule(color=_BAND_COLOR, opacity=0.5, size=1.5)
+            .encode(x=alt.X("target:Q"), y=alt.Y("g:N"))
+        )
+    if not layers:
+        # keep the strip (height + axis frame) alive when there is nothing to show
+        layers = [
+            alt.Chart(alt.Data(values=[])).mark_point()
+            .encode(x=alt.X("value:Q"), y=alt.Y("g:N"))
+        ]
+    return alt.layer(*layers).properties(height=_STRIP_HEIGHT)
 
 
 def _objective_utility(value: float, direction: str, target: float | None) -> float:

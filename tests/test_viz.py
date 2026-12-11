@@ -25,10 +25,9 @@ from formulab.viz import (
     pareto_connects_front,
     pareto_figure,
     pareto_front_indices,
-    profile_detail_frame,
     profile_summary_frame,
+    response_profile_chart,
     sensitivity_figure,
-    training_boxplot_chart,
     training_by_response,
 )
 
@@ -396,51 +395,98 @@ def test_profile_summary_frame_missing_prediction_is_nan():
     assert np.isnan(frame["cost ↓ ƒ"].iloc[0])
 
 
-def test_profile_detail_frame_rows_ci_band_and_train_n():
-    training = {"yield": np.array([1.0, 2.0, np.nan]), "purity": np.array([90.0, 96.0])}
-    frame = profile_detail_frame(_profile_spec(), _profiles()[0], training)
-    assert list(frame.columns) == ["response", "predicted", "ci_lo", "ci_hi",
-                                   "target_band", "train_n"]
-    assert frame["response"].tolist() == ["yield ↑", "purity ◎", "cost ↓ ƒ"]
-    assert frame["predicted"].tolist() == [50.0, 94.0, 7.0]
-    # 95% CI = mean ± 1.96σ
-    assert frame["ci_lo"].iloc[0] == pytest.approx(50.0 - 1.96 * 2.0)
-    assert frame["ci_hi"].iloc[0] == pytest.approx(50.0 + 1.96 * 2.0)
-    # formula response: std 0 → degenerate interval (exact value)
-    assert frame["ci_lo"].iloc[2] == frame["ci_hi"].iloc[2] == 7.0
-    # target band as "lo–hi"; em dash for non-target rows
-    assert frame["target_band"].tolist() == ["—", "93–97", "—"]
-    # training counts drop NaN
-    assert frame["train_n"].tolist() == [2, 2, 0]
+def _strip_marks(strip: dict) -> list[str]:
+    """Mark types of a strip's layers, in layer order."""
+    marks = []
+    for layer in strip["layer"]:
+        mark = layer["mark"]
+        marks.append(mark if isinstance(mark, str) else mark["type"])
+    return marks
 
 
-def test_profile_detail_frame_missing_prediction_is_nan():
-    profiles = [CandidateProfile(run_id="c1", kind="optimal", score=0.5, predicted={})]
-    frame = profile_detail_frame(_profile_spec(), profiles[0], {})
-    assert frame["predicted"].isna().all()
-    assert frame["ci_lo"].isna().all()
-    assert frame["train_n"].tolist() == [0, 0, 0]
+def _rows_of(chart_dict: dict, data: dict | None) -> list[dict]:
+    """Resolve an altair data reference (inline values or named dataset)."""
+    if data is None:
+        raise AssertionError("layer has no data")
+    if "values" in data:
+        return data["values"]
+    return chart_dict["datasets"][data["name"]]
 
 
-def test_training_boxplot_chart_mark_and_order():
-    training = {"yield": np.array([1.0, 2.0, np.nan]), "purity": np.array([90.0, 96.0])}
-    chart = training_boxplot_chart(training, ["yield", "purity", "cost"])
-    spec_dict = chart.to_dict()
-    mark = spec_dict["mark"]
-    mark_type = mark if isinstance(mark, str) else mark.get("type")
-    assert mark_type == "boxplot"
-    values = spec_dict["data"]["values"]
-    assert len(values) == 4  # NaN dropped
-    y_enc = spec_dict["encoding"]["y"]
-    assert y_enc["field"] == "response"
-    assert y_enc["sort"] == ["yield", "purity", "cost"]
+def _strip_rows(chart_dict: dict, strip: dict, mark_type: str) -> list[dict]:
+    """Data rows backing the first layer of ``mark_type`` in a strip.
+
+    altair's serialization shape varies: private per-layer data is inlined as
+    ``{"values": [...]}``, shared data is extracted into top-level ``datasets``
+    keyed by name, and single-layer strips hoist the data to the strip level.
+    """
+    for layer in strip["layer"]:
+        mark = layer["mark"]
+        mtype = mark if isinstance(mark, str) else mark["type"]
+        if mtype == mark_type:
+            return _rows_of(chart_dict, layer.get("data") or strip.get("data"))
+    raise AssertionError(f"no {mark_type!r} layer in strip")
 
 
-def test_training_boxplot_chart_empty_training_renders():
-    chart = training_boxplot_chart({}, ["yield"])
-    mark = chart.to_dict()["mark"]
-    mark_type = mark if isinstance(mark, str) else mark.get("type")
-    assert mark_type == "boxplot"
+def test_response_profile_chart_vconcat_with_independent_scales():
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    assert spec["resolve"] == {"scale": {"x": "independent", "y": "independent"}}
+    assert len(spec["vconcat"]) == 3
+
+
+def test_response_profile_chart_strips_follow_spec_order_with_glyph_labels():
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    labels = [_strip_rows(spec, strip, "boxplot")[0]["g"] for strip in spec["vconcat"]]
+    assert labels == ["yield ↑", "purity ◎", "cost ↓ ƒ"]
+
+
+def test_response_profile_chart_maximize_strip_box_point_ci():
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    strip = spec["vconcat"][0]
+    assert _strip_marks(strip) == ["boxplot", "point", "rule"]
+    # CI rule data: mean ± 1.96σ (yield: 50.0, 2.0)
+    ci_rows = _strip_rows(spec, strip, "rule")
+    assert ci_rows[0]["lo"] == pytest.approx(50.0 - 1.96 * 2.0)
+    assert ci_rows[0]["hi"] == pytest.approx(50.0 + 1.96 * 2.0)
+    pt_rows = _strip_rows(spec, strip, "point")
+    assert pt_rows[0]["mean"] == 50.0
+
+
+def test_response_profile_chart_formula_strip_has_no_ci_rule():
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    strip = spec["vconcat"][2]  # cost ↓ ƒ — formula, std 0
+    assert _strip_marks(strip) == ["boxplot", "point"]
+
+
+def test_response_profile_chart_target_strip_band_and_center_rule():
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    strip = spec["vconcat"][1]  # purity ◎ target 95 band 2
+    assert _strip_marks(strip) == ["boxplot", "point", "rule", "rect", "rule"]
+    rect_rows = _strip_rows(spec, strip, "rect")
+    assert rect_rows[0]["lo"] == 93.0
+    assert rect_rows[0]["hi"] == 97.0
+
+
+def test_response_profile_chart_point_tracks_selected_profile():
+    chart = response_profile_chart(_profile_spec(), _profiles()[1], _training())
+    spec = chart.to_dict()
+    pt_rows = _strip_rows(spec, spec["vconcat"][0], "point")
+    assert pt_rows[0]["mean"] == 30.0  # c2: yield (30.0, 3.0)
+
+
+def test_response_profile_chart_renders_with_no_training_or_predictions():
+    profile = CandidateProfile(run_id="c1", kind="optimal", score=0.5, predicted={})
+    training = {"yield": np.array([1.0, np.nan])}
+    chart = response_profile_chart(_profile_spec(), profile, training)
+    spec = chart.to_dict()
+    assert len(spec["vconcat"]) == 3
+    rows = _strip_rows(spec, spec["vconcat"][0], "boxplot")
+    assert len(rows) == 1  # NaN dropped
 
 # --------------------------------------------------------------------------
 # Pareto front (M5): direction-aware dominance over optimize-role responses

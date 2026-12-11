@@ -33,10 +33,9 @@ from formulab.viz import (
     input_dependence,
     interaction_figure,
     pareto_figure,
-    profile_detail_frame,
     profile_summary_frame,
+    response_profile_chart,
     sensitivity_figure,
-    training_boxplot_chart,
     training_by_response,
 )
 
@@ -356,20 +355,17 @@ def _page_response_profiles(summary) -> None:
     ids = [p.run_id for p in profiles]
     selected = st.selectbox(
         "Candidate", ids, key="resp-profile-candidate",
-        help="Which candidate the detail table below focuses on. "
+        help="Which candidate the chart below focuses on. "
              "The comparison table always shows every candidate in the latest batch.",
     )
     st.subheader(f"Candidates — latest batch ({len(profiles)})")
     st.dataframe(profile_summary_frame(profiles, spec), width="stretch", hide_index=True)
     sel = next(p for p in profiles if p.run_id == selected)
-    st.subheader(f"Detail — {selected}")
-    st.dataframe(profile_detail_frame(spec, sel, training), width="stretch", hide_index=True)
-    st.subheader("Training distributions")
-    st.altair_chart(training_boxplot_chart(training, [rs.name for rs in spec.responses]),
-                    width="stretch")
+    st.altair_chart(response_profile_chart(spec, sel, training), width="stretch")
     st.caption(
-        "comparison table: predicted means per candidate · detail table: 95% CI "
-        "(formula responses are exact) · boxplot: observed training values — hover for stats"
+        "one panel per response, each on its own scale · faint box: training values · "
+        "red point: predicted mean · red bar: 95% CI · green band: target range · "
+        "hover a point for mean / std / train n"
     )
 
 
