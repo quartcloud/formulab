@@ -442,3 +442,29 @@ def test_iterations_append_and_order():
 def test_iterations_missing_study_raises():
     with pytest.raises(ValueError, match="not found"):
         store.iterations("ghost")
+
+# --------------------------------------------------------------------------- #
+# delete_study (Chris, 2026-12-15): permanent removal — the cleanup path for
+# studies that outlived their usefulness
+# --------------------------------------------------------------------------- #
+
+
+def test_delete_study_removes_directory_and_listing():
+    store.create_study("keep", _spec())
+    store.create_study("gone", _spec())
+    store.append_runs("gone", [Run(run_id="r1", values={"x": 0.5}, responses={"y": 1.0})])
+    store.delete_study("gone")
+    assert [s.name for s in store.list_studies()] == ["keep"]
+    assert not (store.studies_root() / "gone").exists()
+
+
+def test_delete_missing_study_raises_value_error():
+    with pytest.raises(ValueError, match="not found"):
+        store.delete_study("nope")
+
+
+def test_delete_archived_study_works():
+    store.create_study("gone", _spec())
+    store.archive_study("gone")
+    store.delete_study("gone")
+    assert store.list_studies() == []

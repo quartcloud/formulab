@@ -390,3 +390,28 @@ def test_study_export_defaults_to_json_format(home, tmp_path):
     assert r.returncode == 0, r.stderr
     bundle = json.loads(out.read_text())
     assert bundle["study"] == "quad"
+
+
+# --------------------------------------------------------------------------- #
+# study delete (Chris, 2026-12-15)
+# --------------------------------------------------------------------------- #
+
+
+def test_study_delete_cli_flow(home):
+    _run_cli("study", "create", "quad", "--spec", _spec_file(home), home=home)
+    r = _run_cli("study", "delete", "quad", home=home)
+    assert r.returncode == 0, r.stderr
+    assert "deleted" in r.stdout
+    r = _run_cli("study", "list", home=home)
+    assert "quad" not in r.stdout
+    # deleting a missing study is a clean error, not a traceback
+    r = _run_cli("study", "delete", "quad", home=home)
+    assert r.returncode == 1
+    assert "not found" in (r.stderr + r.stdout).lower()
+
+
+def test_study_delete_archived_study_cli(home):
+    _run_cli("study", "create", "quad", "--spec", _spec_file(home), home=home)
+    _run_cli("study", "archive", "quad", home=home)
+    r = _run_cli("study", "delete", "quad", home=home)
+    assert r.returncode == 0, r.stderr

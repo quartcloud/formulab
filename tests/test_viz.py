@@ -928,3 +928,42 @@ def test_interaction_figure_blank_for_degenerate_target():
     # constant response carries no surface information either
     fig = interaction_figure(spec, _dep_frame(y=[1.0] * 5), "y", "x1", "x2")
     assert len(fig.axes) == 0
+
+
+# --------------------------------------------------------------------------
+# candidate input values (Chris, 2026-12-15): the comparison table must be
+# able to show the predictors that produced each predicted response, and the
+# values must survive an app restart (they live in the iteration audit trail).
+# --------------------------------------------------------------------------
+
+
+def test_candidate_profiles_carries_input_values():
+    records = _records([("c1", "optimal", 0.9, {"y": (2.0, 0.0)})])
+    profiles = candidate_profiles(records)
+    assert profiles[0].values == {"x1": 1.0}
+
+
+def test_candidate_profiles_values_empty_when_record_lacks_them():
+    rec = {"iteration": 1, "candidates": [
+        {"run_id": "c1", "kind": "optimal", "score": 0.5, "predicted": {}}]}
+    profiles = candidate_profiles([rec])
+    assert profiles[0].values == {}
+
+
+def test_profile_summary_frame_include_inputs_adds_predictor_columns():
+    profiles = [
+        CandidateProfile(run_id="c1", kind="optimal", score=0.9,
+                        predicted={"yield": (50.0, 2.0)}, values={"x1": 3.5}),
+        CandidateProfile(run_id="c2", kind="exploratory", score=0.4,
+                        predicted={"yield": (30.0, 3.0)}),
+    ]
+    frame = profile_summary_frame(profiles, _profile_spec(), include_inputs=True)
+    assert list(frame.columns) == ["run_id", "kind", "score", "x1",
+                                   "yield ↑", "purity ◎", "cost ↓ ƒ"]
+    assert frame["x1"].tolist()[0] == 3.5
+    assert np.isnan(frame["x1"].tolist()[1])  # missing input -> blank cell
+
+
+def test_profile_summary_frame_default_excludes_input_columns():
+    frame = profile_summary_frame(_profiles(), _profile_spec())
+    assert "x1" not in frame.columns

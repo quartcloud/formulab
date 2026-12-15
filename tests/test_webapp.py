@@ -77,7 +77,7 @@ HELPED_WIDGETS = {
         "req-no-warm-start", "req-sparsity-override", "req-sparsity-budget",
         "req-sparsity-explore",
     ],
-    "Response profiles": ["resp-profile-candidate"],
+    "Response profiles": ["resp-profile-candidate", "resp-profile-show-inputs"],
     "Sensitivity": ["sens-response", "sens-x", "sens-y"],
     "Ingest results": ["ingest-file", "ingest-csv"],
 }
@@ -268,6 +268,9 @@ def test_archived_study_shows_readonly_warning(home):
     seed_runs()
     store.archive_study("demo")
     at = boot()
+    # archived studies leave the dropdown by default (Chris, 2026-12-15)
+    at.get_by_key("show-archived-studies").check()
+    at.run(timeout=300)
     select_study(at, "demo")
     no_exception(at)
     assert "archived" in all_text(at).lower()
@@ -343,6 +346,8 @@ def test_correlations_page_is_readonly_for_archived_study(home):
     seed_runs()
     store.archive_study("demo")
     at = boot()
+    at.get_by_key("show-archived-studies").check()
+    at.run(timeout=300)
     select_study(at, "demo")
     goto(at, "Correlations")
     no_exception(at)
@@ -379,10 +384,11 @@ def test_response_profiles_page_renders_latest_batch(home):
     no_exception(at)
     assert "response profiles" in all_text(at).lower()
     assert "resp-profile-candidate" in widget_help(at)
-    # summary table + faceted chart replace the old tables+strip (Chris, 2026-12-11)
+    # summary table + faceted chart replace the old tables+strip (Chris, 2026-12-11);
+    # input (predictor) columns shown by default since 2026-12-15 (Chris)
     assert len(at.dataframe) == 1
     summary_df = at.dataframe[0].value
-    assert list(summary_df.columns) == ["run_id", "kind", "score", "y ↑"]
+    assert list(summary_df.columns) == ["run_id", "kind", "score", "x1", "x2", "y ↑"]
     assert summary_df["run_id"].tolist() == ["c1", "c2"]
     assert summary_df["y ↑"].tolist() == [50.0, 30.0]
 
@@ -430,6 +436,8 @@ def test_response_profiles_page_is_readonly_for_archived_study(home):
     store.append_iteration("demo", _batch_record(("c1", "optimal", 0.9, {"y": (1.0, 0.0)})))
     store.archive_study("demo")
     at = boot()
+    at.get_by_key("show-archived-studies").check()
+    at.run(timeout=300)
     select_study(at, "demo")
     goto(at, "Response profiles")
     no_exception(at)
@@ -497,6 +505,8 @@ def test_pareto_front_page_is_readonly_for_archived_study(home):
     store.create_study("paredemo", spec_from_dict(PARETO_SPEC))
     store.archive_study("paredemo")
     at = boot()
+    at.get_by_key("show-archived-studies").check()
+    at.run(timeout=300)
     select_study(at, "paredemo")
     goto(at, "Pareto front")
     no_exception(at)
@@ -602,6 +612,8 @@ def test_seed_page_is_readonly_for_archived_study(home):
     make_study()
     store.archive_study("demo")
     at = boot()
+    at.get_by_key("show-archived-studies").check()
+    at.run(timeout=300)
     select_study(at, "demo")
     goto(at, "Seed data")
     no_exception(at)
@@ -884,6 +896,8 @@ def test_sensitivity_page_is_readonly_for_archived_study(home):
     store.create_study("sensdemo", spec_from_dict(SENS_SPEC))
     store.archive_study("sensdemo")
     at = boot()
+    at.get_by_key("show-archived-studies").check()
+    at.run(timeout=300)
     select_study(at, "sensdemo")
     goto(at, "Sensitivity")
     no_exception(at)
@@ -983,6 +997,8 @@ def test_iterations_page_archived_readonly(home):
     store.append_iteration("demo", _it_record(1, {"y": 0.5}))
     store.archive_study("demo")
     at = boot()
+    at.get_by_key("show-archived-studies").check()
+    at.run(timeout=300)
     at = goto(at, "Iterations")
     no_exception(at)
     assert "archived" in all_text(at).lower()
@@ -995,3 +1011,127 @@ def test_iterations_page_handles_legacy_records_without_cv_r2(home):
     at = goto(at, "Iterations")
     no_exception(at)
     assert "No CV R" in all_text(at) or "cv_r2" in all_text(at).lower()
+
+
+# --------------------------------------------------------------------------
+# candidate comparison table with inputs + study lifecycle cleanup
+# (Chris, 2026-12-15: the predicted summary must survive leaving the app;
+# archived studies leave the dropdown by default; studies can be deleted)
+# --------------------------------------------------------------------------
+
+
+def _values_batch_record(*cands):
+    """Iteration record whose candidates carry input values (like the CLI)."""
+    return {
+        "iteration": 1,
+        "candidates": [
+            {"run_id": rid, "kind": kind, "score": score,
+             "values": {"x1": 1.0 + float(i), "x2": 0.5 * float(i)},
+             "predicted": {r: [m, s] for r, (m, s) in pred.items()}}
+            for i, (rid, kind, score, pred) in enumerate(cands)
+        ],
+    }
+
+
+def test_response_profiles_table_shows_input_columns_by_default(home):
+    make_study()
+    seed_runs()
+    store.append_iteration("demo", _values_batch_record(
+        ("c1", "optimal", 0.9, {"y": (50.0, 2.0)}),
+        ("c2", "exploratory", 0.4, {"y": (30.0, 3.0)}),
+    ))
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Response profiles")
+    no_exception(at)
+    summary_df = at.dataframe[0].value
+    assert list(summary_df.columns) == ["run_id", "kind", "score", "x1", "x2", "y ↑"]
+    assert summary_df["x1"].tolist() == [1.0, 2.0]
+    assert summary_df["x2"].tolist() == [0.0, 0.5]
+
+
+def test_response_profiles_input_columns_toggle_hides_them(home):
+    make_study()
+    seed_runs()
+    store.append_iteration("demo", _values_batch_record(
+        ("c1", "optimal", 0.9, {"y": (50.0, 2.0)})))
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Response profiles")
+    at.get_by_key("resp-profile-show-inputs").uncheck()
+    at.run(timeout=300)
+    no_exception(at)
+    summary_df = at.dataframe[0].value
+    assert list(summary_df.columns) == ["run_id", "kind", "score", "y ↑"]
+
+
+def test_predicted_summary_survives_leaving_the_app(home):
+    """Chris, 2026-12-15: generate candidates, leave the app (fresh session
+    state), come back — the comparison table with inputs must still be there,
+    rebuilt from the persisted iteration audit trail."""
+    make_study()
+    seed_runs()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Request candidates")
+    at.get_by_key("req-generate").click()
+    at.run(timeout=300)
+    no_exception(at)
+    # leave: a brand-new AppTest has empty session state
+    at2 = boot()
+    select_study(at2, "demo")
+    goto(at2, "Response profiles")
+    no_exception(at2)
+    summary_df = at2.dataframe[0].value
+    assert len(summary_df) == 3  # default req-n = 3
+    assert "x1" in summary_df.columns
+
+
+def test_archived_study_hidden_from_dropdown_by_default(home):
+    make_study("demo")
+    make_study("old")
+    store.archive_study("old")
+    at = boot()
+    no_exception(at)
+    assert at.get_by_key("study-select").options == ["demo"]
+
+
+def test_show_archived_checkbox_reveals_archived_study(home):
+    make_study("demo")
+    make_study("old")
+    store.archive_study("old")
+    at = boot()
+    at.get_by_key("show-archived-studies").check()
+    at.run(timeout=300)
+    no_exception(at)
+    assert at.get_by_key("study-select").options == ["demo", "old"]
+
+
+def test_delete_study_two_step_confirmation(home):
+    make_study("demo")
+    make_study("old")
+    at = boot()
+    select_study(at, "demo")
+    at.get_by_key("delete-study").click()
+    at.run(timeout=300)
+    no_exception(at)
+    # first click only arms the confirmation; nothing is deleted yet
+    assert [s.name for s in store.list_studies()] == ["demo", "old"]
+    at.get_by_key("confirm-delete-study").click()
+    at.run(timeout=300)
+    no_exception(at)
+    assert [s.name for s in store.list_studies()] == ["old"]
+    assert any("demo" in str(e.value) for e in at.success)
+
+
+def test_delete_study_cancel_keeps_it(home):
+    make_study("demo")
+    at = boot()
+    select_study(at, "demo")
+    at.get_by_key("delete-study").click()
+    at.run(timeout=300)
+    no_exception(at)
+    at.get_by_key("cancel-delete-study").click()
+    at.run(timeout=300)
+    no_exception(at)
+    assert [s.name for s in store.list_studies()] == ["demo"]
