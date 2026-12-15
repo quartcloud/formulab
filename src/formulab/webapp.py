@@ -113,15 +113,27 @@ def main() -> None:
     studies = store.list_studies()
     selected = None
     if studies:
-        names = [s.name for s in studies]
-        chosen = st.sidebar.selectbox("Study", names, key="study-select")
-        selected = next(s for s in studies if s.name == chosen)
-        if selected.archived:
-            st.sidebar.warning(f"Study {selected.name!r} is archived — read-only.")
-        elif st.sidebar.button("Archive study", key="archive-study"):
-            store.archive_study(selected.name)
-            st.session_state["flash"] = f"Archived study {selected.name!r}"
-            st.rerun()
+        # archived studies leave the dropdown by default (Chris, 2026-12-15):
+        # the list was getting long and messy; the checkbox reveals them again
+        show_archived = st.sidebar.checkbox(
+            "Show archived",
+            value=False,
+            key="show-archived-studies",
+            help="Archived studies are hidden from the Study dropdown by default; "
+                 "check this to reveal them (they stay read-only).",
+        )
+        visible = [s for s in studies if show_archived or not s.archived]
+        if visible:
+            names = [s.name for s in visible]
+            chosen = st.sidebar.selectbox("Study", names, key="study-select")
+            selected = next(s for s in visible if s.name == chosen)
+            if selected.archived:
+                st.sidebar.warning(f"Study {selected.name!r} is archived — read-only.")
+            elif st.sidebar.button("Archive study", key="archive-study"):
+                store.archive_study(selected.name)
+                st.session_state["flash"] = f"Archived study {selected.name!r}"
+                st.rerun()
+            _delete_study_controls(selected)
 
     if page == "Workflow":
         _page_workflow()
@@ -147,6 +159,33 @@ def main() -> None:
         _page_sensitivity(selected)
     elif page == "Ingest results":
         _page_ingest(selected)
+
+
+def _delete_study_controls(selected) -> None:
+    """Two-step permanent delete for the selected study (Chris, 2026-12-15).
+
+    The first click only arms the confirmation; nothing is removed until the
+    confirm button is clicked. Deleting also clears the study-select widget
+    state so the dropdown re-initializes from the remaining studies.
+    """
+    pending = st.session_state.get("pending-delete-study")
+    if pending == selected.name:
+        st.sidebar.warning(
+            f"Permanently delete study {selected.name!r}? This cannot be undone."
+        )
+        c1, c2 = st.sidebar.columns(2)
+        if c1.button("Confirm delete", key="confirm-delete-study", type="primary"):
+            store.delete_study(selected.name)
+            st.session_state.pop("pending-delete-study", None)
+            st.session_state.pop("study-select", None)
+            st.session_state["flash"] = f"Deleted study {selected.name!r}"
+            st.rerun()
+        if c2.button("Cancel", key="cancel-delete-study"):
+            st.session_state.pop("pending-delete-study", None)
+            st.rerun()
+    elif st.sidebar.button("Delete study", key="delete-study"):
+        st.session_state["pending-delete-study"] = selected.name
+        st.rerun()
 
 
 def _no_studies() -> None:
@@ -358,8 +397,14 @@ def _page_response_profiles(summary) -> None:
         help="Which candidate the chart below focuses on. "
              "The comparison table always shows every candidate in the latest batch.",
     )
+    show_inputs = st.checkbox(
+        "Show input (predictor) columns", value=True, key="resp-profile-show-inputs",
+        help="Adds one column per predictor holding the candidate's input value, so "
+             "candidates can be compared side by side. Uncheck for a compact view.",
+    )
     st.subheader(f"Candidates — latest batch ({len(profiles)})")
-    st.dataframe(profile_summary_frame(profiles, spec), width="stretch", hide_index=True)
+    st.dataframe(profile_summary_frame(profiles, spec, include_inputs=show_inputs),
+                  width="stretch", hide_index=True)
     sel = next(p for p in profiles if p.run_id == selected)
     st.altair_chart(response_profile_chart(spec, sel, training), width="stretch")
     st.caption(

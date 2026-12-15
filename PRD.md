@@ -55,7 +55,7 @@ Workflow loop:
 
 | ID | Requirement |
 |----|-------------|
-| FR-1 | Study management: create / rename / archive studies; each study has isolated data, models, and iteration history. |
+| FR-1 | Study management: create / rename / archive / delete studies; each study has isolated data, models, and iteration history. Archived studies leave the app's study dropdown by default (revealed via a sidebar toggle). |
 | FR-2 | Predictor spec: continuous with [min, max] + units; **categorical** with an explicit level list (optional `ordered` flag for ordinal levels, e.g., low/med/high); optional **bounded-sum group** — members sum to at most a configured cap (e.g., 100% − fixed unmodeled portion of the formula); the remainder is a constant offset outside the model. Sum groups contain continuous members only. |
 | FR-3 | Response spec: direction ∈ {maximize, minimize, target}; target value ± acceptable band; importance weight; role ∈ {optimize, monitor} — monitor responses are fit and reported (interaction tracking) but excluded from acquisition. |
 | FR-4 | Data entry: CSV import with validation report; manual row edit; run status (pending / completed / failed + reason). |

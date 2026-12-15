@@ -156,7 +156,7 @@ pip install -e ".[web]" && streamlit run src/formulab/webapp.py
 | Iterations | Per-iteration records table + CV R² trajectory (M5) |
 | Correlations | Pearson correlation matrix of inputs + responses, distribution plots on the diagonal (M5) |
 | Request candidates | Generate the next batch: optimal + exploratory, with predictions ± interval |
-| Response profiles | Candidate × response table + per-response detail panels (M5) |
+| Response profiles | Candidate × response table (predictor-input columns toggleable) + per-response detail panels (M5) |
 | Pareto front | Response-space scatter with direction-aware dominance rings (M5) |
 | Sensitivity | Input-dependence bars (Spearman ρ / correlation-ratio η) + GP interaction surface with free-pick axes (M5) |
 | Ingest results | Append lab outcomes by run_id |
@@ -172,6 +172,7 @@ All commands run as `python -m formulab <command>` (no console-script entry poin
 | `study list` | List studies with run counts | |
 | `study show` | Show study status + convergence signals | `NAME` |
 | `study archive` / `study rename` | Lifecycle management (archive blocks writes, never reads) | |
+| `study delete` | Permanently remove a study (irreversible; works on archived studies too) | `NAME` |
 | `study export` | Full study export (NFR-3, no lock-in) | `NAME --format json\|csv --out FILE` — json = lossless bundle (spec + effective runs + iterations + archived flag); csv = flat runs table (run_id, status, predictors, responses) that round-trips through `results ingest` |
 | `results ingest` | Append lab outcomes, last-wins per run_id | `NAME --file FILE` |
 

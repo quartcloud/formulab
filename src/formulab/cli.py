@@ -482,6 +482,12 @@ def cmd_study_rename(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_study_delete(args: argparse.Namespace) -> int:
+    store.delete_study(args.name)
+    print(f"deleted study {args.name!r}")
+    return 0
+
+
 def cmd_study_export(args: argparse.Namespace) -> int:
     out = Path(args.out)
     if out.parent and not out.parent.exists():
@@ -584,7 +590,8 @@ def build_parser() -> argparse.ArgumentParser:
     opt.add_argument("--out", required=True, help="output CSV path for candidates")
     opt.set_defaults(func=cmd_optimize)
 
-    study_p = sub.add_parser("study", help="manage studies (create/list/show/archive/rename/export)")
+    study_p = sub.add_parser(
+        "study", help="manage studies (create/list/show/archive/rename/delete/export)")
     study_sub = study_p.add_subparsers(dest="study_command", required=True)
 
     c = study_sub.add_parser("create", help="create a study from a spec JSON file")
@@ -607,6 +614,10 @@ def build_parser() -> argparse.ArgumentParser:
     rn.add_argument("old")
     rn.add_argument("new")
     rn.set_defaults(func=cmd_study_rename)
+
+    dl = study_sub.add_parser("delete", help="permanently delete a study (irreversible)")
+    dl.add_argument("name")
+    dl.set_defaults(func=cmd_study_delete)
 
     ex = study_sub.add_parser("export", help="export a study (NFR-3: CSV/JSON, no lock-in)")
     ex.add_argument("name", help="study name")

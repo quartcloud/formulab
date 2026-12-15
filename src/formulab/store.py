@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -128,6 +129,18 @@ def rename_study(old: str, new: str) -> None:
     if (dst / "spec.json").exists():
         raise ValueError(f"study {new!r} already exists")
     src.rename(dst)
+
+
+def delete_study(name: str) -> None:
+    """Permanently remove a study: spec, status, runs, iterations — everything.
+
+    Archive hides a study from the default study list and blocks writes;
+    delete is the irreversible cleanup path (Chris, 2026-12-15)."""
+    _validate_name(name)
+    d = study_dir(name)
+    if not (d / "spec.json").exists():
+        raise ValueError(f"study {name!r} not found")
+    shutil.rmtree(d)
 
 
 @dataclass(frozen=True)

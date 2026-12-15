@@ -159,13 +159,17 @@ class CandidateProfile:
     """One proposed candidate from the latest optimization batch.
 
     ``predicted`` maps response name -> (mean, std); formula responses
-    carry std 0 (exact by construction).
+    carry std 0 (exact by construction). ``values`` carries the candidate's
+    predictor inputs (Chris, 2026-12-15): the comparison table must be able
+    to show what produced each prediction, and the inputs survive app
+    restarts via the persisted iteration audit trail.
     """
 
     run_id: str
     kind: str  # optimal | exploratory
     score: float
     predicted: dict[str, tuple[float, float]] = field(default_factory=dict)
+    values: dict[str, float | str] = field(default_factory=dict)
 
 
 def candidate_profiles(records: list[dict]) -> list[CandidateProfile]:
@@ -187,6 +191,7 @@ def candidate_profiles(records: list[dict]) -> list[CandidateProfile]:
                     predicted={
                         r: (float(ms[0]), float(ms[1])) for r, ms in c.get("predicted", {}).items()
                     },
+                    values=dict(c.get("values") or {}),
                 )
                 for c in cands
             ]
@@ -221,21 +226,29 @@ def _response_label(rs) -> str:
 
 
 def profile_summary_frame(
-    profiles: list[CandidateProfile], spec: StudySpec
+    profiles: list[CandidateProfile], spec: StudySpec, include_inputs: bool = False
 ) -> pd.DataFrame:
     """Candidate × response comparison table (native view).
 
     Rows = candidates from the latest batch (in batch order); columns =
     run_id, kind, score, then one numeric column per response holding the
-    predicted mean. Missing predictions become NaN (blank cells).
+    predicted mean. Missing predictions become NaN (blank cells). With
+    ``include_inputs`` a column per predictor carries the candidate's input
+    value (NaN when the persisted record lacks it), so candidates can be
+    compared side by side (Chris, 2026-12-15).
     """
     labels = [_response_label(rs) for rs in spec.responses]
-    cols = ["run_id", "kind", "score"] + labels
+    pred_names = [p.name for p in spec.predictors]
+    cols = (["run_id", "kind", "score"]
+            + (pred_names if include_inputs else []) + labels)
     if not profiles:
         return pd.DataFrame(columns=cols)
     rows = []
     for p_ in profiles:
         row = {"run_id": p_.run_id, "kind": p_.kind, "score": p_.score}
+        if include_inputs:
+            for name in pred_names:
+                row[name] = p_.values.get(name, float("nan"))
         for rs, lab in zip(spec.responses, labels, strict=True):
             ms = p_.predicted.get(rs.name)
             row[lab] = float("nan") if ms is None else float(ms[0])
