@@ -436,11 +436,16 @@ def test_correlations_v2_interaction_leaderboard(home):
     at = _boot_corr_web(home)
     sel = at.get_by_key("corr-interaction-response")
     assert sel.options == ["y1", "y2"]
-    lb = next(t for t in _dfs(at) if list(t.columns) == ["pair", "ΔR²"])
+    lb = next(t for t in _dfs(at) if list(t.columns) == ["pair", "ΔR²", "coherence"])
     # 2 correlatable predictors -> exactly one unordered pair
     assert len(lb) == 1
     assert lb.iloc[0]["pair"] == "x1 × x2"
     assert float(lb.iloc[0]["ΔR²"]) >= 0.0
+    # fixture responses are perfectly linear in x1 (no interaction signal
+    # anywhere) -> empty coherence map -> neutral 0.0; the value semantics
+    # (fraction of responses, degenerate exclusion) are pinned by the
+    # interaction_coherence tests in test_viz.py
+    assert 0.0 <= float(lb.iloc[0]["coherence"]) <= 1.0
 
 
 def test_correlations_v2_cluster_checkbox_preserves_values(home):

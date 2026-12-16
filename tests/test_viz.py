@@ -26,6 +26,7 @@ from formulab.viz import (
     format_corr_cell,
     influence_facet_chart,
     input_dependence,
+    interaction_coherence,
     interaction_figure,
     interaction_pairs,
     pareto_connects_front,
@@ -1198,3 +1199,87 @@ def test_interaction_pairs_excludes_unordered_nominals():
     for pr in pairs:
         a, b = pr.pair
         assert a != "supplier" and b != "supplier"
+
+
+COH_SPEC = {
+    "name": "coh_demo",
+    "predictors": [
+        {"name": "x1", "min": 0.0, "max": 10.0},
+        {"name": "x2", "min": 0.0, "max": 10.0},
+        {"name": "x3", "min": 0.0, "max": 10.0},
+        {"name": "x4", "min": 0.0, "max": 10.0},
+    ],
+    "responses": [
+        {"name": "y1", "direction": "maximize"},
+        {"name": "y2", "direction": "maximize"},
+        {"name": "y3", "direction": "maximize"},
+    ],
+}
+
+
+def _coh_frame(n: int = 60) -> pd.DataFrame:
+    """y1/y2 plant the SAME x1*x2 interaction; y3 plants x3*x4 instead."""
+    rng = np.random.default_rng(0)
+    x1 = rng.normal(size=n)
+    x2 = rng.normal(size=n)
+    x3 = rng.normal(size=n)
+    x4 = rng.normal(size=n)
+    return pd.DataFrame(
+        {
+            "x1": x1,
+            "x2": x2,
+            "x3": x3,
+            "x4": x4,
+            "y1": 2.0 * x1 * x2 + 0.1 * rng.normal(size=n),
+            "y2": 2.0 * x1 * x2 + 0.1 * rng.normal(size=n),
+            "y3": 2.0 * x3 * x4 + 0.1 * rng.normal(size=n),
+        }
+    )
+
+
+def test_interaction_coherence_counts_topk_membership_across_responses():
+    spec = spec_from_dict(COH_SPEC)
+    frame = _coh_frame()
+    coh = interaction_coherence(spec, frame, k=1)
+    # x1*x2 is planted in y1 AND y2 (2 of 3 responses); x3*x4 only in y3
+    assert coh[("x1", "x2")] == pytest.approx(2.0 / 3.0)
+    assert coh[("x3", "x4")] == pytest.approx(1.0 / 3.0)
+    # untrained pairs never lead any response -> absent from the map
+    assert set(coh) == {("x1", "x2"), ("x3", "x4")}
+
+
+def test_interaction_coherence_single_response_study_is_all_one():
+    spec = _inter_spec()  # exactly one response
+    frame = _inter_frame()
+    coh = interaction_coherence(spec, frame, k=1)
+    # the planted x1*x2 leads the only response -> 1/1
+    assert set(coh) == {("x1", "x2")}
+    assert coh[("x1", "x2")] == pytest.approx(1.0)
+
+
+def test_interaction_coherence_skips_degenerate_responses():
+    # a constant response carries no interaction signal -> excluded from the
+    # denominator, so coherence reflects the informative responses only
+    spec = spec_from_dict(
+        {
+            "name": "coh_degenerate",
+            "predictors": [
+                {"name": "x1", "min": 0.0, "max": 10.0},
+                {"name": "x2", "min": 0.0, "max": 10.0},
+            ],
+            "responses": [
+                {"name": "y_flat", "direction": "maximize"},
+                {"name": "y_signal", "direction": "maximize"},
+            ],
+        }
+    )
+    n = 30
+    x1 = np.arange(n, dtype=float)
+    x2 = x1[::-1].copy()
+    frame = pd.DataFrame(
+        {"x1": x1, "x2": x2, "y_flat": np.zeros(n), "y_signal": 2.0 * x1 * x2}
+    )
+    coh = interaction_coherence(spec, frame, k=1)
+    # only y_signal counts: the planted pair is 1/1, not 1/2
+    assert set(coh) == {("x1", "x2")}
+    assert coh[("x1", "x2")] == pytest.approx(1.0)
