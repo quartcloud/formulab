@@ -32,6 +32,7 @@ from formulab.viz import (
     corr_cell_css,
     influence_facet_chart,
     input_dependence,
+    interaction_coherence,
     interaction_figure,
     interaction_pairs,
     pareto_figure,
@@ -436,17 +437,26 @@ def _page_correlations(summary) -> None:
             help="Pick a response to rank predictor pairs by the ΔR² their product term adds over a main-effects model.",
         )
         pairs = interaction_pairs(spec, frame, sel_resp, k=12)
+        coh = interaction_coherence(spec, frame, k=12)
     else:
-        pairs = []
+        pairs, coh = [], {}
     if pairs:
         lb = pd.DataFrame(
-            [{"pair": f"{p.pair[0]} × {p.pair[1]}", "ΔR²": p.dr2} for p in pairs]
+            [
+                {
+                    "pair": f"{p.pair[0]} × {p.pair[1]}",
+                    "ΔR²": p.dr2,
+                    "coherence": coh.get(p.pair, 0.0),
+                }
+                for p in pairs
+            ]
         )
         st.dataframe(lb, width="stretch")
     else:
         st.caption("No interaction signal yet — need at least two correlatable predictors with runs.")
     st.caption(
         "ΔR² = extra response variance explained by the xᵢ·xⱼ product term over a main-effects model · "
+        "coherence = fraction of responses where the pair also ranks top-12 · "
         "unordered categoricals are excluded from product terms"
     )
 

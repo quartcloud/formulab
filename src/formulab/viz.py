@@ -1165,3 +1165,32 @@ def interaction_pairs(
             results.append(InteractionPair((na, nb), max(0.0, r2_full - r2_main)))
     results.sort(key=lambda r: -r.dr2)
     return results[:k]
+
+
+def interaction_coherence(
+    spec: StudySpec, frame: pd.DataFrame, k: int = 12
+) -> dict[tuple[str, str], float]:
+    """How consistently each interaction pair shows up across responses.
+
+    coherence(pair) = fraction of responses whose top-``k`` interaction
+    leaderboard contains that pair. A mechanism-like interaction (e.g.
+    surfactant x temperature driving foam structure) tends to light up across
+    related responses; an isolated spike in one response is the noise
+    signature. The value does not depend on any selected response.
+
+    Responses carrying no signal (constant or all-NaN column -> every
+    delta-R^2 is 0) are excluded from the denominator. Returns {} when no
+    response has signal or fewer than two correlatable predictors exist.
+    """
+    counts: dict[tuple[str, str], int] = {}
+    denom = 0
+    for r in spec.response_names:
+        pairs = interaction_pairs(spec, frame, r, k=k)
+        if not pairs or max(pr.dr2 for pr in pairs) <= 0.0:
+            continue
+        denom += 1
+        for pr in pairs:
+            counts[pr.pair] = counts.get(pr.pair, 0) + 1
+    if denom == 0:
+        return {}
+    return {p: c / denom for p, c in counts.items()}
