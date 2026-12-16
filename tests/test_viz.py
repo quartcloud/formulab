@@ -745,6 +745,47 @@ def test_response_profile_chart_predictions_on_top_every_strip():
     # ...and the target marks sit at the bottom of the target strip
     assert _strip_marks(spec["vconcat"][1])[:2] == ["rect", "point"]
 
+
+def test_response_profile_chart_points_are_twice_as_big():
+    # Chris 2026-12-16 (round 2): all points twice as big. Altair point
+    # `size` is area in px^2; diameter 2x needs 4x the area (60 -> 240).
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    sizes = set()
+    for strip in spec["vconcat"]:
+        for layer in strip["layer"]:
+            mark = layer["mark"] if isinstance(layer["mark"], dict) else {"type": layer["mark"]}
+            if mark["type"] == "point":
+                sizes.add(mark.get("size"))
+    assert sizes == {240}
+
+
+def test_response_profile_chart_whisker_lines_are_thicker():
+    # Chris 2026-12-16 (round 2): whisker lines thicker (default 2px) so
+    # they show behind the red prediction interval.
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    strip = spec["vconcat"][0]
+    box = next(
+        layer for layer in strip["layer"]
+        if (layer["mark"] if isinstance(layer["mark"], str) else layer["mark"]["type"]) == "boxplot"
+    )
+    assert box["mark"]["rule"] == {"strokeWidth": 4}
+
+
+def test_response_profile_chart_ci_rule_is_thinner():
+    # Chris 2026-12-16 (round 2): prediction-interval bar thinner so it
+    # covers less of the strip (6px -> 3px).
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    strip = spec["vconcat"][0]  # yield: CI present (std 2.0)
+    rules = [
+        layer for layer in strip["layer"]
+        if (layer["mark"] if isinstance(layer["mark"], str) else layer["mark"]["type"]) == "rule"
+    ]
+    assert len(rules) == 1
+    assert rules[0]["mark"]["size"] == 3
+
 # --------------------------------------------------------------------------
 # Pareto front (M5): direction-aware dominance over optimize-role responses
 # --------------------------------------------------------------------------

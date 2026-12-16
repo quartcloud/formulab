@@ -290,6 +290,9 @@ _BAND_COLOR = "#4ADE80"
 _STRIP_HEIGHT = 80
 _Y_LABEL_AXIS = alt.Axis(labelFontSize=16)
 _BOX_WIDTH = 28  # px thickness of the training box + whisker caps (Chris 2026-12-16)
+_POINT_SIZE = 240  # Altair point area in px^2: diameter 2x the 60 default (Chris 2026-12-16)
+_WHISKER_STROKE = 4  # px whisker-line thickness, boxplot `rule` (Chris 2026-12-16)
+_CI_RULE_SIZE = 3  # px prediction-interval bar thickness (Chris 2026-12-16)
 
 
 def response_profile_chart(
@@ -351,7 +354,7 @@ def _profile_strip_chart(
         )
         layers.append(
             alt.Chart(alt.Data(values=[{"g": label, "target": rs.target}]))
-            .mark_point(color=_BAND_COLOR, filled=True, size=60, opacity=1)
+            .mark_point(color=_BAND_COLOR, filled=True, size=_POINT_SIZE, opacity=1)
             .encode(
                 x=alt.X("target:Q"),
                 y=alt.Y("g:N", axis=_Y_LABEL_AXIS),
@@ -365,7 +368,8 @@ def _profile_strip_chart(
         rows = [{"g": label, "value": float(v)} for v in tr]
         layers.append(
             alt.Chart(alt.Data(values=rows))
-            .mark_boxplot(color=_BOX_COLOR, opacity=0.5, size=_BOX_WIDTH)
+            .mark_boxplot(color=_BOX_COLOR, opacity=0.5, size=_BOX_WIDTH,
+                          rule={"strokeWidth": _WHISKER_STROKE})
             .encode(
                 x=alt.X("value:Q", title=None),
                 y=alt.Y("g:N", title=None, axis=_Y_LABEL_AXIS),
@@ -421,7 +425,7 @@ def _profile_strip_chart(
                     "g": label, "mean": mean,
                     "lo": mean - 1.96 * std, "hi": mean + 1.96 * std,
                 }]))
-                .mark_rule(color=_PRED_COLOR, opacity=0.9, size=6)
+                .mark_rule(color=_PRED_COLOR, opacity=0.9, size=_CI_RULE_SIZE)
                 .encode(
                     x=alt.X("lo:Q"),
                     x2=alt.X2("hi:Q"),
@@ -436,7 +440,7 @@ def _profile_strip_chart(
         rows = [{"g": label, "mean": mean, "std": std, "n": len(tr)}]
         layers.append(
             alt.Chart(alt.Data(values=rows))
-            .mark_point(color=_PRED_COLOR, filled=True, size=60, opacity=1)
+            .mark_point(color=_PRED_COLOR, filled=True, size=_POINT_SIZE, opacity=1)
             .encode(
                 x=alt.X("mean:Q", title=None),
                 y=alt.Y("g:N", title=None, axis=_Y_LABEL_AXIS),
