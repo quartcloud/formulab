@@ -17,17 +17,28 @@ import pytest
 from formulab.spec import spec_from_dict
 from formulab.viz import (
     CandidateProfile,
+    _response_label,
     candidate_profiles,
+    corr_cell_css,
     correlation_figure,
     correlation_matrix,
+    eta_significance_p,
+    format_corr_cell,
+    influence_facet_chart,
     input_dependence,
     interaction_figure,
+    interaction_pairs,
     pareto_connects_front,
     pareto_figure,
     pareto_front_indices,
+    predictor_covariance_table,
+    predictor_response_table,
     profile_summary_frame,
     response_profile_chart,
+    response_response_table,
     sensitivity_figure,
+    significance_p,
+    significance_stars,
     training_by_response,
 )
 
@@ -967,3 +978,223 @@ def test_profile_summary_frame_include_inputs_adds_predictor_columns():
 def test_profile_summary_frame_default_excludes_input_columns():
     frame = profile_summary_frame(_profiles(), _profile_spec())
     assert "x1" not in frame.columns
+
+
+# -------------------------------------------------
+# Correlations v2 (Chris, 2026-12-16): significance
+# indicators + response-response / predictor-response
+# tables + influence facets + interaction pairs.
+# -------------------------------------------------
+
+CORR_V2_SPEC = {
+    "name": "corr_v2_demo",
+    "predictors": [
+        {"name": "x1", "min": 0.0, "max": 10.0},
+        {"name": "x2", "min": 0.0, "max": 10.0},
+        {"name": "x3", "min": 0.0, "max": 10.0},
+        {"name": "grade", "levels": ["low", "med", "high"], "ordered": True},
+        {"name": "supplier", "levels": ["A", "B", "C"]},
+    ],
+    "responses": [
+        {"name": "y1", "direction": "maximize"},
+        {"name": "y2", "direction": "minimize"},
+    ],
+}
+
+
+def _corr_v2_frame(n: int = 24) -> pd.DataFrame:
+    """x1/x2 perfectly anti-correlated; x3 perfectly correlated with x1;
+    y2 = -y1 (so the response-response matrix is exactly -1 off-diagonal)."""
+    x1 = np.arange(1.0, n + 1.0)
+    return pd.DataFrame(
+        {
+            "x1": x1,
+            "x2": x1[::-1].copy(),
+            "x3": 0.5 * x1 + 2.0,
+            "grade": np.tile(["low", "med", "high"], n // 3 + 1)[:n],
+            "supplier": np.tile(["A", "B", "C"], n // 3 + 1)[:n],
+            "y1": x1.copy(),
+            "y2": -x1.copy(),
+        }
+    )
+
+
+def _inter_spec():
+    return spec_from_dict(
+        {
+            "name": "inter_demo",
+            "predictors": [
+                {"name": "x1", "min": 0.0, "max": 10.0},
+                {"name": "x2", "min": 0.0, "max": 10.0},
+                {"name": "x3", "min": 0.0, "max": 10.0},
+                {"name": "supplier", "levels": ["A", "B", "C"]},
+            ],
+            "responses": [{"name": "y", "direction": "maximize"}],
+        }
+    )
+
+
+def _inter_frame(n: int = 60) -> pd.DataFrame:
+    """y is driven by the x1*x2 product term -> that pair must lead."""
+    rng = np.random.default_rng(0)
+    x1 = rng.normal(size=n)
+    x2 = rng.normal(size=n)
+    x3 = rng.normal(size=n)
+    y = 2.0 * x1 * x2 + 0.1 * rng.normal(size=n)
+    return pd.DataFrame(
+        {
+            "x1": x1,
+            "x2": x2,
+            "x3": x3,
+            "supplier": np.tile(["A", "B", "C"], n // 3 + 1)[:n],
+            "y": y,
+        }
+    )
+
+
+def test_significance_p_two_sided_t_test():
+    # r=0.9, n=10 -> t = r*sqrt((n-2)/(1-r^2)), df = n-2; p ~ 0.000387
+    assert significance_p(0.9, 10) == pytest.approx(0.000387, rel=1e-2)
+    # symmetry: the sign of r never changes p
+    assert significance_p(-0.9, 10) == pytest.approx(significance_p(0.9, 10), rel=1e-12)
+    assert significance_p(0.0, 30) == pytest.approx(1.0, rel=1e-6)
+
+
+def test_significance_p_degenerate_inputs_are_neutral():
+    # n <= 2: undefined -> neutral p=1 (never significant)
+    assert significance_p(0.9, 2) == 1.0
+    assert significance_p(0.9, 0) == 1.0
+    # |r| >= 1: perfect correlation -> p=0
+    assert significance_p(1.0, 10) == 0.0
+    assert significance_p(-1.0, 10) == 0.0
+    # NaN r -> neutral
+    assert significance_p(float("nan"), 10) == 1.0
+
+
+def test_significance_stars_thresholds():
+    assert significance_stars(0.0) == "***"
+    assert significance_stars(0.0009) == "***"
+    assert significance_stars(0.0011) == "**"
+    assert significance_stars(0.0101) == "*"
+    assert significance_stars(0.0501) == ""
+    assert significance_stars(1.0) == ""
+    assert significance_stars(float("nan")) == ""
+
+
+def test_format_corr_cell_signed_and_stars():
+    assert format_corr_cell(0.7234, "***") == "+0.72***"
+    assert format_corr_cell(-0.7234, "***") == "-0.72***"
+    assert format_corr_cell(0.001, "") == "+0.00"
+    # eta is non-negative: unsigned mode drops the leading sign
+    assert format_corr_cell(0.523, "**", signed=False) == "0.52**"
+
+
+def test_corr_cell_css_direction_and_sign():
+    # blue = positive, red = negative (Chris, 2026-12-09; must not flip)
+    css_pos = corr_cell_css(0.5)
+    css_neg = corr_cell_css(-0.5)
+    assert "background-color" in css_pos
+    assert css_pos != css_neg
+    # stronger |value| -> more saturated background
+    assert corr_cell_css(1.0) != corr_cell_css(0.5)
+    # NaN -> no highlight
+    assert corr_cell_css(float("nan")) == ""
+
+
+def test_eta_significance_p_anova_f_test():
+    # three well-separated groups -> p ~ 0
+    groups = np.repeat([0, 1, 2], 10)
+    vals = np.concatenate([np.full(10, 0.0), np.full(10, 3.0), np.full(10, 6.0)])
+    assert eta_significance_p(groups, vals) == pytest.approx(0.0, abs=1e-6)
+    # identical values across groups -> neutral p=1
+    assert eta_significance_p(np.repeat([0, 1, 2], 5), np.zeros(15)) == pytest.approx(1.0, rel=1e-6)
+    # single group -> neutral
+    assert eta_significance_p(np.zeros(5), np.arange(5.0)) == 1.0
+
+
+def test_predictor_covariance_table_shape_and_diagonal():
+    spec = spec_from_dict(CORR_V2_SPEC)
+    frame = _corr_v2_frame()
+    table = predictor_covariance_table(spec, frame)
+    # unordered nominal (supplier) excluded; correlatable predictors in spec order
+    assert list(table.index) == ["x1", "x2", "x3", "grade"]
+    assert list(table.columns) == ["x1", "x2", "x3", "grade"]
+    for nm in ["x1", "x2", "x3", "grade"]:
+        assert table.loc[nm, nm] == "+1.00***"
+
+
+def test_predictor_covariance_table_stars_on_strong_pairs():
+    spec = spec_from_dict(CORR_V2_SPEC)
+    frame = _corr_v2_frame()
+    table = predictor_covariance_table(spec, frame)
+    # x2 = reversed(x1): perfectly anti-correlated
+    assert table.loc["x1", "x2"] == "-1.00***"
+    assert table.loc["x2", "x1"] == "-1.00***"
+    # x3 = 0.5*x1 + 2: perfectly correlated
+    assert table.loc["x1", "x3"] == "+1.00***"
+
+
+def test_predictor_covariance_table_cluster_toggle():
+    spec = spec_from_dict(CORR_V2_SPEC)
+    frame = _corr_v2_frame()
+    unclustered = predictor_covariance_table(spec, frame, cluster=False)
+    clustered = predictor_covariance_table(spec, frame, cluster=True)
+    assert set(clustered.index) == set(unclustered.index)
+    assert set(clustered.columns) == set(unclustered.columns)
+    # order-insensitive value content identical
+    assert sorted(clustered.values.flatten()) == sorted(unclustered.values.flatten())
+
+
+def test_response_response_table_square_and_significant():
+    spec = spec_from_dict(CORR_V2_SPEC)
+    frame = _corr_v2_frame()
+    table = response_response_table(spec, frame)
+    labels = [_response_label(rs) for rs in spec.responses]
+    assert list(table.index) == labels
+    assert list(table.columns) == labels
+    # y2 = -y1 -> perfectly anti-correlated off-diagonal
+    assert table.loc[labels[0], labels[1]] == "-1.00***"
+    assert table.loc[labels[1], labels[0]] == "-1.00***"
+
+
+def test_predictor_response_table_rows_predictors_cols_responses():
+    spec = spec_from_dict(CORR_V2_SPEC)
+    frame = _corr_v2_frame()
+    table = predictor_response_table(spec, frame)
+    # rows = ALL predictors (unordered nominal included, via eta)
+    assert list(table.index) == ["x1", "x2", "x3", "grade", "supplier"]
+    labels = [_response_label(rs) for rs in spec.responses]
+    assert list(table.columns) == labels
+    # continuous predictor: signed rho
+    assert table.loc["x1", labels[0]] == "+1.00***"
+    # unordered nominal: unsigned eta (no leading "+")
+    assert not table.loc["supplier", labels[0]].startswith("+")
+
+
+def test_influence_facet_chart_one_panel_per_response():
+    spec = spec_from_dict(CORR_V2_SPEC)
+    frame = _corr_v2_frame()
+    chart = influence_facet_chart(spec, frame)
+    d = chart.to_dict()
+    assert len(d["vconcat"]) == len(spec.responses)
+
+
+def test_interaction_pairs_ranked_by_dr2():
+    spec = _inter_spec()
+    frame = _inter_frame()
+    pairs = interaction_pairs(spec, frame, "y", k=5)
+    assert 0 < len(pairs) <= 5
+    # the planted x1*x2 product interaction leads the ranking
+    assert set(pairs[0].pair) == {"x1", "x2"}
+    dr2s = [pr.dr2 for pr in pairs]
+    assert dr2s == sorted(dr2s, reverse=True)
+    assert all(d >= 0.0 for d in dr2s)
+
+
+def test_interaction_pairs_excludes_unordered_nominals():
+    spec = _inter_spec()
+    frame = _inter_frame()
+    pairs = interaction_pairs(spec, frame, "y", k=50)
+    for pr in pairs:
+        a, b = pr.pair
+        assert a != "supplier" and b != "supplier"

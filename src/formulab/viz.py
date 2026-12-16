@@ -15,6 +15,9 @@ import matplotlib
 import matplotlib.figure
 import numpy as np
 import pandas as pd
+from scipy import stats as sp_stats
+from scipy.cluster import hierarchy
+from scipy.spatial.distance import squareform
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF, ConstantKernel, WhiteKernel
 
@@ -737,3 +740,428 @@ def interaction_figure(
     fig.colorbar(cf, ax=ax, shrink=0.85, pad=0.02)
     ax.legend(loc="upper right", framealpha=0.85, fontsize=9)
     return fig
+
+
+# --------------------------------------------------------------------------
+# Correlations v2 (Chris, 2026-12-16): significance indicators, the
+# response-response and predictor-response tables, influence facets, and the
+# interaction-pair leaderboard.
+# --------------------------------------------------------------------------
+
+
+def significance_p(r: float, n: int) -> float:
+    """Two-sided p-value for a correlation r against the null r = 0.
+
+    t-transform: ``t = |r| * sqrt((n - 2) / (1 - r^2))`` with ``df = n - 2``.
+    Degenerate inputs are neutral (p = 1, never significant): non-finite r or
+    ``n <= 2``. A perfect correlation (``|r| >= 1``) is p = 0.
+    """
+    try:
+        rv = float(r)
+    except (TypeError, ValueError):
+        return 1.0
+    if not math.isfinite(rv):
+        return 1.0
+    if n is None or int(n) <= 2:
+        return 1.0
+    if abs(rv) >= 1.0:
+        return 0.0
+    t = abs(rv) * math.sqrt((n - 2) / (1.0 - rv * rv))
+    return float(2.0 * sp_stats.t.sf(t, int(n) - 2))
+
+
+def significance_stars(p: float) -> str:
+    """``***`` p<0.001 · ``**`` p<0.01 · ``*`` p<0.05 · ``""`` otherwise.
+
+    Non-finite p is neutral (no stars).
+    """
+    try:
+        pv = float(p)
+    except (TypeError, ValueError):
+        return ""
+    if not math.isfinite(pv):
+        return ""
+    if pv < 0.001:
+        return "***"
+    if pv < 0.01:
+        return "**"
+    if pv < 0.05:
+        return "*"
+    return ""
+
+
+def format_corr_cell(value, stars: str = "", signed: bool = True) -> str:
+    """Display cell for a correlation-like value, e.g. ``+0.72***``.
+
+    ``signed=False`` drops the leading sign (eta is non-negative). Non-finite
+    values render as an empty string (blank cell).
+    """
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if not math.isfinite(v):
+        return ""
+    body = f"{v:+.2f}" if signed else f"{v:.2f}"
+    return body + stars
+
+
+def corr_cell_css(value) -> str:
+    """pandas Styler CSS for a correlation-cell background.
+
+    Blue = positive, red = negative (Chris, 2026-12-09; must not flip);
+    saturation scales with |value|. Non-finite and zero values get no
+    highlight (empty string).
+    """
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if not math.isfinite(v) or v == 0.0:
+        return ""
+    alpha = 0.10 + 0.75 * min(abs(v), 1.0)
+    rgb = "76, 120, 168" if v > 0 else "200, 36, 35"
+    return f"background-color: rgba({rgb}, {alpha:.3f})"
+
+
+def eta_significance_p(groups, values) -> float:
+    """One-way ANOVA F-test p-value for separation across ``groups``.
+
+    ``groups`` are the (possibly string) group labels, ``values`` the numeric
+    observations. Neutral p = 1 when there is nothing to test: fewer than two
+    groups, no within-group degrees of freedom, or zero total variance.
+    """
+    g = np.asarray(groups)
+    v = np.asarray(values, dtype=float)
+    if g.shape != v.shape or v.size == 0:
+        return 1.0
+    finite = np.isfinite(v)
+    g, v = g[finite], v[finite]
+    labels = np.unique(g)
+    k = len(labels)
+    n = len(v)
+    if k < 2 or n <= k:
+        return 1.0
+    grand = float(v.mean())
+    ss_total = float(((v - grand) ** 2).sum())
+    if ss_total <= 0:
+        return 1.0
+    ss_between = 0.0
+    for lab in labels:
+        m = g == lab
+        ss_between += int(m.sum()) * (float(v[m].mean()) - grand) ** 2
+    ss_within = ss_total - ss_between
+    if ss_within <= 0:
+        return 0.0 if ss_between > 0 else 1.0
+    f_stat = (ss_between / (k - 1)) / (ss_within / (n - k))
+    return float(sp_stats.f.sf(f_stat, k - 1, n - k))
+
+
+def _pairwise_n(X: np.ndarray) -> np.ndarray:
+    """Integer matrix of pairwise-complete observation counts for X."""
+    k = X.shape[1]
+    N = np.zeros((k, k), dtype=int)
+    finite = np.isfinite(X)
+    for i in range(k):
+        for j in range(i, k):
+            n = int((finite[:, i] & finite[:, j]).sum())
+            N[i, j] = n
+            N[j, i] = n
+    return N
+
+
+def _cluster_order(R: np.ndarray) -> list[int]:
+    """Row/column order grouping correlated variables (average linkage).
+
+    Distance = 1 - |r|; deterministic hierarchical clustering. Falls back to
+    the given (spec) order when there is nothing to cluster (k < 2).
+    """
+    k = R.shape[0]
+    if k < 2:
+        return list(range(k))
+    dist = 1.0 - np.abs(R)
+    np.fill_diagonal(dist, 0.0)
+    np.clip(dist, 0.0, None, out=dist)
+    condensed = squareform(dist, checks=False)
+    linkage = hierarchy.linkage(condensed, method="average")
+    return [int(i) for i in hierarchy.leaves_list(linkage)]
+
+
+def predictor_covariance_table(
+    spec: StudySpec, frame: pd.DataFrame, cluster: bool = False
+) -> pd.DataFrame:
+    """Predictor x predictor correlation table with significance stars.
+
+    Rows/columns = correlatable predictors in spec order (unordered nominal
+    categoricals excluded — same convention as the correlation matrix view;
+    ordinal levels encode 0..k-1). Cells are display strings (``+0.72***``).
+    ``cluster=True`` reorders rows and columns together by average-linkage
+    hierarchical clustering on distance 1 - |r|, grouping correlated blocks.
+    """
+    ordinal = _ordinal_indices(spec)
+    pred_names = [
+        p.name
+        for p in spec.predictors
+        if not (isinstance(p, CategoricalSpec) and not p.ordered)
+    ]
+    if not pred_names:
+        return pd.DataFrame()
+    cols = []
+    for name in pred_names:
+        col = frame[name].to_numpy()
+        if name in ordinal:
+            col = np.array([ordinal[name][v] for v in col], dtype=float)
+        else:
+            col = col.astype(float)
+        cols.append(col)
+    X = np.column_stack(cols)
+    R = _pearson_matrix(X)
+    N = _pairwise_n(X)
+    order = _cluster_order(R) if cluster else list(range(len(pred_names)))
+    idx = [pred_names[o] for o in order]
+    grid = [
+        [
+            format_corr_cell(R[oi, oj], significance_stars(significance_p(R[oi, oj], N[oi, oj])))
+            for oj in order
+        ]
+        for oi in order
+    ]
+    return pd.DataFrame(grid, index=idx, columns=idx)
+
+
+def response_response_table(spec: StudySpec, frame: pd.DataFrame) -> pd.DataFrame:
+    """Response x response Pearson table with significance stars.
+
+    Rows/columns = response display labels in spec order; cells are display
+    strings (``+0.72***``). Failed-run NaN cells drop out pairwise per cell,
+    so the table never poisons itself with missing data.
+    """
+    labels = [_response_label(rs) for rs in spec.responses]
+    if not labels:
+        return pd.DataFrame()
+    cols = []
+    for rs in spec.responses:
+        if rs.name in frame.columns:
+            cols.append(frame[rs.name].to_numpy(dtype=float))
+        else:
+            cols.append(np.full(len(frame), np.nan))
+    X = np.column_stack(cols)
+    R = _pearson_matrix(X)
+    N = _pairwise_n(X)
+    k = len(labels)
+    grid = [
+        [
+            format_corr_cell(R[i, j], significance_stars(significance_p(R[i, j], N[i, j])))
+            for j in range(k)
+        ]
+        for i in range(k)
+    ]
+    return pd.DataFrame(grid, index=labels, columns=labels)
+
+
+def _dependence_cell(p, rs, frame: pd.DataFrame, ordinal: dict) -> str:
+    """One cell of the predictor x response table (display string).
+
+    Continuous/ordinal predictors get a signed Spearman rho cell; unordered
+    categorical predictors get an unsigned correlation-ratio eta cell. Stars:
+    t-test for rho, one-way ANOVA F-test for eta. Blank when the response
+    column is missing or carries fewer than two finite values.
+    """
+    if rs.name not in frame.columns or p.name not in frame.columns:
+        return ""
+    target_all = frame[rs.name].to_numpy(dtype=float)
+    keep = np.isfinite(target_all)
+    if int(keep.sum()) < 2:
+        return ""
+    target = target_all[keep]
+    raw = frame[p.name].to_numpy()[keep]
+    if isinstance(p, CategoricalSpec) and not p.ordered:
+        value = _correlation_ratio(raw, target)
+        stars = significance_stars(eta_significance_p(raw, target))
+        return format_corr_cell(value, stars, signed=False)
+    if p.name in ordinal:
+        index = ordinal[p.name]
+        enc = np.array([index[v] for v in raw], dtype=float)
+    else:
+        enc = raw.astype(float)
+    rho = pd.Series(enc).corr(pd.Series(target), method="spearman")
+    value = 0.0 if not np.isfinite(rho) else float(rho)
+    n = int((np.isfinite(enc) & np.isfinite(target)).sum())
+    stars = significance_stars(significance_p(value, n))
+    return format_corr_cell(value, stars, signed=True)
+
+
+def predictor_response_table(spec: StudySpec, frame: pd.DataFrame) -> pd.DataFrame:
+    """Predictor x response dependence table with significance stars.
+
+    Rows = every predictor in spec order (unordered nominal categoricals
+    included); columns = response display labels. Continuous/ordinal rows hold
+    a signed Spearman rho cell (``+0.72***``); unordered categorical rows hold
+    an unsigned correlation-ratio eta cell (``0.52``).
+    """
+    labels = [_response_label(rs) for rs in spec.responses]
+    ordinal = _ordinal_indices(spec)
+    rows = [p.name for p in spec.predictors]
+    if not rows:
+        return pd.DataFrame()
+    grid = [
+        [_dependence_cell(p, rs, frame, ordinal) for rs in spec.responses]
+        for p in spec.predictors
+    ]
+    return pd.DataFrame(grid, index=rows, columns=labels)
+
+
+def influence_facet_chart(spec: StudySpec, frame: pd.DataFrame) -> alt.Chart:
+    """One faceted panel per response: signed dependence bars on predictors.
+
+    Panel order = spec response order; titles carry the direction glyph
+    (up/down/target/monitor, plus the formula marker). Bars sorted by
+    |dependence| with the strongest on top; blue = positive, red = negative;
+    shared x domain [-1.05, 1.05] across panels (approved Correlations-v2
+    mockup 2). Responses with no dependence information render empty.
+    """
+    panels = []
+    for rs in spec.responses:
+        label = _response_label(rs)
+        deps = input_dependence(spec, frame, rs.name)
+        if deps:
+            # input_dependence sorts |value| descending; reverse so the
+            # strongest predictor sits on top of each panel's y-axis.
+            rows = list(reversed(deps))
+            df = pd.DataFrame(
+                {
+                    "predictor": [d.name for d in rows],
+                    "value": [d.value for d in rows],
+                    "metric": [d.metric for d in rows],
+                    "rank": list(range(len(rows))),
+                    "sign": [
+                        "positive" if d.value > 0 else "negative" if d.value < 0 else "neutral"
+                        for d in rows
+                    ],
+                }
+            )
+            bars = (
+                alt.Chart(df)
+                .mark_bar()
+                .encode(
+                    y=alt.Y(
+                        "predictor:N",
+                        sort=alt.SortField("rank", order="ascending"),
+                        title=None,
+                    ),
+                    x=alt.X(
+                        "value:Q",
+                        scale=alt.Scale(domain=[-1.05, 1.05]),
+                        title=None,
+                    ),
+                    color=alt.Color(
+                        "sign:N",
+                        scale=alt.Scale(
+                            domain=["positive", "negative", "neutral"],
+                            range=["#4C78A8", "#C82423", "#bbbbbb"],
+                        ),
+                        legend=None,
+                    ),
+                    tooltip=["predictor:N", "value:Q", "metric:N"],
+                )
+            )
+            labels = (
+                alt.Chart(df)
+                .mark_text(fontSize=9, color="#333333")
+                .encode(
+                    x=alt.X(
+                        "value:Q",
+                        scale=alt.Scale(domain=[-1.05, 1.05]),
+                    ),
+                    y=alt.Y(
+                        "predictor:N",
+                        sort=alt.SortField("rank", order="ascending"),
+                    ),
+                    text=alt.Text("value:Q", format="+.2f"),
+                )
+            )
+            chart = alt.layer(bars, labels).properties(
+                title=label, height=max(120, 26 * len(df))
+            )
+        else:
+            chart = alt.Chart(pd.DataFrame({"v": []})).mark_text().properties(
+                title=label, height=60
+            )
+        panels.append(chart)
+    if not panels:
+        return alt.Chart(pd.DataFrame({"v": []})).mark_text()
+    return alt.vconcat(*panels)
+
+
+@dataclass(frozen=True)
+class InteractionPair:
+    """One predictor-pair entry of the interaction leaderboard."""
+
+    pair: tuple[str, str]
+    dr2: float
+
+
+def _ols_r2(X: np.ndarray, y: np.ndarray) -> float:
+    """R^2 of an OLS fit; X already includes the intercept column."""
+    if y.size == 0:
+        return 0.0
+    ss_tot = float(((y - y.mean()) ** 2).sum())
+    if ss_tot <= 0:
+        return 0.0
+    beta, _, _, _ = np.linalg.lstsq(X, y, rcond=None)
+    resid = y - X @ beta
+    ss_res = float((resid ** 2).sum())
+    return max(0.0, 1.0 - ss_res / ss_tot)
+
+
+def interaction_pairs(
+    spec: StudySpec, frame: pd.DataFrame, response_name: str, k: int = 12
+) -> list[InteractionPair]:
+    """Predictor-pair interaction leaderboard ranked by delta-R^2.
+
+    For every unordered pair of correlatable predictors (continuous + ordinal;
+    unordered nominal categoricals are excluded — products of their encodings
+    are not meaningful), delta-R^2 is the extra response variance explained by
+    adding the x_i * x_j product term to a main-effects OLS model (intercept
+    + every correlatable predictor). Rows with a non-finite response or a
+    non-finite pair member drop out per pair; pairs without at least two
+    complete rows score 0. Returns the top ``k`` pairs, ranked descending.
+    """
+    if response_name not in frame.columns or k <= 0:
+        return []
+    eligible = [
+        p
+        for p in spec.predictors
+        if not (isinstance(p, CategoricalSpec) and not p.ordered)
+    ]
+    if len(eligible) < 2:
+        return []
+    ordinal = _ordinal_indices(spec)
+    y_all = frame[response_name].to_numpy(dtype=float)
+    enc: dict[str, np.ndarray] = {}
+    for p in eligible:
+        col = frame[p.name].to_numpy()
+        if p.name in ordinal:
+            enc[p.name] = np.array([ordinal[p.name][v] for v in col], dtype=float)
+        else:
+            enc[p.name] = col.astype(float)
+    names = [p.name for p in eligible]
+    results: list[InteractionPair] = []
+    for a in range(len(names)):
+        for b in range(a + 1, len(names)):
+            na, nb = names[a], names[b]
+            xa, xb = enc[na], enc[nb]
+            mask = np.isfinite(y_all) & np.isfinite(xa) & np.isfinite(xb)
+            n = int(mask.sum())
+            if n < 2:
+                results.append(InteractionPair((na, nb), 0.0))
+                continue
+            y = y_all[mask]
+            base = [np.ones(n)] + [enc[nm][mask] for nm in names]
+            X_main = np.column_stack(base)
+            r2_main = _ols_r2(X_main, y)
+            X_full = np.column_stack(base + [xa[mask] * xb[mask]])
+            r2_full = _ols_r2(X_full, y)
+            results.append(InteractionPair((na, nb), max(0.0, r2_full - r2_main)))
+    results.sort(key=lambda r: -r.dr2)
+    return results[:k]

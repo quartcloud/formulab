@@ -77,6 +77,7 @@ HELPED_WIDGETS = {
         "req-no-warm-start", "req-sparsity-override", "req-sparsity-budget",
         "req-sparsity-explore",
     ],
+    "Correlations": ["corr-cluster", "corr-interaction-response"],
     "Response profiles": ["resp-profile-candidate", "resp-profile-show-inputs"],
     "Sensitivity": ["sens-response", "sens-x", "sens-y"],
     "Ingest results": ["ingest-file", "ingest-csv"],
@@ -352,6 +353,143 @@ def test_correlations_page_is_readonly_for_archived_study(home):
     goto(at, "Correlations")
     no_exception(at)
     assert "archived" in all_text(at).lower()
+
+
+# --------------------------------------------------------------------------
+# correlations v2 (Chris, 2026-12-16): significance cells, response↔response
+# and predictor↔response tables, influence facets, interaction leaderboard
+# --------------------------------------------------------------------------
+
+CORR_WEB_SPEC = {
+    "name": "corr_web",
+    "predictors": [
+        {"name": "x1", "min": 0.0, "max": 10.0},
+        {"name": "x2", "min": 0.0, "max": 5.0},
+    ],
+    "responses": [
+        {"name": "y1", "direction": "maximize"},
+        {"name": "y2", "direction": "minimize"},
+    ],
+}
+
+
+def _boot_corr_web(home) -> AppTest:
+    store.create_study("corr_web", spec_from_dict(CORR_WEB_SPEC))
+    store.append_runs(
+        "corr_web",
+        [
+            Run(run_id=f"r{i}", values={"x1": float(i), "x2": float(i % 3)},
+                responses={"y1": float(i), "y2": float(-i)})
+            for i in range(1, 7)
+        ],
+    )
+    at = boot()
+    select_study(at, "corr_web")
+    goto(at, "Correlations")
+    no_exception(at)
+    return at
+
+
+def _dfs(at: AppTest) -> list[pd.DataFrame]:
+    return [e.value for e in at.dataframe if isinstance(e.value, pd.DataFrame)]
+
+
+def test_correlations_v2_covariance_table_has_significance_cells(home):
+    at = _boot_corr_web(home)
+    cov = next(
+        t for t in _dfs(at)
+        if list(t.index) == ["x1", "x2"] and list(t.columns) == ["x1", "x2"]
+    )
+    # self-correlation r = 1 -> p = 0 -> "***"; cells are signed display strings
+    assert cov.loc["x1", "x1"] == "+1.00***"
+    assert cov.loc["x2", "x2"] == "+1.00***"
+    # off-diagonal is symmetric
+    assert cov.loc["x1", "x2"] == cov.loc["x2", "x1"]
+
+
+def test_correlations_v2_response_response_table(home):
+    at = _boot_corr_web(home)
+    rr = next(
+        t for t in _dfs(at)
+        if list(t.index) == ["y1 ↑", "y2 ↓"] and list(t.columns) == ["y1 ↑", "y2 ↓"]
+    )
+    assert rr.loc["y1 ↑", "y1 ↑"] == "+1.00***"
+    # y2 = -y1 exactly -> r = -1 -> "-1.00***"
+    assert rr.loc["y1 ↑", "y2 ↓"] == "-1.00***"
+    assert rr.loc["y2 ↓", "y1 ↑"] == "-1.00***"
+
+
+def test_correlations_v2_predictor_response_table(home):
+    at = _boot_corr_web(home)
+    pr = next(
+        t for t in _dfs(at)
+        if list(t.index) == ["x1", "x2"] and list(t.columns) == ["y1 ↑", "y2 ↓"]
+    )
+    # y1 tracks x1 exactly -> Spearman rho = +1; y2 = -y1 -> -1
+    assert pr.loc["x1", "y1 ↑"] == "+1.00***"
+    assert pr.loc["x1", "y2 ↓"] == "-1.00***"
+    # x2 is only weakly structured -> signed display string, no crash
+    assert pr.loc["x2", "y1 ↑"][0] in "+-"
+
+
+def test_correlations_v2_interaction_leaderboard(home):
+    at = _boot_corr_web(home)
+    sel = at.get_by_key("corr-interaction-response")
+    assert sel.options == ["y1", "y2"]
+    lb = next(t for t in _dfs(at) if list(t.columns) == ["pair", "ΔR²"])
+    # 2 correlatable predictors -> exactly one unordered pair
+    assert len(lb) == 1
+    assert lb.iloc[0]["pair"] == "x1 × x2"
+    assert float(lb.iloc[0]["ΔR²"]) >= 0.0
+
+
+def test_correlations_v2_cluster_checkbox_preserves_values(home):
+    at = _boot_corr_web(home)
+    before = next(
+        t for t in _dfs(at)
+        if list(t.columns) == ["x1", "x2"] and list(t.index) == ["x1", "x2"]
+    )
+    at.get_by_key("corr-cluster").check()
+    at.run(timeout=300)
+    no_exception(at)
+    after = next(
+        t for t in _dfs(at)
+        if set(t.columns) == {"x1", "x2"} and set(t.index) == {"x1", "x2"}
+    )
+    # clustering reorders but never changes the value multiset
+    assert sorted(before.values.flatten().tolist()) == sorted(after.values.flatten().tolist())
+
+
+def test_correlations_v2_section_headers(home):
+    at = _boot_corr_web(home)
+    text = all_text(at).lower()
+    assert "covariance" in text
+    assert "response ↔ response" in text
+    assert "predictor ↔ response" in text
+    assert "influence on responses" in text
+    assert "interaction pairs" in text
+    assert "pearson" in text  # legend caption retained
+
+
+def test_correlations_v2_single_predictor_study_degrades_gracefully(home):
+    spec = {
+        "name": "solo",
+        "predictors": [{"name": "x1", "min": 0.0, "max": 10.0}],
+        "responses": [{"name": "y", "direction": "maximize"}],
+    }
+    store.create_study("solo", spec_from_dict(spec))
+    store.append_runs(
+        "solo",
+        [Run(run_id=f"r{i}", values={"x1": float(i)}, responses={"y": float(i)})
+         for i in range(1, 7)],
+    )
+    at = boot()
+    select_study(at, "solo")
+    goto(at, "Correlations")
+    no_exception(at)
+    # no pairs exist -> no leaderboard table, but the page still renders
+    assert not any("pair" in t.columns for t in _dfs(at))
+    assert "covariance" in all_text(at).lower()
 
 
 # --------------------------------------------------------------------------

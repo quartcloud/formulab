@@ -29,12 +29,17 @@ from formulab.convergence import convergence_report
 from formulab.spec import CategoricalSpec, spec_from_dict
 from formulab.viz import (
     candidate_profiles,
-    correlation_figure,
+    corr_cell_css,
+    influence_facet_chart,
     input_dependence,
     interaction_figure,
+    interaction_pairs,
     pareto_figure,
+    predictor_covariance_table,
+    predictor_response_table,
     profile_summary_frame,
     response_profile_chart,
+    response_response_table,
     sensitivity_figure,
     training_by_response,
 )
@@ -350,6 +355,19 @@ def _page_overview(summary) -> None:
         st.line_chart(traj)
 
 
+def _corr_styler(table: pd.DataFrame):
+    """Cell-string correlation table -> pandas Styler with sign-based backgrounds."""
+    def _css(cell):
+        s = str(cell).rstrip("*").strip()
+        if not s:
+            return ""
+        try:
+            return corr_cell_css(float(s))
+        except ValueError:
+            return ""
+    return table.style.map(_css)
+
+
 def _page_correlations(summary) -> None:
     st.header("Correlations")
     if summary is None:
@@ -369,12 +387,67 @@ def _page_correlations(summary) -> None:
         row.update(r.responses)
         rows.append(row)
     frame = pd.DataFrame(rows)
-    fig = correlation_figure(spec, frame)
-    st.pyplot(fig)
+
+    st.subheader("Predictor covariance")
+    cluster = st.checkbox(
+        "Hierarchical clustering",
+        key="corr-cluster",
+        help="Reorder rows/columns to group correlated predictors together (average linkage on 1−|r|).",
+    )
+    cov = predictor_covariance_table(spec, frame, cluster=cluster)
+    if cov.empty:
+        st.caption("No correlatable predictors (continuous or ordinal) yet.")
+    else:
+        st.dataframe(_corr_styler(cov), width="stretch")
     st.caption(
-        "lower triangle = Pearson r (blue = positive, red = negative) · "
-        "upper triangle = scatter · diagonal = distribution · "
-        "unordered categoricals are excluded; ordinal levels encode 0..k−1"
+        "cells = Pearson r with significance stars (*** p<0.001 · ** p<0.01 · * p<0.05) · "
+        "blue = positive, red = negative · unordered categoricals are excluded; "
+        "ordinal levels encode 0..k−1"
+    )
+
+    st.subheader("Response ↔ response")
+    rr = response_response_table(spec, frame)
+    if rr.empty:
+        st.caption("No responses yet.")
+    else:
+        st.dataframe(_corr_styler(rr), width="stretch")
+
+    st.subheader("Predictor ↔ response")
+    pr = predictor_response_table(spec, frame)
+    if pr.empty:
+        st.caption("No correlatable predictors (continuous or ordinal) yet.")
+    else:
+        st.dataframe(_corr_styler(pr), width="stretch")
+    st.caption(
+        "continuous/ordinal rows = Spearman ρ with t-test stars; "
+        "unordered categorical rows = correlation ratio η with one-way ANOVA F-test stars"
+    )
+
+    st.subheader("Influence on responses")
+    st.altair_chart(influence_facet_chart(spec, frame), width="stretch")
+
+    st.subheader("Interaction pairs")
+    resp_names = list(spec.response_names)
+    if resp_names:
+        sel_resp = st.selectbox(
+            "Response",
+            resp_names,
+            key="corr-interaction-response",
+            help="Pick a response to rank predictor pairs by the ΔR² their product term adds over a main-effects model.",
+        )
+        pairs = interaction_pairs(spec, frame, sel_resp, k=12)
+    else:
+        pairs = []
+    if pairs:
+        lb = pd.DataFrame(
+            [{"pair": f"{p.pair[0]} × {p.pair[1]}", "ΔR²": p.dr2} for p in pairs]
+        )
+        st.dataframe(lb, width="stretch")
+    else:
+        st.caption("No interaction signal yet — need at least two correlatable predictors with runs.")
+    st.caption(
+        "ΔR² = extra response variance explained by the xᵢ·xⱼ product term over a main-effects model · "
+        "unordered categoricals are excluded from product terms"
     )
 
 
