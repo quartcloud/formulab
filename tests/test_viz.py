@@ -18,7 +18,11 @@ from formulab.spec import spec_from_dict
 from formulab.viz import (
     CandidateProfile,
     _response_label,
+    all_candidate_profiles,
     candidate_profiles,
+    cluster_labels,
+    coherence_band,
+    coherence_cell_css,
     corr_cell_css,
     correlation_figure,
     correlation_matrix,
@@ -313,10 +317,37 @@ def test_candidate_profiles_takes_the_latest_batch():
     assert profiles[0].kind == "optimal"
     assert profiles[0].score == 0.8
     assert profiles[0].predicted == {"y": (3.0, 0.0)}
+    # generation = the iteration number of the record it came from (2026-12-16)
+    assert profiles[0].generation == 2
 
 
 def test_candidate_profiles_empty_without_iterations():
     assert candidate_profiles([]) == []
+
+
+def test_all_candidate_profiles_flattens_every_generation():
+    records = _records(
+        [("c1", "optimal", 0.9, {"y": (2.0, 0.0)}), ("c2", "exploratory", 0.1, {"y": (1.0, 0.5)})],
+        [("c3", "optimal", 0.8, {"y": (3.0, 0.0)})],
+        [],
+    )
+    profiles = all_candidate_profiles(records)
+    # oldest generation first; empty batches contribute nothing
+    assert [(p.run_id, p.generation) for p in profiles] == [
+        ("c1", 1),
+        ("c2", 1),
+        ("c3", 2),
+    ]
+
+
+def test_all_candidate_profiles_empty_without_iterations():
+    assert all_candidate_profiles([]) == []
+
+
+def test_all_candidate_profiles_tags_legacy_records_generation_zero():
+    records = [{"candidates": [{"run_id": "c1", "kind": "optimal", "score": 0.5, "predicted": {}}]}]
+    profiles = all_candidate_profiles(records)
+    assert profiles[0].generation == 0
 
 
 def test_candidate_profile_is_frozen():
@@ -366,11 +397,11 @@ def _profile_spec():
 def _profiles():
     return [
         CandidateProfile(
-            run_id="c1", kind="optimal", score=0.9,
+            run_id="c1", kind="optimal", score=0.9, generation=1,
             predicted={"yield": (50.0, 2.0), "purity": (94.0, 1.5), "cost": (7.0, 0.0)},
         ),
         CandidateProfile(
-            run_id="c2", kind="exploratory", score=0.4,
+            run_id="c2", kind="exploratory", score=0.4, generation=2,
             predicted={"yield": (30.0, 3.0), "purity": (90.0, 2.0), "cost": (9.0, 0.0)},
         ),
     ]
@@ -383,8 +414,9 @@ def _training():
 
 def test_profile_summary_frame_columns_and_values():
     frame = profile_summary_frame(_profiles(), _profile_spec())
-    assert list(frame.columns) == ["run_id", "kind", "score",
-                                   "yield ↑", "purity ◎", "cost ↓ ƒ"]
+    assert list(frame.columns) == ["generation", "run_id", "kind", "score",
+                                    "yield ↑", "purity ◎", "cost ↓ ƒ"]
+    assert frame["generation"].tolist() == [1, 2]
     assert frame["run_id"].tolist() == ["c1", "c2"]
     assert frame["kind"].tolist() == ["optimal", "exploratory"]
     assert frame["yield ↑"].tolist() == [50.0, 30.0]
@@ -394,8 +426,8 @@ def test_profile_summary_frame_columns_and_values():
 def test_profile_summary_frame_empty_profiles_has_columns():
     frame = profile_summary_frame([], _profile_spec())
     assert len(frame) == 0
-    assert list(frame.columns) == ["run_id", "kind", "score",
-                                   "yield ↑", "purity ◎", "cost ↓ ƒ"]
+    assert list(frame.columns) == ["generation", "run_id", "kind", "score",
+                                    "yield ↑", "purity ◎", "cost ↓ ƒ"]
 
 
 def test_profile_summary_frame_missing_prediction_is_nan():
@@ -970,7 +1002,7 @@ def test_profile_summary_frame_include_inputs_adds_predictor_columns():
                         predicted={"yield": (30.0, 3.0)}),
     ]
     frame = profile_summary_frame(profiles, _profile_spec(), include_inputs=True)
-    assert list(frame.columns) == ["run_id", "kind", "score", "x1",
+    assert list(frame.columns) == ["generation", "run_id", "kind", "score", "x1",
                                    "yield ↑", "purity ◎", "cost ↓ ƒ"]
     assert frame["x1"].tolist()[0] == 3.5
     assert np.isnan(frame["x1"].tolist()[1])  # missing input -> blank cell
@@ -1283,3 +1315,86 @@ def test_interaction_coherence_skips_degenerate_responses():
     # only y_signal counts: the planted pair is 1/1, not 1/2
     assert set(coh) == {("x1", "x2")}
     assert coh[("x1", "x2")] == pytest.approx(1.0)
+
+
+def test_interaction_coherence_map_carries_denominator():
+    # the coherence map must expose n_responses (informative response count)
+    # so the UI can render count-based noise bands (Chris, 2026-12-16)
+    spec = spec_from_dict(COH_SPEC)
+    frame = _coh_frame()
+    coh = interaction_coherence(spec, frame, k=1)
+    assert coh.n_responses == 3
+    frame["y3"] = 1.0  # constant -> degenerate, excluded from the denominator
+    assert interaction_coherence(spec, frame, k=1).n_responses == 2
+
+
+def test_coherence_band_thresholds():
+    # k = round(coherence * n_responses): >=5 green, ==4 yellow, <=3 red
+    assert coherence_band(5 / 17, 17) == "green"
+    assert coherence_band(1.0, 17) == "green"
+    assert coherence_band(4 / 17, 17) == "yellow"
+    assert coherence_band(3 / 17, 17) == "red"
+    assert coherence_band(0.0, 17) == "red"
+    assert coherence_band(0.5, 0) == "neutral"  # no informative responses
+    assert coherence_band(float("nan"), 17) == "neutral"
+
+
+def test_coherence_cell_css_bands():
+    green = coherence_cell_css(5 / 17, 17)
+    yellow = coherence_cell_css(4 / 17, 17)
+    red = coherence_cell_css(3 / 17, 17)
+    assert green and yellow and red
+    assert len({green, yellow, red}) == 3
+    assert coherence_cell_css(0.5, 0) == ""  # neutral -> no background
+
+
+def _cluster_spec():
+    return spec_from_dict(
+        {
+            "name": "cl_demo",
+            "predictors": [{"name": f"x{i}", "min": 0.0, "max": 1.0} for i in range(1, 7)],
+            "responses": [{"name": "y", "direction": "maximize"}],
+        }
+    )
+
+
+def _cluster_frame(n: int = 40) -> pd.DataFrame:
+    """x1-x3 share a latent factor, x4-x5 share another, x6 is independent."""
+    rng = np.random.default_rng(11)
+    base_a = rng.normal(size=n)
+    base_b = rng.normal(size=n)
+    return pd.DataFrame(
+        {
+            "x1": base_a,
+            "x2": base_a + 0.1 * rng.normal(size=n),
+            "x3": base_a + 0.2 * rng.normal(size=n),
+            "x4": base_b,
+            "x5": base_b + 0.1 * rng.normal(size=n),
+            "x6": rng.normal(size=n),
+        }
+    )
+
+
+def test_cluster_labels_groups_planted_blocks():
+    labels = cluster_labels(_cluster_spec(), _cluster_frame())
+    assert labels["x1"] == labels["x2"] == labels["x3"]
+    assert labels["x4"] == labels["x5"]
+    assert labels["x6"] not in (labels["x1"], labels["x4"])
+    assert len(set(labels.values())) == 3
+
+
+def test_cluster_labels_threshold_controls_granularity():
+    frame = _cluster_frame()
+    # tight threshold: nothing merges -> one cluster per predictor
+    assert len(set(cluster_labels(_cluster_spec(), frame, threshold=0.0).values())) == 6
+    # loose threshold: everything merges into one cluster
+    assert len(set(cluster_labels(_cluster_spec(), frame, threshold=2.0).values())) == 1
+
+
+def test_cluster_labels_empty_below_two_predictors():
+    spec = spec_from_dict(
+        {"name": "cl_one", "predictors": [{"name": "x1", "min": 0.0, "max": 1.0}],
+         "responses": [{"name": "y", "direction": "maximize"}]}
+    )
+    frame = pd.DataFrame({"x1": [1.0, 2.0, 3.0]})
+    assert cluster_labels(spec, frame) == {}

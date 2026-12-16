@@ -159,13 +159,15 @@ def correlation_figure(spec: StudySpec, frame: pd.DataFrame) -> matplotlib.figur
 
 @dataclass(frozen=True)
 class CandidateProfile:
-    """One proposed candidate from the latest optimization batch.
+    """One proposed candidate from an optimization batch.
 
     ``predicted`` maps response name -> (mean, std); formula responses
     carry std 0 (exact by construction). ``values`` carries the candidate's
     predictor inputs (Chris, 2026-12-15): the comparison table must be able
     to show what produced each prediction, and the inputs survive app
-    restarts via the persisted iteration audit trail.
+    restarts via the persisted iteration audit trail. ``generation`` is the
+    iteration number of the audit record the candidate came from (0 for
+    legacy records without one).
     """
 
     run_id: str
@@ -173,6 +175,21 @@ class CandidateProfile:
     score: float
     predicted: dict[str, tuple[float, float]] = field(default_factory=dict)
     values: dict[str, float | str] = field(default_factory=dict)
+    generation: int = 0
+
+
+def _profile_from(c: dict, generation: int) -> CandidateProfile:
+    """One persisted candidate dict -> CandidateProfile tagged with its generation."""
+    return CandidateProfile(
+        run_id=str(c["run_id"]),
+        kind=str(c.get("kind", "")),
+        score=float(c.get("score", 0.0)),
+        predicted={
+            r: (float(ms[0]), float(ms[1])) for r, ms in c.get("predicted", {}).items()
+        },
+        values=dict(c.get("values") or {}),
+        generation=generation,
+    )
 
 
 def candidate_profiles(records: list[dict]) -> list[CandidateProfile]:
@@ -186,19 +203,25 @@ def candidate_profiles(records: list[dict]) -> list[CandidateProfile]:
     for rec in reversed(records):
         cands = rec.get("candidates") or []
         if cands:
-            return [
-                CandidateProfile(
-                    run_id=str(c["run_id"]),
-                    kind=str(c.get("kind", "")),
-                    score=float(c.get("score", 0.0)),
-                    predicted={
-                        r: (float(ms[0]), float(ms[1])) for r, ms in c.get("predicted", {}).items()
-                    },
-                    values=dict(c.get("values") or {}),
-                )
-                for c in cands
-            ]
+            gen = int(rec.get("iteration", 0) or 0)
+            return [_profile_from(c, gen) for c in cands]
     return []
+
+
+def all_candidate_profiles(records: list[dict]) -> list[CandidateProfile]:
+    """Every candidate across every iteration record, oldest generation first.
+
+    Chris, 2026-12-16: the Response profiles view must show ALL generations,
+    not just the latest batch. Each profile carries ``generation`` = the
+    record's iteration number (0 for legacy records without one) so the UI
+    can filter by generation and kind.
+    """
+    out: list[CandidateProfile] = []
+    for rec in records:
+        gen = int(rec.get("iteration", 0) or 0)
+        for c in rec.get("candidates") or []:
+            out.append(_profile_from(c, gen))
+    return out
 
 
 def training_by_response(runs) -> dict[str, np.ndarray]:
@@ -233,22 +256,24 @@ def profile_summary_frame(
 ) -> pd.DataFrame:
     """Candidate × response comparison table (native view).
 
-    Rows = candidates from the latest batch (in batch order); columns =
-    run_id, kind, score, then one numeric column per response holding the
-    predicted mean. Missing predictions become NaN (blank cells). With
+    Rows = candidates (in the order given — oldest generation first when
+    built from ``all_candidate_profiles``); columns = generation, run_id,
+    kind, score, then one numeric column per response holding the predicted
+    mean. Missing predictions become NaN (blank cells). With
     ``include_inputs`` a column per predictor carries the candidate's input
     value (NaN when the persisted record lacks it), so candidates can be
     compared side by side (Chris, 2026-12-15).
     """
     labels = [_response_label(rs) for rs in spec.responses]
     pred_names = [p.name for p in spec.predictors]
-    cols = (["run_id", "kind", "score"]
+    cols = (["generation", "run_id", "kind", "score"]
             + (pred_names if include_inputs else []) + labels)
     if not profiles:
         return pd.DataFrame(columns=cols)
     rows = []
     for p_ in profiles:
-        row = {"run_id": p_.run_id, "kind": p_.kind, "score": p_.score}
+        row = {"generation": p_.generation, "run_id": p_.run_id,
+               "kind": p_.kind, "score": p_.score}
         if include_inputs:
             for name in pred_names:
                 row[name] = p_.values.get(name, float("nan"))
@@ -824,6 +849,59 @@ def corr_cell_css(value) -> str:
     return f"background-color: rgba({rgb}, {alpha:.3f})"
 
 
+class CoherenceMap(dict):
+    """pair -> coherence fraction, carrying the informative-response count.
+
+    The fraction alone is ambiguous without its denominator: 1/17 reads
+    differently when 17 responses are informative vs 2. ``n_responses`` is
+    the count of responses carrying interaction signal (the denominator of
+    every fraction in the map); 0 when the map is empty.
+    """
+
+    def __init__(self, *args, n_responses: int = 0):
+        super().__init__(*args)
+        self.n_responses = int(n_responses)
+
+
+# Noise-band ladder for coherence, grounded in the exact Binomial(R, k/P)
+# null (Chris, 2026-12-16): k counts how many informative responses rank the
+# pair in their top-k leaderboard. k <= 3 is chance-level, k == 4 sits at
+# the noise ceiling, k >= 5 is a mechanism candidate.
+_COHERENCE_BAND_CSS = {
+    "green": "background-color: rgba(46, 160, 67, 0.35)",
+    "yellow": "background-color: rgba(212, 160, 23, 0.40)",
+    "red": "background-color: rgba(200, 36, 35, 0.18)",
+}
+
+
+def coherence_band(value: float, n_responses: int) -> str:
+    """Noise-band label for a coherence fraction: green/yellow/red/neutral.
+
+    ``k = round(value * n_responses)`` is the count of informative responses
+    whose top-k leaderboard contains the pair. Ladder: k >= 5 -> "green"
+    (mechanism candidate), k == 4 -> "yellow" (noise ceiling), k <= 3 ->
+    "red" (chance-level). "neutral" when there is no informative response
+    to count against (n_responses <= 0) or the value is non-finite.
+    """
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return "neutral"
+    if not math.isfinite(v) or int(n_responses) <= 0:
+        return "neutral"
+    k = round(v * n_responses)
+    if k >= 5:
+        return "green"
+    if k == 4:
+        return "yellow"
+    return "red"
+
+
+def coherence_cell_css(value: float, n_responses: int) -> str:
+    """pandas Styler background for a coherence cell, banded by count."""
+    return _COHERENCE_BAND_CSS.get(coherence_band(value, n_responses), "")
+
+
 def eta_significance_p(groups, values) -> float:
     """One-way ANOVA F-test p-value for separation across ``groups``.
 
@@ -887,6 +965,56 @@ def _cluster_order(R: np.ndarray) -> list[int]:
     return [int(i) for i in hierarchy.leaves_list(linkage)]
 
 
+def _predictor_matrix(spec: StudySpec, frame: pd.DataFrame) -> tuple[list[str], np.ndarray]:
+    """Encoded correlatable-predictor matrix: ``(names, X)``.
+
+    Same encoding the correlation view uses: spec order, unordered nominal
+    categoricals excluded, ordinal levels encoded 0..k-1. Shared by the
+    covariance table and the cluster-label computation so both see exactly
+    the same matrix.
+    """
+    ordinal = _ordinal_indices(spec)
+    pred_names = [
+        p.name
+        for p in spec.predictors
+        if not (isinstance(p, CategoricalSpec) and not p.ordered)
+    ]
+    if not pred_names:
+        return [], np.zeros((len(frame), 0))
+    cols = []
+    for name in pred_names:
+        col = frame[name].to_numpy()
+        if name in ordinal:
+            col = np.array([ordinal[name][v] for v in col], dtype=float)
+        else:
+            col = col.astype(float)
+        cols.append(col)
+    return pred_names, np.column_stack(cols)
+
+
+def cluster_labels(
+    spec: StudySpec, frame: pd.DataFrame, threshold: float = 0.5
+) -> dict[str, int]:
+    """Cluster label per correlatable predictor (average linkage).
+
+    Distance = 1 - |r| over the pairwise-complete correlation matrix;
+    ``threshold`` cuts the dendrogram at that maximum cophenetic distance
+    (Chris, 2026-12-16 — cluster-membership indication). Returns {} when
+    fewer than two correlatable predictors exist.
+    """
+    names, X = _predictor_matrix(spec, frame)
+    if len(names) < 2:
+        return {}
+    R = _pearson_matrix(X)
+    dist = 1.0 - np.abs(R)
+    np.fill_diagonal(dist, 0.0)
+    np.clip(dist, 0.0, None, out=dist)
+    condensed = squareform(dist, checks=False)
+    linkage = hierarchy.linkage(condensed, method="average")
+    labels = hierarchy.fcluster(linkage, t=float(threshold), criterion="distance")
+    return {name: int(lab) for name, lab in zip(names, labels)}
+
+
 def predictor_covariance_table(
     spec: StudySpec, frame: pd.DataFrame, cluster: bool = False
 ) -> pd.DataFrame:
@@ -898,23 +1026,9 @@ def predictor_covariance_table(
     ``cluster=True`` reorders rows and columns together by average-linkage
     hierarchical clustering on distance 1 - |r|, grouping correlated blocks.
     """
-    ordinal = _ordinal_indices(spec)
-    pred_names = [
-        p.name
-        for p in spec.predictors
-        if not (isinstance(p, CategoricalSpec) and not p.ordered)
-    ]
+    pred_names, X = _predictor_matrix(spec, frame)
     if not pred_names:
         return pd.DataFrame()
-    cols = []
-    for name in pred_names:
-        col = frame[name].to_numpy()
-        if name in ordinal:
-            col = np.array([ordinal[name][v] for v in col], dtype=float)
-        else:
-            col = col.astype(float)
-        cols.append(col)
-    X = np.column_stack(cols)
     R = _pearson_matrix(X)
     N = _pairwise_n(X)
     order = _cluster_order(R) if cluster else list(range(len(pred_names)))
@@ -1169,7 +1283,7 @@ def interaction_pairs(
 
 def interaction_coherence(
     spec: StudySpec, frame: pd.DataFrame, k: int = 12
-) -> dict[tuple[str, str], float]:
+) -> CoherenceMap:
     """How consistently each interaction pair shows up across responses.
 
     coherence(pair) = fraction of responses whose top-``k`` interaction
@@ -1179,8 +1293,10 @@ def interaction_coherence(
     signature. The value does not depend on any selected response.
 
     Responses carrying no signal (constant or all-NaN column -> every
-    delta-R^2 is 0) are excluded from the denominator. Returns {} when no
-    response has signal or fewer than two correlatable predictors exist.
+    delta-R^2 is 0) are excluded from the denominator, which the returned
+    ``CoherenceMap`` exposes as ``n_responses`` (Chris, 2026-12-16).
+    Returns an empty CoherenceMap when no response has signal or fewer than
+    two correlatable predictors exist.
     """
     counts: dict[tuple[str, str], int] = {}
     denom = 0
@@ -1192,5 +1308,5 @@ def interaction_coherence(
         for pr in pairs:
             counts[pr.pair] = counts.get(pr.pair, 0) + 1
     if denom == 0:
-        return {}
-    return {p: c / denom for p, c in counts.items()}
+        return CoherenceMap(n_responses=0)
+    return CoherenceMap({p: c / denom for p, c in counts.items()}, n_responses=denom)

@@ -28,7 +28,11 @@ from formulab.cli import _cmd_optimize_study
 from formulab.convergence import convergence_report
 from formulab.spec import CategoricalSpec, spec_from_dict
 from formulab.viz import (
+    CoherenceMap,
+    all_candidate_profiles,
     candidate_profiles,
+    cluster_labels,
+    coherence_cell_css,
     corr_cell_css,
     influence_facet_chart,
     input_dependence,
@@ -356,17 +360,56 @@ def _page_overview(summary) -> None:
         st.line_chart(traj)
 
 
+def _cell_css(cell) -> str:
+    """Sign-based background CSS for a display cell string (e.g. '+0.72**')."""
+    s = str(cell).rstrip("*").strip()
+    if not s:
+        return ""
+    try:
+        return corr_cell_css(float(s))
+    except ValueError:
+        return ""
+
+
+_CLUSTER_WASH_CSS = "background-color: rgba(128, 128, 128, 0.3)"
+
+
 def _corr_styler(table: pd.DataFrame):
     """Cell-string correlation table -> pandas Styler with sign-based backgrounds."""
-    def _css(cell):
-        s = str(cell).rstrip("*").strip()
-        if not s:
-            return ""
-        try:
-            return corr_cell_css(float(s))
-        except ValueError:
-            return ""
-    return table.style.map(_css)
+    return table.style.map(_cell_css)
+
+
+def _cluster_wash_styler(table: pd.DataFrame, labels: dict[str, int]):
+    """Correlation table with cross-cluster cells washed gray.
+
+    With hierarchical clustering ON (Chris, 2026-12-16), cells whose row and
+    column belong to different clusters get a neutral gray background so
+    cluster blocks read as blocks; same-cluster cells keep their sign colors.
+    """
+    def _row(row: pd.Series) -> pd.Series:
+        row_cluster = labels.get(row.name)
+        out = pd.Series("", index=row.index)
+        for col in row.index:
+            if row_cluster is not None and labels.get(col) != row_cluster:
+                out[col] = _CLUSTER_WASH_CSS
+            else:
+                out[col] = _cell_css(row[col])
+        return out
+    return table.style.apply(_row, axis=1)
+
+
+def _leaderboard_styler(lb: pd.DataFrame, n_responses: int):
+    """Interaction leaderboard with coherence cells banded by noise band.
+
+    green = k ≥ 5 (mechanism candidate), yellow = k = 4 (noise ceiling),
+    red = k ≤ 3 (chance-level), where k = round(coherence × n_responses)
+    (Chris, 2026-12-16).
+    """
+    def _row(row: pd.Series) -> pd.Series:
+        out = pd.Series("", index=row.index)
+        out["coherence"] = coherence_cell_css(float(row["coherence"]), n_responses)
+        return out
+    return lb.style.apply(_row, axis=1)
 
 
 def _page_correlations(summary) -> None:
@@ -398,12 +441,16 @@ def _page_correlations(summary) -> None:
     cov = predictor_covariance_table(spec, frame, cluster=cluster)
     if cov.empty:
         st.caption("No correlatable predictors (continuous or ordinal) yet.")
+    elif cluster:
+        st.dataframe(_cluster_wash_styler(cov, cluster_labels(spec, frame)), width="stretch")
     else:
         st.dataframe(_corr_styler(cov), width="stretch")
     st.caption(
         "cells = Pearson r with significance stars (*** p<0.001 · ** p<0.01 · * p<0.05) · "
         "blue = positive, red = negative · unordered categoricals are excluded; "
         "ordinal levels encode 0..k−1"
+        + (" · gray wash = cells between different clusters (clustering groups correlated blocks)"
+           if cluster else "")
     )
 
     st.subheader("Response ↔ response")
@@ -439,7 +486,7 @@ def _page_correlations(summary) -> None:
         pairs = interaction_pairs(spec, frame, sel_resp, k=12)
         coh = interaction_coherence(spec, frame, k=12)
     else:
-        pairs, coh = [], {}
+        pairs, coh = [], CoherenceMap()
     if pairs:
         lb = pd.DataFrame(
             [
@@ -451,13 +498,15 @@ def _page_correlations(summary) -> None:
                 for p in pairs
             ]
         )
-        st.dataframe(lb, width="stretch")
+        st.dataframe(_leaderboard_styler(lb, coh.n_responses), width="stretch")
     else:
         st.caption("No interaction signal yet — need at least two correlatable predictors with runs.")
     st.caption(
         "ΔR² = extra response variance explained by the xᵢ·xⱼ product term over a main-effects model · "
-        "coherence = fraction of responses where the pair also ranks top-12 · "
-        "unordered categoricals are excluded from product terms"
+        f"coherence = fraction of the {coh.n_responses} informative responses whose top-12 leaderboard "
+        "contains the pair · noise bands (k = coherence × informative responses): "
+        "green k ≥ 5 = mechanism candidate · yellow k = 4 = noise ceiling · "
+        "red k ≤ 3 = chance-level · unordered categoricals are excluded from product terms"
     )
 
 
@@ -468,27 +517,42 @@ def _page_response_profiles(summary) -> None:
         return
     if summary.archived:
         st.warning(f"Study {summary.name!r} is archived — read-only.")
-    profiles = candidate_profiles(store.iterations(summary.name))
+    profiles = all_candidate_profiles(store.iterations(summary.name))
     if not profiles:
         st.caption("No candidates yet — request a batch on the **Request candidates** page.")
         return
     training = training_by_response(store.training_runs(summary.name))
     spec = store.load_spec(summary.name)
-    ids = [p.run_id for p in profiles]
+    gens = sorted({p.generation for p in profiles})
+    kinds = sorted({p.kind for p in profiles})
+    gen_filter = st.multiselect(
+        "Generations", gens, default=gens, key="resp-profile-gen-filter",
+        help="Which optimization generations to include. A generation is one requested "
+             "candidate batch (its iteration number); 0 = legacy records without one.",
+    )
+    kind_filter = st.multiselect(
+        "Candidate kinds", kinds, default=kinds, key="resp-profile-kind-filter",
+        help="optimal = acquisition-driven candidates; exploratory = uncertainty-driven candidates.",
+    )
+    shown = [p for p in profiles if p.generation in gen_filter and p.kind in kind_filter]
+    if not shown:
+        st.caption("No candidates match the current generation/kind filters.")
+        return
+    ids = [p.run_id for p in shown]
     selected = st.selectbox(
         "Candidate", ids, key="resp-profile-candidate",
         help="Which candidate the chart below focuses on. "
-             "The comparison table always shows every candidate in the latest batch.",
+             "The comparison table always shows every candidate matching the filters.",
     )
     show_inputs = st.checkbox(
         "Show input (predictor) columns", value=True, key="resp-profile-show-inputs",
         help="Adds one column per predictor holding the candidate's input value, so "
              "candidates can be compared side by side. Uncheck for a compact view.",
     )
-    st.subheader(f"Candidates — latest batch ({len(profiles)})")
-    st.dataframe(profile_summary_frame(profiles, spec, include_inputs=show_inputs),
+    st.subheader(f"Candidates — all generations ({len(shown)} of {len(profiles)})")
+    st.dataframe(profile_summary_frame(shown, spec, include_inputs=show_inputs),
                   width="stretch", hide_index=True)
-    sel = next(p for p in profiles if p.run_id == selected)
+    sel = next(p for p in shown if p.run_id == selected)
     st.altair_chart(response_profile_chart(spec, sel, training), width="stretch")
     st.caption(
         "one panel per response, each on its own scale · faint box: training values · "

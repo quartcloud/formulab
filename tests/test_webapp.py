@@ -14,6 +14,7 @@ here we assert the UI surfaces it (warning banner, disabled controls).
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -78,7 +79,8 @@ HELPED_WIDGETS = {
         "req-sparsity-explore",
     ],
     "Correlations": ["corr-cluster", "corr-interaction-response"],
-    "Response profiles": ["resp-profile-candidate", "resp-profile-show-inputs"],
+    "Response profiles": ["resp-profile-candidate", "resp-profile-show-inputs",
+                          "resp-profile-gen-filter", "resp-profile-kind-filter"],
     "Sensitivity": ["sens-response", "sens-x", "sens-y"],
     "Ingest results": ["ingest-file", "ingest-csv"],
 }
@@ -89,7 +91,7 @@ def widget_help(at: AppTest) -> dict:
     out = {}
     for coll in (
         at.text_input, at.text_area, at.number_input, at.selectbox,
-        at.file_uploader, at.checkbox,
+        at.file_uploader, at.checkbox, at.multiselect,
     ):
         for w in coll:
             out[w.key] = getattr(w.proto, "help", "")
@@ -465,6 +467,56 @@ def test_correlations_v2_cluster_checkbox_preserves_values(home):
     assert sorted(before.values.flatten().tolist()) == sorted(after.values.flatten().tolist())
 
 
+def test_cluster_wash_styler_grays_cross_cluster_cells():
+    # Chris, 2026-12-16: with clustering ON, cells between different
+    # clusters get a neutral gray wash so blocks read as blocks
+    from formulab.webapp import _cluster_wash_styler
+    table = pd.DataFrame(
+        [["+1.00***", "+0.80***", "-0.60***"],
+         ["+0.80***", "+1.00***", "-0.90***"],
+         ["-0.60***", "-0.90***", "+1.00***"]],
+        index=["x1", "x2", "x3"], columns=["x1", "x2", "x3"],
+    )
+    labels = {"x1": 1, "x2": 2, "x3": 2}
+    html = _cluster_wash_styler(table, labels).to_html()
+    # same-cluster cells keep their sign colors: x2-x3 negative -> red,
+    # diagonal positive -> blue
+    assert "rgba(200, 36, 35" in html
+    assert "rgba(76, 120, 168" in html
+    # the four cross-cluster cells (x1 vs x2, x1 vs x3, both directions)
+    # get the neutral wash; pandas to_html groups identical styles into one
+    # rule with a comma-separated selector list, so count the selectors
+    m = re.search(r"([#A-Za-z0-9_,\s]+)\{\s*background-color:\s*rgba\(128, 128, 128", html)
+    assert m is not None
+    assert m.group(1).count("#T_") == 4
+
+
+def test_leaderboard_styler_bands_coherence_column():
+    # Chris, 2026-12-16: coherence cells carry the green/yellow/red
+    # noise-band backgrounds (k = coherence x informative responses)
+    from formulab.webapp import _leaderboard_styler
+    lb = pd.DataFrame(
+        [
+            {"pair": "x1 × x2", "ΔR²": 0.30, "coherence": 5 / 17},
+            {"pair": "x1 × x3", "ΔR²": 0.10, "coherence": 4 / 17},
+            {"pair": "x2 × x3", "ΔR²": 0.05, "coherence": 3 / 17},
+        ]
+    )
+    html = _leaderboard_styler(lb, 17).to_html()
+    assert "rgba(46, 160, 67" in html        # green: k >= 5
+    assert "rgba(212, 160, 23" in html       # yellow: k == 4
+    assert "rgba(200, 36, 35, 0.18)" in html  # red: k <= 3
+
+
+def test_interaction_caption_explains_noise_bands(home):
+    # Chris, 2026-12-16: the caption must state the threshold metrics
+    at = _boot_corr_web(home)
+    text = all_text(at).lower()
+    assert "mechanism candidate" in text
+    assert "noise ceiling" in text
+    assert "chance-level" in text
+
+
 def test_correlations_v2_section_headers(home):
     at = _boot_corr_web(home)
     text = all_text(at).lower()
@@ -502,10 +554,10 @@ def test_correlations_v2_single_predictor_study_degrades_gracefully(home):
 # --------------------------------------------------------------------------
 
 
-def _batch_record(*cands):
+def _batch_record(*cands, iteration=1):
     """An iteration audit record shaped like the CLI writes."""
     return {
-        "iteration": 1,
+        "iteration": iteration,
         "candidates": [
             {"run_id": rid, "kind": kind, "score": score, "values": {},
              "predicted": {r: [m, s] for r, (m, s) in pred.items()}}
@@ -531,7 +583,8 @@ def test_response_profiles_page_renders_latest_batch(home):
     # input (predictor) columns shown by default since 2026-12-15 (Chris)
     assert len(at.dataframe) == 1
     summary_df = at.dataframe[0].value
-    assert list(summary_df.columns) == ["run_id", "kind", "score", "x1", "x2", "y ↑"]
+    assert list(summary_df.columns) == ["generation", "run_id", "kind", "score", "x1", "x2", "y ↑"]
+    assert summary_df["generation"].tolist() == [1, 1]
     assert summary_df["run_id"].tolist() == ["c1", "c2"]
     assert summary_df["y ↑"].tolist() == [50.0, 30.0]
 
@@ -571,6 +624,70 @@ def test_response_profiles_page_empty_without_iterations(home):
     goto(at, "Response profiles")
     no_exception(at)
     assert "no candidates yet" in all_text(at).lower()
+
+
+def test_response_profiles_generation_filter_narrows_table(home):
+    # Chris, 2026-12-16: view ALL generations, filter to specific ones
+    make_study()
+    seed_runs()
+    store.append_iteration("demo", _batch_record(
+        ("c1", "optimal", 0.9, {"y": (50.0, 2.0)}),
+        ("c2", "exploratory", 0.4, {"y": (30.0, 3.0)}),
+    ))
+    store.append_iteration("demo", _batch_record(
+        ("c3", "optimal", 0.8, {"y": (40.0, 1.0)}),
+        iteration=2,
+    ))
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Response profiles")
+    no_exception(at)
+    # default: every generation visible, oldest first
+    summary_df = at.dataframe[0].value
+    assert summary_df["generation"].tolist() == [1, 1, 2]
+    assert summary_df["run_id"].tolist() == ["c1", "c2", "c3"]
+    # narrow to generation 2 only
+    at.get_by_key("resp-profile-gen-filter").set_value([2])
+    at.run(timeout=300)
+    no_exception(at)
+    summary_df = at.dataframe[0].value
+    assert summary_df["generation"].tolist() == [2]
+    assert summary_df["run_id"].tolist() == ["c3"]
+
+
+def test_response_profiles_kind_filter_narrows_table(home):
+    make_study()
+    seed_runs()
+    store.append_iteration("demo", _batch_record(
+        ("c1", "optimal", 0.9, {"y": (50.0, 2.0)}),
+        ("c2", "exploratory", 0.4, {"y": (30.0, 3.0)}),
+    ))
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Response profiles")
+    no_exception(at)
+    at.get_by_key("resp-profile-kind-filter").set_value(["optimal"])
+    at.run(timeout=300)
+    no_exception(at)
+    summary_df = at.dataframe[0].value
+    assert summary_df["run_id"].tolist() == ["c1"]
+    assert summary_df["kind"].tolist() == ["optimal"]
+
+
+def test_response_profiles_filters_empty_result_shows_caption(home):
+    make_study()
+    seed_runs()
+    store.append_iteration("demo", _batch_record(
+        ("c1", "optimal", 0.9, {"y": (50.0, 2.0)}),
+    ))
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Response profiles")
+    no_exception(at)
+    at.get_by_key("resp-profile-gen-filter").set_value([])
+    at.run(timeout=300)
+    no_exception(at)
+    assert "no candidates match" in all_text(at).lower()
 
 
 def test_response_profiles_page_is_readonly_for_archived_study(home):
@@ -1188,7 +1305,7 @@ def test_response_profiles_table_shows_input_columns_by_default(home):
     goto(at, "Response profiles")
     no_exception(at)
     summary_df = at.dataframe[0].value
-    assert list(summary_df.columns) == ["run_id", "kind", "score", "x1", "x2", "y ↑"]
+    assert list(summary_df.columns) == ["generation", "run_id", "kind", "score", "x1", "x2", "y ↑"]
     assert summary_df["x1"].tolist() == [1.0, 2.0]
     assert summary_df["x2"].tolist() == [0.0, 0.5]
 
@@ -1205,7 +1322,7 @@ def test_response_profiles_input_columns_toggle_hides_them(home):
     at.run(timeout=300)
     no_exception(at)
     summary_df = at.dataframe[0].value
-    assert list(summary_df.columns) == ["run_id", "kind", "score", "y ↑"]
+    assert list(summary_df.columns) == ["generation", "run_id", "kind", "score", "y ↑"]
 
 
 def test_predicted_summary_survives_leaving_the_app(home):
