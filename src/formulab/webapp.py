@@ -371,7 +371,15 @@ def _cell_css(cell) -> str:
         return ""
 
 
-_CLUSTER_WASH_CSS = "background-color: rgba(128, 128, 128, 0.3)"
+_CLUSTER_PALETTE = (
+    "background-color: rgba(255, 127, 14, 0.6)",  # orange
+    "background-color: rgba(44, 160, 44, 0.6)",  # green
+    "background-color: rgba(148, 103, 189, 0.6)",  # purple
+    "background-color: rgba(140, 86, 75, 0.6)",  # brown
+    "background-color: rgba(227, 119, 194, 0.6)",  # pink
+    "background-color: rgba(188, 189, 34, 0.6)",  # olive
+    "background-color: rgba(23, 190, 207, 0.6)",  # cyan
+)
 
 
 def _corr_styler(table: pd.DataFrame):
@@ -379,19 +387,22 @@ def _corr_styler(table: pd.DataFrame):
     return table.style.map(_cell_css)
 
 
-def _cluster_wash_styler(table: pd.DataFrame, labels: dict[str, int]):
-    """Correlation table with cross-cluster cells washed gray.
+def _cluster_styler(table: pd.DataFrame, labels: dict[str, int]):
+    """Sign-colored correlation table with cluster identity on the diagonal.
 
-    With hierarchical clustering ON (Chris, 2026-12-16), cells whose row and
-    column belong to different clusters get a neutral gray background so
-    cluster blocks read as blocks; same-cluster cells keep their sign colors.
+    Chris, 2026-12-16: a gray wash over cross-cluster cells buried the sign
+    coloring (most cells of a wide table are cross-cluster). Instead every
+    cell keeps its sign color, and each predictor's diagonal cell carries a
+    categorical cluster color — streamlit's dataframe canvas renders cell
+    backgrounds but ignores header/border CSS, so the diagonal is the
+    identity axis.
     """
     def _row(row: pd.Series) -> pd.Series:
         row_cluster = labels.get(row.name)
         out = pd.Series("", index=row.index)
         for col in row.index:
-            if row_cluster is not None and labels.get(col) != row_cluster:
-                out[col] = _CLUSTER_WASH_CSS
+            if col == row.name and row_cluster is not None:
+                out[col] = _CLUSTER_PALETTE[(row_cluster - 1) % len(_CLUSTER_PALETTE)]
             else:
                 out[col] = _cell_css(row[col])
         return out
@@ -442,14 +453,15 @@ def _page_correlations(summary) -> None:
     if cov.empty:
         st.caption("No correlatable predictors (continuous or ordinal) yet.")
     elif cluster:
-        st.dataframe(_cluster_wash_styler(cov, cluster_labels(spec, frame)), width="stretch")
+        st.dataframe(_cluster_styler(cov, cluster_labels(spec, frame)), width="stretch")
     else:
         st.dataframe(_corr_styler(cov), width="stretch")
     st.caption(
         "cells = Pearson r with significance stars (*** p<0.001 · ** p<0.01 · * p<0.05) · "
         "blue = positive, red = negative · unordered categoricals are excluded; "
         "ordinal levels encode 0..k−1"
-        + (" · gray wash = cells between different clusters (clustering groups correlated blocks)"
+        + (" · clustering reorders rows/columns into correlated blocks; "
+           "each predictor's diagonal cell carries its cluster color"
            if cluster else "")
     )
 

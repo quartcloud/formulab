@@ -467,10 +467,14 @@ def test_correlations_v2_cluster_checkbox_preserves_values(home):
     assert sorted(before.values.flatten().tolist()) == sorted(after.values.flatten().tolist())
 
 
-def test_cluster_wash_styler_grays_cross_cluster_cells():
-    # Chris, 2026-12-16: with clustering ON, cells between different
-    # clusters get a neutral gray wash so blocks read as blocks
-    from formulab.webapp import _cluster_wash_styler
+def test_cluster_styler_keeps_sign_colors_and_colors_diagonal_by_cluster():
+    # Chris, 2026-12-16: the gray wash buried the sign coloring (most cells
+    # of a wide table are cross-cluster). With clustering ON every cell must
+    # keep its sign color, and cluster identity is marked on the diagonal:
+    # same-cluster predictors share a diagonal color, different clusters
+    # differ. (streamlit's dataframe canvas renders cell backgrounds but
+    # ignores header/border CSS, so the diagonal is the identity axis.)
+    from formulab.webapp import _cluster_styler
     table = pd.DataFrame(
         [["+1.00***", "+0.80***", "-0.60***"],
          ["+0.80***", "+1.00***", "-0.90***"],
@@ -478,17 +482,27 @@ def test_cluster_wash_styler_grays_cross_cluster_cells():
         index=["x1", "x2", "x3"], columns=["x1", "x2", "x3"],
     )
     labels = {"x1": 1, "x2": 2, "x3": 2}
-    html = _cluster_wash_styler(table, labels).to_html()
-    # same-cluster cells keep their sign colors: x2-x3 negative -> red,
-    # diagonal positive -> blue
-    assert "rgba(200, 36, 35" in html
+    html = _cluster_styler(table, labels).to_html()
+    # no gray wash anywhere
+    assert "rgba(128, 128, 128" not in html
+    # sign colors survive off-diagonal: x1-x2 positive -> blue, x1-x3 negative -> red
     assert "rgba(76, 120, 168" in html
-    # the four cross-cluster cells (x1 vs x2, x1 vs x3, both directions)
-    # get the neutral wash; pandas to_html groups identical styles into one
-    # rule with a comma-separated selector list, so count the selectors
-    m = re.search(r"([#A-Za-z0-9_,\s]+)\{\s*background-color:\s*rgba\(128, 128, 128", html)
-    assert m is not None
-    assert m.group(1).count("#T_") == 4
+    assert "rgba(200, 36, 35" in html
+    # diagonal cells carry cluster colors
+    rules = re.findall(r"([#A-Za-z0-9_,\s]+)\{\s*(background-color:[^;}]+)", html)
+
+    def bg_of_cell(row: int, col: int):
+        for sel, bg in rules:
+            if f"_row{row}_col{col}" in sel:
+                return bg.strip()
+        return None
+
+    d_x1 = bg_of_cell(0, 0)  # cluster 1
+    d_x2 = bg_of_cell(1, 1)  # cluster 2
+    d_x3 = bg_of_cell(2, 2)  # cluster 2
+    assert d_x1 is not None and d_x2 is not None
+    assert d_x2 == d_x3  # same cluster -> same diagonal color
+    assert d_x1 != d_x2  # different clusters -> different colors
 
 
 def test_leaderboard_styler_bands_coherence_column():
