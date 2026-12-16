@@ -289,6 +289,7 @@ _PRED_COLOR = "#FF5252"
 _BAND_COLOR = "#4ADE80"
 _STRIP_HEIGHT = 80
 _Y_LABEL_AXIS = alt.Axis(labelFontSize=16)
+_BOX_WIDTH = 28  # px thickness of the training box + whisker caps (Chris 2026-12-16)
 
 
 def response_profile_chart(
@@ -298,28 +299,73 @@ def response_profile_chart(
 
     Each strip gets its own x scale (vconcat + independent resolve), so
     responses with wildly different magnitudes each get room to breathe.
-    Per strip: a faint boxplot of observed training values, a red point at
-    the predicted mean (hover for mean/std/train-n), a red rule for the 95%
-    CI — skipped when the interval is degenerate (formula responses are
-    exact) — and, for target-direction responses, a green band + centre line.
+    Per strip (Chris, 2026-12-16 layer order, bottom -> top): target band +
+    target point underneath everything, a widened training boxplot with whisker
+    caps, then the red predicted point + 95% CI rule on top — the CI rule is
+    skipped when the interval is degenerate (formula responses are exact).
     """
     strips = [_profile_strip_chart(rs, profile, training) for rs in spec.responses]
     return alt.vconcat(*strips, spacing=30).resolve_scale(x="independent", y="independent")
 
 
+def _tukey_whisker_ends(values: np.ndarray) -> tuple[float, float]:
+    """(low, high) whisker ends: most extreme values within the 1.5·IQR fences.
+
+    Matches the boxplot mark's Tukey whiskers, so cap ticks drawn at these x
+    positions land exactly on the whisker ends (Chris, 2026-12-16).
+    """
+    q1, q3 = (float(v) for v in np.percentile(values, [25, 75]))
+    iqr = q3 - q1
+    lo_fence, hi_fence = q1 - 1.5 * iqr, q3 + 1.5 * iqr
+    return float(values[values >= lo_fence].min()), float(values[values <= hi_fence].max())
+
+
 def _profile_strip_chart(
     rs: ResponseSpec, profile: CandidateProfile, training: dict[str, np.ndarray]
 ) -> alt.Chart:
-    """One response's strip: training box + predicted point + CI/target marks."""
+    """One response's strip.
+
+    Layer order (bottom -> top), per Chris 2026-12-16: target band + target
+    point underneath everything; training boxplot (widened) + whisker caps +
+    invisible hover overlay; prediction interval + predicted point on top so
+    the prediction hover always wins.
+    """
     label = _response_label(rs)
     layers: list[alt.Chart] = []
+    # --- targets: bottom of the stack ---
+    if rs.direction == "target" and rs.target is not None and rs.band is not None:
+        layers.append(
+            alt.Chart(alt.Data(values=[{
+                "g": label, "lo": rs.target - rs.band, "hi": rs.target + rs.band,
+            }]))
+            .mark_rect(color=_BAND_COLOR, opacity=0.1)
+            .encode(
+                x=alt.X("lo:Q"),
+                x2=alt.X2("hi:Q"),
+                y=alt.Y("g:N", axis=_Y_LABEL_AXIS),
+                tooltip=[
+                    alt.Tooltip("lo:Q", title=f"band low of {label}"),
+                    alt.Tooltip("hi:Q", title=f"band high of {label}"),
+                ],
+            )
+        )
+        layers.append(
+            alt.Chart(alt.Data(values=[{"g": label, "target": rs.target}]))
+            .mark_point(color=_BAND_COLOR, filled=True, size=60, opacity=1)
+            .encode(
+                x=alt.X("target:Q"),
+                y=alt.Y("g:N", axis=_Y_LABEL_AXIS),
+                tooltip=[alt.Tooltip("target:Q", title=f"target of {label}")],
+            )
+        )
+    # --- training data: boxplot + whisker caps + hover overlay ---
     tr = np.asarray(training.get(rs.name, np.array([])), dtype=float)
     tr = tr[np.isfinite(tr)]
     if len(tr):
         rows = [{"g": label, "value": float(v)} for v in tr]
         layers.append(
             alt.Chart(alt.Data(values=rows))
-            .mark_boxplot(color=_BOX_COLOR, opacity=0.5)
+            .mark_boxplot(color=_BOX_COLOR, opacity=0.5, size=_BOX_WIDTH)
             .encode(
                 x=alt.X("value:Q", title=None),
                 y=alt.Y("g:N", title=None, axis=_Y_LABEL_AXIS),
@@ -331,6 +377,13 @@ def _profile_strip_chart(
                     alt.Tooltip("min_value:Q", title=f"Min of {label} (training set)"),
                 ],
             )
+        )
+        # whisker caps: tick marks at the Tukey whisker ends (Chris, 2026-12-16)
+        wlo, whi = _tukey_whisker_ends(tr)
+        layers.append(
+            alt.Chart(alt.Data(values=[{"g": label, "w": wlo}, {"g": label, "w": whi}]))
+            .mark_tick(color=_BOX_COLOR, opacity=1.0, size=_BOX_WIDTH, thickness=2)
+            .encode(x=alt.X("w:Q", title=None), y=alt.Y("g:N", title=None, axis=_Y_LABEL_AXIS))
         )
         # vega compiles the boxplot mark into sub-marks, and some of them keep
         # vega's default tooltips ("Max of null") no matter what the layer
@@ -360,27 +413,15 @@ def _profile_strip_chart(
     ms = profile.predicted.get(rs.name)
     if ms is not None:
         mean, std = float(ms[0]), float(ms[1])
-        rows = [{"g": label, "mean": mean, "std": std, "n": len(tr)}]
-        layers.append(
-            alt.Chart(alt.Data(values=rows))
-            .mark_point(color=_PRED_COLOR, filled=True, size=60)
-            .encode(
-                x=alt.X("mean:Q", title=None),
-                y=alt.Y("g:N", title=None, axis=_Y_LABEL_AXIS),
-                tooltip=[
-                    alt.Tooltip("mean:Q", title="predicted mean"),
-                    alt.Tooltip("std:Q", title="std"),
-                    alt.Tooltip("n:Q", title="train n"),
-                ],
-            )
-        )
+        # prediction items on top (Chris 2026-12-16): the CI rule first, then
+        # the predicted point — the point is the primary hover target
         if std > 0:
             layers.append(
                 alt.Chart(alt.Data(values=[{
                     "g": label, "mean": mean,
                     "lo": mean - 1.96 * std, "hi": mean + 1.96 * std,
                 }]))
-                .mark_rule(color=_PRED_COLOR, opacity=0.4, size=6)
+                .mark_rule(color=_PRED_COLOR, opacity=0.9, size=6)
                 .encode(
                     x=alt.X("lo:Q"),
                     x2=alt.X2("hi:Q"),
@@ -392,29 +433,18 @@ def _profile_strip_chart(
                     ],
                 )
             )
-    if rs.direction == "target" and rs.target is not None and rs.band is not None:
+        rows = [{"g": label, "mean": mean, "std": std, "n": len(tr)}]
         layers.append(
-            alt.Chart(alt.Data(values=[{
-                "g": label, "lo": rs.target - rs.band, "hi": rs.target + rs.band,
-            }]))
-            .mark_rect(color=_BAND_COLOR, opacity=0.2)
+            alt.Chart(alt.Data(values=rows))
+            .mark_point(color=_PRED_COLOR, filled=True, size=60, opacity=1)
             .encode(
-                x=alt.X("lo:Q"),
-                x2=alt.X2("hi:Q"),
-                y=alt.Y("g:N", axis=_Y_LABEL_AXIS),
+                x=alt.X("mean:Q", title=None),
+                y=alt.Y("g:N", title=None, axis=_Y_LABEL_AXIS),
                 tooltip=[
-                    alt.Tooltip("lo:Q", title=f"band low of {label}"),
-                    alt.Tooltip("hi:Q", title=f"band high of {label}"),
+                    alt.Tooltip("mean:Q", title="predicted mean"),
+                    alt.Tooltip("std:Q", title="std"),
+                    alt.Tooltip("n:Q", title="train n"),
                 ],
-            )
-        )
-        layers.append(
-            alt.Chart(alt.Data(values=[{"g": label, "target": rs.target}]))
-            .mark_rule(color=_BAND_COLOR, opacity=0.5, size=1.5)
-            .encode(
-                x=alt.X("target:Q"),
-                y=alt.Y("g:N", axis=_Y_LABEL_AXIS),
-                tooltip=[alt.Tooltip("target:Q", title=f"target of {label}")],
             )
         )
     if not layers:

@@ -490,8 +490,8 @@ def test_response_profile_chart_maximize_strip_box_point_ci():
     chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
     spec = chart.to_dict()
     strip = spec["vconcat"][0]
-    # the hover-overlay rect sits between the box and the predicted marks
-    assert _strip_marks(strip) == ["boxplot", "rect", "point", "rule"]
+    # Chris 2026-12-16: whisker caps, hover overlay, CI, predicted point on top
+    assert _strip_marks(strip) == ["boxplot", "tick", "rect", "rule", "point"]
     # CI rule data: mean ± 1.96σ (yield: 50.0, 2.0)
     ci_rows = _strip_rows(spec, strip, "rule")
     assert ci_rows[0]["lo"] == pytest.approx(50.0 - 1.96 * 2.0)
@@ -504,14 +504,15 @@ def test_response_profile_chart_formula_strip_has_no_ci_rule():
     chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
     spec = chart.to_dict()
     strip = spec["vconcat"][2]  # cost ↓ ƒ — formula, std 0
-    assert _strip_marks(strip) == ["boxplot", "rect", "point"]
+    assert _strip_marks(strip) == ["boxplot", "tick", "rect", "point"]
 
 
-def test_response_profile_chart_target_strip_band_and_center_rule():
+def test_response_profile_chart_target_strip_band_center_point_and_z_order():
     chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
     spec = chart.to_dict()
-    strip = spec["vconcat"][1]  # purity ◎ target 95 band 2
-    assert _strip_marks(strip) == ["boxplot", "rect", "point", "rule", "rect", "rule"]
+    strip = spec["vconcat"][1]
+    # Chris 2026-12-16: targets underneath everything; predicted point on top
+    assert _strip_marks(strip) == ["rect", "point", "boxplot", "tick", "rect", "rule", "point"]
     rect_rows = [
         row
         for layer in strip["layer"]
@@ -579,7 +580,7 @@ def test_response_profile_chart_palette_is_bright_for_dark_mode():
     assert ("point", "#FF5252") in pairs
     assert ("rect", "#4ADE80") in pairs
     assert ("rule", "#FF5252") in pairs  # CI rule
-    assert ("rule", "#4ADE80") in pairs  # target centre line
+    assert ("point", "#4ADE80") in pairs  # target centre point (Chris 2026-12-16: was a rule)
 
 
 def test_response_profile_chart_spacing_separates_panels():
@@ -653,16 +654,96 @@ def test_response_profile_chart_target_marks_have_named_tooltips():
         "band low of purity ◎",
         "band high of purity ◎",
     ]
-    target_rule = next(
+    target_point = next(
         (
             layer for layer in strip["layer"]
-            if (layer["mark"] if isinstance(layer["mark"], str) else layer["mark"]["type"]) == "rule"
+            if (layer["mark"] if isinstance(layer["mark"], str) else layer["mark"]["type"]) == "point"
             and "tooltip" in layer.get("encoding", {})
             and [t["title"] for t in layer["encoding"]["tooltip"]] == ["target of purity ◎"]
         ),
         None,
     )
-    assert target_rule is not None
+    assert target_point is not None
+
+
+def test_response_profile_chart_whisker_caps_at_tukey_whisker_ends():
+    # Chris 2026-12-16: caps make the whisker ends easy to find.
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    strip = spec["vconcat"][0]
+    assert "tick" in _strip_marks(strip)
+    rows = _strip_rows(spec, strip, "tick")
+    assert len(rows) == 2
+    # Tukey whisker ends: most extreme values within 1.5·IQR of the quartiles
+    tr = _training()["yield"]
+    q1, q3 = np.percentile(tr, [25, 75])
+    iqr = q3 - q1
+    lo_end = float(tr[tr >= q1 - 1.5 * iqr].min())
+    hi_end = float(tr[tr <= q3 + 1.5 * iqr].max())
+    assert sorted(r["w"] for r in rows) == pytest.approx([lo_end, hi_end])
+
+
+def test_response_profile_chart_boxplot_size_widens_training_box():
+    # Chris 2026-12-16: widen the training box (default ≈14 px).
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    strip = spec["vconcat"][0]
+    box = next(
+        layer for layer in strip["layer"]
+        if (layer["mark"] if isinstance(layer["mark"], str) else layer["mark"]["type"]) == "boxplot"
+    )
+    assert box["mark"]["size"] == 28
+
+
+def test_response_profile_chart_points_are_fully_opaque():
+    # Chris 2026-12-16: transparency 0 on the points.
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    points = 0
+    for strip in spec["vconcat"]:
+        for layer in strip["layer"]:
+            mark = layer["mark"] if isinstance(layer["mark"], dict) else {"type": layer["mark"]}
+            if mark["type"] == "point":
+                assert mark.get("opacity") == 1
+                points += 1
+    assert points == 4  # yield + purity (target centre + predicted) + cost
+
+
+def test_response_profile_chart_ci_rule_is_bold():
+    # Chris 2026-12-16: prediction interval ~10% transparency => opacity 0.9.
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    strip = spec["vconcat"][0]  # yield: CI present (std 2.0)
+    rules = [
+        layer for layer in strip["layer"]
+        if (layer["mark"] if isinstance(layer["mark"], str) else layer["mark"]["type"]) == "rule"
+    ]
+    assert len(rules) == 1
+    assert rules[0]["mark"]["opacity"] == 0.9
+
+
+def test_response_profile_chart_target_band_is_more_transparent():
+    # Chris 2026-12-16: range fill more transparent (was 0.2).
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    strip = spec["vconcat"][1]
+    band = next(
+        layer for layer in strip["layer"]
+        if isinstance(layer["mark"], dict)
+        and layer["mark"]["type"] == "rect"
+        and layer["mark"].get("color") == "#4ADE80"
+    )
+    assert band["mark"]["opacity"] == 0.1
+
+
+def test_response_profile_chart_predictions_on_top_every_strip():
+    # Chris 2026-12-16: predicted point is the top layer of every strip.
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    for strip in spec["vconcat"]:
+        assert _strip_marks(strip)[-1] == "point"
+    # ...and the target marks sit at the bottom of the target strip
+    assert _strip_marks(spec["vconcat"][1])[:2] == ["rect", "point"]
 
 # --------------------------------------------------------------------------
 # Pareto front (M5): direction-aware dominance over optimize-role responses
