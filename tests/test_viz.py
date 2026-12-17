@@ -5,6 +5,8 @@ Pure computation lives in formulab.viz; rendering lives in webapp.py.
 
 from __future__ import annotations
 
+import math
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -19,6 +21,8 @@ from formulab.viz import (
     CandidateProfile,
     _response_label,
     all_candidate_profiles,
+    ard_relevance_frame,
+    band_cell_css,
     candidate_profiles,
     cluster_labels,
     coherence_band,
@@ -1530,3 +1534,100 @@ def test_cluster_labels_empty_below_two_predictors():
     )
     frame = pd.DataFrame({"x1": [1.0, 2.0, 3.0]})
     assert cluster_labels(spec, frame) == {}
+
+
+# -------------------------------------------------------------------------- #
+# Model performance panel (2026-12-17): latest CV R² + ARD length-scale
+# relevance, shaped headless in viz; the page layer only renders + colors.
+# -------------------------------------------------------------------------- #
+
+def _mp_iters():
+    """Three iteration audit records with per-response cv_r2 dicts."""
+    return [
+        {"iteration": 1, "cv_r2": {"y1": 0.40, "y2": 0.90}},
+        {"iteration": 2, "cv_r2": {"y1": 0.60, "y2": 0.85}},
+        {"iteration": 3, "cv_r2": {"y1": 0.80, "y2": 0.30}},
+    ]
+
+
+def test_model_performance_frame_latest_delta_band():
+    frame = model_performance_frame(_mp_iters())
+    assert list(frame.columns) == ["Response", "Latest CV R²", "Δ vs previous", "Band"]
+    # one row per response, ordered by latest CV R² descending
+    assert list(frame["Response"]) == ["y1", "y2"]
+    y1 = frame[frame["Response"] == "y1"].iloc[0]
+    assert y1["Latest CV R²"] == pytest.approx(0.80)
+    assert y1["Δ vs previous"] == pytest.approx(0.20)  # 0.80 - 0.60
+    assert y1["Band"] == "green"  # >= 0.8 boundary is inclusive
+    y2 = frame[frame["Response"] == "y2"].iloc[0]
+    assert y2["Latest CV R²"] == pytest.approx(0.30)
+    assert y2["Δ vs previous"] == pytest.approx(-0.55)  # 0.30 - 0.85
+    assert y2["Band"] == "red"
+
+
+def test_model_performance_frame_band_boundaries():
+    iters = [{"iteration": 1,
+              "cv_r2": {"y0": 0.8, "y1": 0.7999, "y2": 0.5, "y3": 0.4999}}]
+    frame = model_performance_frame(iters)
+    bands = dict(zip(frame["Response"], frame["Band"]))
+    assert bands == {"y0": "green", "y1": "yellow", "y2": "yellow", "y3": "red"}
+
+
+def test_model_performance_frame_single_observation_delta_is_nan():
+    frame = model_performance_frame([{"iteration": 1, "cv_r2": {"y": 0.9}}])
+    assert len(frame) == 1
+    assert pd.isna(frame.iloc[0]["Δ vs previous"])
+
+
+def test_model_performance_frame_empty_without_cv_r2():
+    frame = model_performance_frame([{"iteration": 1, "candidates": []}])
+    assert frame.empty
+    assert list(frame.columns) == ["Response", "Latest CV R²", "Δ vs previous", "Band"]
+
+
+def test_ard_relevance_frame_shares_bounds_and_layout():
+    # Composite-kernel theta layout (ConstantKernel * Matern + WhiteKernel):
+    # [log(constant), log(ls_1..d), log(noise)] — d+2 entries.
+    theta_map = {
+        "y1": [0.0, math.log(1e-2), 0.0, math.log(1e2), -9.21],  # d = 3
+        "y2": [0.0, 0.0, 0.0, 0.0, 0.0],
+    }
+    frame = ard_relevance_frame(theta_map, ["x1", "x2", "x3"])
+    assert list(frame.columns) == [
+        "Response", "Predictor", "Length scale", "Relevance", "At bound",
+    ]
+    y1 = frame[frame["Response"] == "y1"].reset_index(drop=True)
+    assert list(y1["Predictor"]) == ["x1", "x2", "x3"]
+    assert y1["Length scale"].iloc[0] == pytest.approx(1e-2)
+    assert y1["Length scale"].iloc[1] == pytest.approx(1.0)
+    assert y1["Length scale"].iloc[2] == pytest.approx(1e2)
+    assert list(y1["At bound"]) == ["lower", "", "upper"]
+    # relevance = share of inverse length scales; sums to 1 per response
+    inv = [100.0, 1.0, 0.01]
+    for share, want in zip(y1["Relevance"], [i / sum(inv) for i in inv]):
+        assert share == pytest.approx(want)
+    assert y1["Relevance"].sum() == pytest.approx(1.0)
+    y2 = frame[frame["Response"] == "y2"]
+    assert y2["Relevance"].sum() == pytest.approx(1.0)
+    assert (y2["Relevance"] == pytest.approx(1 / 3)).all()
+
+
+def test_ard_relevance_frame_rejects_theta_layout_mismatch():
+    with pytest.raises(ValueError, match="layout"):
+        ard_relevance_frame({"y1": [0.0, 0.0]}, ["x1", "x2", "x3"])
+
+
+def test_ard_relevance_frame_empty():
+    frame = ard_relevance_frame({}, ["x1"])
+    assert frame.empty
+    assert list(frame.columns) == [
+        "Response", "Predictor", "Length scale", "Relevance", "At bound",
+    ]
+
+
+def test_band_cell_css_bands():
+    assert band_cell_css("green") == "background-color: rgba(44, 160, 44, 0.400)"
+    assert band_cell_css("yellow") == "background-color: rgba(255, 200, 0, 0.400)"
+    assert band_cell_css("red") == "background-color: rgba(200, 36, 35, 0.400)"
+    assert band_cell_css("") == ""
+    assert band_cell_css("nonsense") == ""

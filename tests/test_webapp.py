@@ -14,6 +14,7 @@ here we assert the UI surfaces it (warning banner, disabled controls).
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 
@@ -1492,8 +1493,11 @@ def _summary(**kw) -> store.StudySummary:
     return store.StudySummary(**defaults)
 
 
-def test_analyze_page_renders_four_tabs(home):
-    """P2 (concept 6): the four analysis pages become tabs of one page."""
+def test_analyze_page_renders_five_tabs(home):
+    """P2 (concept 6): the analysis pages become tabs of one page.
+
+    Model performance (2026-12-17) joins as the fifth tab.
+    """
     make_study()
     seed_runs()
     at = boot()
@@ -1502,7 +1506,105 @@ def test_analyze_page_renders_four_tabs(home):
     no_exception(at)
     assert [t.label for t in at.tabs] == [
         "Correlations", "Response profiles", "Pareto front", "Sensitivity",
+        "Model performance",
     ]
+
+
+# --------------------------------------------------------------------------- #
+# Model performance panel (2026-12-17)
+# --------------------------------------------------------------------------- #
+
+def _mp_health_dfs(at: AppTest) -> list[pd.DataFrame]:
+    return [e.value for e in at.dataframe
+            if isinstance(e.value, pd.DataFrame)
+            and {"Response", "Latest CV R²", "Δ vs previous", "Band"}
+            <= set(e.value.columns)]
+
+
+def _mp_ard_dfs(at: AppTest) -> list[pd.DataFrame]:
+    return [e.value for e in at.dataframe
+            if isinstance(e.value, pd.DataFrame)
+            and {"Response", "Predictor", "Length scale", "Relevance", "At bound"}
+            <= set(e.value.columns)]
+
+
+def test_model_performance_tab_health_and_ard_tables(home):
+    make_study()
+    # Iteration 1: healthy GP fit; iteration 2: degraded CV R² with two
+    # length scales pinned at the ARD bounds (1e-2, 1e2).
+    store.append_iteration("demo", {"iteration": 1, "cv_r2": {"y": 0.9},
+                                    "theta": {"y": [0.0, 0.0, 0.0, -9.21]}})
+    store.append_iteration("demo", {"iteration": 2, "cv_r2": {"y": 0.4},
+                                    "theta": {"y": [0.0, math.log(1e-2),
+                                                    math.log(1e2), -9.21]}})
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Analyze")
+    no_exception(at)
+    assert "Model performance" in [t.label for t in at.tabs]
+    # Health table: latest CV R² from the newest record, delta + band
+    health = _mp_health_dfs(at)
+    assert len(health) == 1
+    h = health[0]
+    assert h.iloc[0]["Response"] == "y"
+    assert h.iloc[0]["Latest CV R²"] == pytest.approx(0.4)
+    assert h.iloc[0]["Δ vs previous"] == pytest.approx(-0.5)
+    assert h.iloc[0]["Band"] == "red"
+    # ARD table: latest recorded theta; bound-pinned length scales flagged
+    ard = _mp_ard_dfs(at)
+    assert len(ard) == 1
+    a = ard[0]
+    assert list(a["Predictor"]) == ["x1", "x2"]
+    assert a["Length scale"].iloc[0] == pytest.approx(1e-2)
+    assert a["Length scale"].iloc[1] == pytest.approx(1e2)
+    assert list(a["At bound"]) == ["lower", "upper"]
+    assert a["Relevance"].sum() == pytest.approx(1.0)
+    # Band-count caption pins the threshold convention
+    captions = [c.value for c in at.caption]
+    assert any("Band counts" in c and "1 red" in c for c in captions)
+
+
+def test_model_performance_tab_empty_state(home):
+    make_study()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Analyze")
+    no_exception(at)
+    captions = [c.value for c in at.caption]
+    assert any("No iterations recorded yet" in c for c in captions)
+
+
+def test_model_performance_tab_rf_theta_fallback(home):
+    # RF members carry no theta: the audit record's theta map is empty, so
+    # the ARD section falls back to a caption while the health table lives.
+    make_study()
+    store.append_iteration("demo", {"iteration": 1, "cv_r2": {"y": 0.9},
+                                    "theta": {}})
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Analyze")
+    no_exception(at)
+    captions = [c.value for c in at.caption]
+    assert any("No GP length scales recorded" in c for c in captions)
+    assert len(_mp_health_dfs(at)) == 1
+
+
+def test_model_performance_tab_ard_uses_latest_nonempty_theta(home):
+    # A GP iteration followed by a theta-empty (RF-style) iteration: the ARD
+    # view reflects the most recent recorded GP fit, not the empty newest.
+    make_study()
+    store.append_iteration("demo", {"iteration": 1, "cv_r2": {"y": 0.5},
+                                    "theta": {"y": [0.0, 0.0, 0.0, -9.21]}})
+    store.append_iteration("demo", {"iteration": 2, "cv_r2": {"y": 0.6},
+                                    "theta": {}})
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Analyze")
+    no_exception(at)
+    ard = _mp_ard_dfs(at)
+    assert len(ard) == 1
+    a = ard[0]
+    assert (a["Relevance"] == pytest.approx(0.5)).all()  # uniform ls -> even shares
 
 
 def test_loop_strip_states_new_study():
