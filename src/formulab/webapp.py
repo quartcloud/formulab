@@ -29,11 +29,13 @@ from formulab.convergence import convergence_report
 from formulab.spec import CategoricalSpec, spec_from_dict
 from formulab.viz import (
     CoherenceMap,
+    _tukey_whisker_ends,
     all_candidate_profiles,
     candidate_profiles,
     cluster_labels,
     coherence_cell_css,
     corr_cell_css,
+    correlation_matrix,
     influence_facet_chart,
     input_dependence,
     interaction_coherence,
@@ -443,6 +445,96 @@ def _page_new_study() -> None:
         st.rerun()
 
 
+def _render_setup_cards(spec) -> None:
+    """P3: setup summary cards — the study's setup at a glance (Chris, 2026-12-17)."""
+    n_cat = sum(1 for p in spec.predictors if isinstance(p, CategoricalSpec))
+    n_cont = len(spec.predictors) - n_cat
+    n_opt = sum(1 for r in spec.responses if r.role == "optimize")
+    n_mon = len(spec.responses) - n_opt
+    n_formula = sum(1 for r in spec.responses if r.formula)
+    n_groups = len(spec.sum_groups) + len(spec.cardinality_groups)
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Predictors", len(spec.predictors),
+              help=f"{n_cont} continuous · {n_cat} categorical")
+    resp_help = f"{n_opt} optimize · {n_mon} monitor"
+    if n_formula:
+        resp_help += f" · {n_formula} formula"
+    c2.metric("Responses", len(spec.responses), help=resp_help)
+    c3.metric("Sparsity",
+              str(spec.sparsity_budget) if spec.sparsity_budget is not None else "off",
+              help="exploratory picks follow the budget" if spec.sparsity_explore else "dense")
+    c4.metric("Constraints", n_groups, help="bounded-sum + cardinality groups")
+
+
+def _top_corr_lines(spec, frame, k: int = 3) -> list[str]:
+    """Top-k predictor pairs by |r| — hero-correlation at-a-glance lines."""
+    names, R = correlation_matrix(spec, frame)
+    pairs = []
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            pairs.append((abs(R[i, j]), names[i], names[j], R[i, j]))
+    pairs.sort(key=lambda t: -t[0])
+    return [f"`{a} · {b}`  {r:+.2f}" for _, a, b, r in pairs[:k]]
+
+
+def _top_interaction_lines(spec, frame, k: int = 3) -> list[str]:
+    """Top-k interaction pairs (ΔR²) for the primary optimizer response, with coherence."""
+    resp = next((r.name for r in spec.responses if r.role == "optimize"),
+                spec.responses[0].name if spec.responses else None)
+    if resp is None:
+        return []
+    pairs = interaction_pairs(spec, frame, resp, k=k)
+    coh = interaction_coherence(spec, frame, k=k)
+    lines = []
+    for pr in pairs:
+        a, b = pr.pair
+        c = coh.get((a, b))
+        coh_txt = f"{round(c * coh.n_responses)}/{coh.n_responses}" if c is not None else "—"
+        lines.append(f"`{a} · {b}`  ΔR² {pr.dr2:.2f} · coherence {coh_txt}")
+    return lines
+
+
+def _data_insight_lines(spec, frame) -> list[str]:
+    """Missingness + Tukey outlier counts — the data-quality hero card."""
+    miss = {c: int(n) for c, n in frame.isna().sum().items() if int(n) > 0}
+    miss_txt = "no missing values" if not miss else ", ".join(f"{c}: {n}" for c, n in miss.items())
+    lines = [f"Missing: {miss_txt}"]
+    outlier_counts = []
+    for r in spec.responses:
+        if r.role != "optimize" or r.name not in frame.columns:
+            continue
+        vals = frame[r.name].dropna().to_numpy(dtype=float)
+        if vals.size < 4:
+            continue
+        lo, hi = _tukey_whisker_ends(vals)
+        n_out = int(((vals < lo) | (vals > hi)).sum())
+        if n_out:
+            outlier_counts.append((r.name, n_out))
+    outlier_counts.sort(key=lambda t: -t[1])
+    if outlier_counts:
+        lines.append("Tukey outliers: " + ", ".join(f"{n}: {c}" for n, c in outlier_counts[:3]))
+    else:
+        lines.append("Tukey outliers: none")
+    return lines
+
+
+def _render_hero_cards(spec, frame) -> None:
+    """P3: hero insight cards — correlations, interactions, data insights."""
+    h1, h2, h3 = st.columns(3)
+    with h1:
+        st.markdown("**Top correlations**")
+        lines = _top_corr_lines(spec, frame)
+        st.markdown("\n\n".join(lines) if lines else "_No correlatable predictors._")
+    with h2:
+        st.markdown("**Top interactions**")
+        lines = _top_interaction_lines(spec, frame)
+        st.markdown("\n\n".join(lines) if lines else "_No interaction signal._")
+    with h3:
+        st.markdown("**Data insights**")
+        st.markdown("\n\n".join(_data_insight_lines(spec, frame)))
+
+
 def _page_overview(summary) -> None:
     st.header("Overview")
     if summary is None:
@@ -451,6 +543,22 @@ def _page_overview(summary) -> None:
     name = summary.name
     if summary.archived:
         st.warning(f"Study {name!r} is archived — read-only.")
+
+    spec = store.load_spec(name)
+
+    # P3 (Chris, 2026-12-17): setup summary cards + hero insight cards
+    _render_setup_cards(spec)
+    runs = store.effective_runs(name)
+    if runs:
+        rows = []
+        for r in runs:
+            row: dict[str, object] = {}
+            row.update(r.values)
+            row.update(r.responses)
+            rows.append(row)
+        _render_hero_cards(spec, pd.DataFrame(rows))
+    else:
+        st.caption("No data yet — seed or ingest runs to light up the hero insight cards.")
 
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Completed runs", summary.n_runs)
@@ -462,7 +570,6 @@ def _page_overview(summary) -> None:
         f"{summary.n_pending} pending · {summary.n_iterations} iterations"
     )
 
-    spec = store.load_spec(name)
     st.subheader("Predictors")
     pred_rows = []
     for p in spec.predictors:
