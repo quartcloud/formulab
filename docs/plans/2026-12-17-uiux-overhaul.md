@@ -38,7 +38,7 @@
 - Correlations + Response profiles + Pareto front + Sensitivity → one **Analyze** page with `st.tabs` (peer views; layouts.md).
 - **Preserve all Styler coloration**: correlation cells (cluster palette, significance stars), convergence/status coloration — pixel-verified QA (canvas-grid constraint: body-cell background-color only).
 - Loop progress strip (concept 2): Setup → Seed → Request → Ingest → Analyze stepper drawn above page content on every page, driven by study state (n_runs, iterations, stability flag).
-- Decision item (Chris): fold Workflow explainer page into Overview, or keep?
+- Decision item (Chris): fold Workflow explainer page into Overview, or keep? → **DECIDED 2026-12-17: keep Workflow separate.** Theme: **dense-dashboard confirmed by Chris** (blue primary #1D4ED8, Inter font, compact padding, dual-mode).
 - Exit: tabs render with coloration intact; strip visible app-wide; suite green; Chris approves live.
 
 ### P3 — Overview rebuild (revised concept 1)

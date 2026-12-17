@@ -1409,3 +1409,25 @@ def test_delete_study_cancel_keeps_it(home):
     at.run(timeout=300)
     no_exception(at)
     assert [s.name for s in store.list_studies()] == ["demo"]
+
+
+def test_theme_config_dense_dashboard():
+    """P0 (UI/UX overhaul): the app ships the dense-dashboard theme config.
+
+    Theming lives in .streamlit/config.toml only — never injected CSS
+    (developing-with-streamlit skill, design.md). This pins the contract:
+    compact padding, dual-mode primary colors, chart palette via config.
+    """
+    import tomllib
+
+    cfg_path = Path(__file__).resolve().parents[1] / ".streamlit" / "config.toml"
+    assert cfg_path.exists(), "missing .streamlit/config.toml (P0 theme config)"
+    cfg = tomllib.loads(cfg_path.read_text())
+    theme = cfg["theme"]
+    assert theme["baseFontSize"] == 14
+    assert theme["paddingTop"] == "0.5rem"
+    assert theme["paddingBottom"] == "3rem"
+    assert theme["light"]["primaryColor"] == "#1D4ED8"
+    assert theme["dark"]["primaryColor"] == "#2563EB"
+    assert len(theme["light"]["chartCategoricalColors"]) >= 8
+    assert "chartCategoricalColors" in theme["dark"]
