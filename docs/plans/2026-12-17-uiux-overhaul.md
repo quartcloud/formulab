@@ -63,6 +63,7 @@
 - Pixel-verified QA pass over every page (established probe workflow).
 - PRD.md milestone row, README, docs sweep; merge `uiux/overhaul` → `main`; push org; tag (v0.3.0?) with Chris.
 - Exit: Chris's final sign-off.
+- **Checks complete (2026-12-17):** sentence-case audit clean (all labels/headers sentence case; group headers STUDY/LOOP/ANALYSIS intentionally caps). Pixel-QA sweep over all 9 pages + 4 Analyze tabs: 0 exceptions, loop strip on every page, correlation coloration intact (pixel-verified), Overview cards render. README sweep: 12-page → 9-page, grouped-nav table, 565-test counts, overhaul plan-doc links. Merge + tag awaiting Chris's sign-off.
 
 ## Order rationale
 
