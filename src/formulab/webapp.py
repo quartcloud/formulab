@@ -29,11 +29,13 @@ from formulab.convergence import convergence_report
 from formulab.spec import CategoricalSpec, spec_from_dict
 from formulab.viz import (
     CoherenceMap,
+    _tukey_whisker_ends,
     all_candidate_profiles,
     candidate_profiles,
     cluster_labels,
     coherence_cell_css,
     corr_cell_css,
+    correlation_matrix,
     influence_facet_chart,
     input_dependence,
     interaction_coherence,
@@ -49,7 +51,119 @@ from formulab.viz import (
     training_by_response,
 )
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Iterations", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Sensitivity", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Iterations", "Analyze", "Request candidates", "Ingest results"]
+
+# UI/UX overhaul P1 (2026-12-17): grouped edgeless-button navigation.
+# Inactive pages render as type="tertiary" buttons (edgeless); the active
+# page renders type="secondary" (outlined) — Chris's nav decision. Groups
+# teach the workflow structure: Study -> Loop -> Analysis.
+NAV_GROUPS = [
+    ("STUDY", [("Workflow", "menu_book"), ("New study", "add_circle"), ("Seed data", "grid_on")]),
+    ("LOOP", [("Data", "table_chart"), ("Request candidates", "target"), ("Iterations", "history"), ("Ingest results", "upload_file")]),
+    ("ANALYSIS", [("Overview", "dashboard"), ("Analyze", "query_stats")]),
+]
+NAV_HELP = {
+    "Workflow": "How FormuLab works: the setup → seed → request → ingest loop.",
+    "New study": "Define a new study: predictors, responses, roles, constraints.",
+    "Seed data": "Bootstrap the loop with initial observations.",
+    "Data": "Browse and inspect the study's observation table.",
+    "Request candidates": "Ask the surrogate for the next batch of experiment points.",
+    "Iterations": "Per-iteration model performance and run records.",
+    "Ingest results": "Record new observations and advance the loop.",
+    "Overview": "Study health at a glance.",
+    "Analyze": "Correlation structure, response profiles, Pareto front, sensitivity — tabbed.",
+}
+
+
+def _render_nav() -> str:
+    """Render the grouped sidebar nav and return the selected page.
+
+    Variant C (approved 2026-12-17): edgeless buttons grouped into
+    STUDY / LOOP / ANALYSIS sections; the active page is outlined.
+    Navigation state lives in ``session_state["nav-page"]`` (the old
+    radio widget is gone; tests drive nav via that key).
+    """
+    st.session_state.setdefault("nav-page", PAGES[0])
+    current = st.session_state["nav-page"]
+    if current not in PAGES:
+        current = st.session_state["nav-page"] = PAGES[0]
+    for group, pages in NAV_GROUPS:
+        st.sidebar.caption(group)
+        for name, icon in pages:
+            if st.sidebar.button(
+                f":material/{icon}: {name}",
+                key=f"nav-btn-{name}",
+                type="secondary" if name == current else "tertiary",
+                use_container_width=True,
+                help=NAV_HELP[name],
+            ):
+                st.session_state["nav-page"] = name
+                st.rerun()
+    return st.session_state["nav-page"]
+
+
+def _loop_strip_states(summary, iterations=None) -> list[tuple[str, str]]:
+    """Loop progress derived from study state (P2, concept 2).
+
+    Setup: done as soon as a study exists. Seed data: done once runs exist.
+    Request candidates: done once an iteration record exists. Ingest results:
+    done once an ingest has been recorded. Analyze: done once the surrogate
+    has converged (stable streak). Before convergence exactly one step is
+    "current"; once converged every step is done.
+    """
+    converged = bool(convergence_report(iterations or []).stable)
+    flags = {
+        "Setup": True,
+        "Seed data": summary.n_runs > 0,
+        "Request candidates": summary.n_iterations > 0,
+        "Ingest results": summary.n_ingests > 0,
+        "Analyze": converged,
+    }
+    states: list[tuple[str, str]] = []
+    current_assigned = False
+    for step in ("Setup", "Seed data", "Request candidates", "Ingest results", "Analyze"):
+        if flags[step]:
+            states.append((step, "done"))
+        elif not current_assigned and not converged:
+            states.append((step, "current"))
+            current_assigned = True
+        else:
+            states.append((step, "upcoming"))
+    return states
+
+
+def _render_loop_strip(states: list[tuple[str, str]]) -> None:
+    """Render the loop progress strip; badge directives render as colored pills."""
+    parts = []
+    for i, (label, state) in enumerate(states, 1):
+        if state == "done":
+            badge = ":green-badge[✓]"
+        elif state == "current":
+            badge = f":blue-badge[{i}]"
+        else:
+            badge = f":gray-badge[{i}]"
+        parts.append(f"**{label}** {badge}")
+    st.markdown(" → ".join(parts))
+
+
+def _page_analyze(summary) -> None:
+    """P2 (concept 6): the four analysis pages are tabs of one page.
+
+    Tab content is unchanged — this is purely a navigation consolidation.
+    """
+    t_corr, t_profiles, t_pareto, t_sens = st.tabs(
+        ["Correlations", "Response profiles", "Pareto front", "Sensitivity"]
+    )
+    with t_corr:
+        _page_correlations(summary)
+    with t_profiles:
+        _page_response_profiles(summary)
+    with t_pareto:
+        _page_pareto(summary)
+    with t_sens:
+        _page_sensitivity(summary)
+
+
 MODELS = ["gp", "ensemble", "ensemble+rf"]
 
 # Syntax/format help copy (pinned by tests/test_webapp.py::test_every_input_widget_has_a_help_tooltip)
@@ -118,32 +232,14 @@ def main() -> None:
         st.success(flash)
 
     st.sidebar.title("FormuLab")
-    page = st.sidebar.radio("Page", PAGES, key="nav-page")
+    _inject_nav_css()
+    selected = _render_study_controls()
+    page = _render_nav()
 
-    studies = store.list_studies()
-    selected = None
-    if studies:
-        # archived studies leave the dropdown by default (Chris, 2026-12-15):
-        # the list was getting long and messy; the checkbox reveals them again
-        show_archived = st.sidebar.checkbox(
-            "Show archived",
-            value=False,
-            key="show-archived-studies",
-            help="Archived studies are hidden from the Study dropdown by default; "
-                 "check this to reveal them (they stay read-only).",
-        )
-        visible = [s for s in studies if show_archived or not s.archived]
-        if visible:
-            names = [s.name for s in visible]
-            chosen = st.sidebar.selectbox("Study", names, key="study-select")
-            selected = next(s for s in visible if s.name == chosen)
-            if selected.archived:
-                st.sidebar.warning(f"Study {selected.name!r} is archived — read-only.")
-            elif st.sidebar.button("Archive study", key="archive-study"):
-                store.archive_study(selected.name)
-                st.session_state["flash"] = f"Archived study {selected.name!r}"
-                st.rerun()
-            _delete_study_controls(selected)
+    # P2 (concept 2): the loop progress strip sits above every page's content
+    # whenever a study is selected; its states derive from the study's store data.
+    if selected is not None:
+        _render_loop_strip(_loop_strip_states(selected, store.iterations(selected.name)))
 
     if page == "Workflow":
         _page_workflow()
@@ -157,27 +253,71 @@ def main() -> None:
         _page_data(selected)
     elif page == "Iterations":
         _page_iterations(selected)
-    elif page == "Correlations":
-        _page_correlations(selected)
+    elif page == "Analyze":
+        _page_analyze(selected)
     elif page == "Request candidates":
         _page_request(selected)
-    elif page == "Response profiles":
-        _page_response_profiles(selected)
-    elif page == "Pareto front":
-        _page_pareto(selected)
-    elif page == "Sensitivity":
-        _page_sensitivity(selected)
     elif page == "Ingest results":
         _page_ingest(selected)
 
 
-def _delete_study_controls(selected) -> None:
-    """Two-step permanent delete for the selected study (Chris, 2026-12-15).
+def _inject_nav_css() -> None:
+    """Left-justify the nav-pane button text (Chris, 2026-12-17).
 
-    The first click only arms the confirmation; nothing is removed until the
-    confirm button is clicked. Deleting also clears the study-select widget
-    state so the dropdown re-initializes from the remaining studies.
+    Streamlit centers button labels and offers no theme-config option for
+    alignment, so this is a narrowly scoped CSS exception to the config-only
+    theming rule — sidebar buttons only, nothing else touched.
     """
+    st.markdown(
+        """<style>
+        [data-testid="stSidebar"] button[kind="tertiary"],
+        [data-testid="stSidebar"] button[kind="tertiary"] *,
+        [data-testid="stSidebar"] button[kind="secondary"],
+        [data-testid="stSidebar"] button[kind="secondary"] * {
+            justify-content: flex-start !important;
+            text-align: left !important;
+        }
+        </style>""",
+        unsafe_allow_html=True,
+    )
+
+
+def _render_study_controls():
+    """Study selector + archive/delete actions pinned to the TOP of the pane
+    (Chris, 2026-12-17: above the nav; archive and delete side by side).
+    Returns the selected study, or None when nothing is selectable.
+    """
+    studies = store.list_studies()
+    if not studies:
+        return None
+    # archived studies leave the dropdown by default (Chris, 2026-12-15):
+    # the list was getting long and messy; the checkbox reveals them again
+    show_archived = st.sidebar.checkbox(
+        "Show archived",
+        value=False,
+        key="show-archived-studies",
+        help="Archived studies are hidden from the Study dropdown by default; "
+        "check this to reveal them (they stay read-only).",
+    )
+    visible = [s for s in studies if show_archived or not s.archived]
+    if not visible:
+        return None
+    names = [s.name for s in visible]
+    chosen = st.sidebar.selectbox("Study", names, key="study-select")
+    selected = next(s for s in visible if s.name == chosen)
+    if selected.archived:
+        st.sidebar.warning(f"Study {selected.name!r} is archived — read-only.")
+    _render_study_actions(selected)
+    return selected
+
+
+def _render_study_actions(selected) -> None:
+    """Archive / Delete actions for the selected study (Chris, 2026-12-17:
+    side by side at the top of the pane). Delete stays two-step
+    (Chris, 2026-12-15): the first click only arms the confirmation; nothing
+    is removed until Confirm. Deleting clears the study-select widget state
+    so the dropdown re-initializes from the remaining studies. Widget keys
+    are unchanged so existing tests and session state keep working."""
     pending = st.session_state.get("pending-delete-study")
     if pending == selected.name:
         st.sidebar.warning(
@@ -193,7 +333,19 @@ def _delete_study_controls(selected) -> None:
         if c2.button("Cancel", key="cancel-delete-study"):
             st.session_state.pop("pending-delete-study", None)
             st.rerun()
-    elif st.sidebar.button("Delete study", key="delete-study"):
+        return
+    if selected.archived:
+        # archived studies are read-only: no Archive button; Delete still allowed
+        if st.sidebar.button("Delete study", key="delete-study"):
+            st.session_state["pending-delete-study"] = selected.name
+            st.rerun()
+        return
+    c1, c2 = st.sidebar.columns(2)
+    if c1.button("Archive study", key="archive-study"):
+        store.archive_study(selected.name)
+        st.session_state["flash"] = f"Archived study {selected.name!r}"
+        st.rerun()
+    if c2.button("Delete study", key="delete-study"):
         st.session_state["pending-delete-study"] = selected.name
         st.rerun()
 
@@ -293,6 +445,96 @@ def _page_new_study() -> None:
         st.rerun()
 
 
+def _render_setup_cards(spec) -> None:
+    """P3: setup summary cards — the study's setup at a glance (Chris, 2026-12-17)."""
+    n_cat = sum(1 for p in spec.predictors if isinstance(p, CategoricalSpec))
+    n_cont = len(spec.predictors) - n_cat
+    n_opt = sum(1 for r in spec.responses if r.role == "optimize")
+    n_mon = len(spec.responses) - n_opt
+    n_formula = sum(1 for r in spec.responses if r.formula)
+    n_groups = len(spec.sum_groups) + len(spec.cardinality_groups)
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Predictors", len(spec.predictors),
+              help=f"{n_cont} continuous · {n_cat} categorical")
+    resp_help = f"{n_opt} optimize · {n_mon} monitor"
+    if n_formula:
+        resp_help += f" · {n_formula} formula"
+    c2.metric("Responses", len(spec.responses), help=resp_help)
+    c3.metric("Sparsity",
+              str(spec.sparsity_budget) if spec.sparsity_budget is not None else "off",
+              help="exploratory picks follow the budget" if spec.sparsity_explore else "dense")
+    c4.metric("Constraints", n_groups, help="bounded-sum + cardinality groups")
+
+
+def _top_corr_lines(spec, frame, k: int = 3) -> list[str]:
+    """Top-k predictor pairs by |r| — hero-correlation at-a-glance lines."""
+    names, R = correlation_matrix(spec, frame)
+    pairs = []
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            pairs.append((abs(R[i, j]), names[i], names[j], R[i, j]))
+    pairs.sort(key=lambda t: -t[0])
+    return [f"`{a} · {b}`  {r:+.2f}" for _, a, b, r in pairs[:k]]
+
+
+def _top_interaction_lines(spec, frame, k: int = 3) -> list[str]:
+    """Top-k interaction pairs (ΔR²) for the primary optimizer response, with coherence."""
+    resp = next((r.name for r in spec.responses if r.role == "optimize"),
+                spec.responses[0].name if spec.responses else None)
+    if resp is None:
+        return []
+    pairs = interaction_pairs(spec, frame, resp, k=k)
+    coh = interaction_coherence(spec, frame, k=k)
+    lines = []
+    for pr in pairs:
+        a, b = pr.pair
+        c = coh.get((a, b))
+        coh_txt = f"{round(c * coh.n_responses)}/{coh.n_responses}" if c is not None else "—"
+        lines.append(f"`{a} · {b}`  ΔR² {pr.dr2:.2f} · coherence {coh_txt}")
+    return lines
+
+
+def _data_insight_lines(spec, frame) -> list[str]:
+    """Missingness + Tukey outlier counts — the data-quality hero card."""
+    miss = {c: int(n) for c, n in frame.isna().sum().items() if int(n) > 0}
+    miss_txt = "no missing values" if not miss else ", ".join(f"{c}: {n}" for c, n in miss.items())
+    lines = [f"Missing: {miss_txt}"]
+    outlier_counts = []
+    for r in spec.responses:
+        if r.role != "optimize" or r.name not in frame.columns:
+            continue
+        vals = frame[r.name].dropna().to_numpy(dtype=float)
+        if vals.size < 4:
+            continue
+        lo, hi = _tukey_whisker_ends(vals)
+        n_out = int(((vals < lo) | (vals > hi)).sum())
+        if n_out:
+            outlier_counts.append((r.name, n_out))
+    outlier_counts.sort(key=lambda t: -t[1])
+    if outlier_counts:
+        lines.append("Tukey outliers: " + ", ".join(f"{n}: {c}" for n, c in outlier_counts[:3]))
+    else:
+        lines.append("Tukey outliers: none")
+    return lines
+
+
+def _render_hero_cards(spec, frame) -> None:
+    """P3: hero insight cards — correlations, interactions, data insights."""
+    h1, h2, h3 = st.columns(3)
+    with h1:
+        st.markdown("**Top correlations**")
+        lines = _top_corr_lines(spec, frame)
+        st.markdown("\n\n".join(lines) if lines else "_No correlatable predictors._")
+    with h2:
+        st.markdown("**Top interactions**")
+        lines = _top_interaction_lines(spec, frame)
+        st.markdown("\n\n".join(lines) if lines else "_No interaction signal._")
+    with h3:
+        st.markdown("**Data insights**")
+        st.markdown("\n\n".join(_data_insight_lines(spec, frame)))
+
+
 def _page_overview(summary) -> None:
     st.header("Overview")
     if summary is None:
@@ -301,6 +543,22 @@ def _page_overview(summary) -> None:
     name = summary.name
     if summary.archived:
         st.warning(f"Study {name!r} is archived — read-only.")
+
+    spec = store.load_spec(name)
+
+    # P3 (Chris, 2026-12-17): setup summary cards + hero insight cards
+    _render_setup_cards(spec)
+    runs = store.effective_runs(name)
+    if runs:
+        rows = []
+        for r in runs:
+            row: dict[str, object] = {}
+            row.update(r.values)
+            row.update(r.responses)
+            rows.append(row)
+        _render_hero_cards(spec, pd.DataFrame(rows))
+    else:
+        st.caption("No data yet — seed or ingest runs to light up the hero insight cards.")
 
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Completed runs", summary.n_runs)
@@ -312,7 +570,6 @@ def _page_overview(summary) -> None:
         f"{summary.n_pending} pending · {summary.n_iterations} iterations"
     )
 
-    spec = store.load_spec(name)
     st.subheader("Predictors")
     pred_rows = []
     for p in spec.predictors:
@@ -424,7 +681,6 @@ def _leaderboard_styler(lb: pd.DataFrame, n_responses: int):
 
 
 def _page_correlations(summary) -> None:
-    st.header("Correlations")
     if summary is None:
         _no_studies()
         return
@@ -523,7 +779,6 @@ def _page_correlations(summary) -> None:
 
 
 def _page_response_profiles(summary) -> None:
-    st.header("Response profiles")
     if summary is None:
         _no_studies()
         return
@@ -574,7 +829,6 @@ def _page_response_profiles(summary) -> None:
 
 
 def _page_pareto(summary) -> None:
-    st.header("Pareto front")
     if summary is None:
         _no_studies()
         return
@@ -625,7 +879,6 @@ def _page_pareto(summary) -> None:
 
 
 def _page_sensitivity(summary) -> None:
-    st.header("Sensitivity")
     if summary is None:
         _no_studies()
         return
@@ -756,78 +1009,36 @@ def _page_request(summary) -> None:
         st.info("No completed runs yet — ingest results first.")
     disabled = no_data
 
-    n = st.number_input(
-        "Optimal candidates (n)",
-        min_value=1,
-        max_value=200,
-        value=3,
-        key="req-n",
-        disabled=disabled,
-        help="How many optimal (acquisition-driven) candidates to generate this round.",
+    # P4: persistent constraint profile — sticks until changed or cleared.
+    # The uploader is handled first so a fresh upload renders its status caption
+    # and clear button in the SAME run (no one-run lag).
+    uploaded = st.file_uploader(
+        "Upload constraint profile JSON",
+        type=["json"],
+        key="req-constraints-upload",
+        help="Saved to the study — sticks until changed or cleared.",
     )
-    seed = st.number_input(
-        "Seed",
-        min_value=0,
-        value=0,
-        step=1,
-        key="req-seed",
-        disabled=disabled,
-        help="RNG seed for reproducible candidate generation. Same seed + same data = same batch.",
-    )
-    n_explore = st.number_input(
-        "Exploratory candidates",
-        min_value=0,
-        max_value=200,
-        value=0,
-        key="req-n-explore",
-        disabled=disabled,
-        help="Extra uncertainty-driven (exploratory) candidates appended after the optimal batch.",
-    )
-    model = st.selectbox(
-        "Surrogate model",
-        MODELS,
-        key="req-model",
-        disabled=disabled,
-        help=HELP_MODEL,
-    )
-    target_opts = ["(auto)"] + [r.name for r in spec.responses if r.role == "optimize"]
-    target = st.selectbox(
-        "Target response",
-        target_opts,
-        key="req-target",
-        disabled=disabled,
-        help=HELP_TARGET,
-    )
-    weights = st.text_input(
-        "Weight overrides (name=value,name=value)",
-        value="",
-        key="req-weights",
-        disabled=disabled,
-        help=HELP_WEIGHTS,
-    )
-    constraints = st.text_area(
-        "Constraint profile JSON (optional)",
-        value="",
-        key="req-constraints",
-        height=96,
-        disabled=disabled,
-        help=HELP_CONSTRAINTS,
-    )
-    rounding = st.text_area(
-        "Rounding increments JSON (optional)",
-        value="",
-        key="req-rounding",
-        height=96,
-        disabled=disabled,
-        help=HELP_ROUNDING,
-    )
-    st.caption(_sparsity_posture(spec))
-    formula_names = [r.name for r in spec.responses if r.formula is not None]
-    if formula_names:
-        st.caption(
-            f"Formula responses (computed exactly, zero uncertainty): "
-            f"{', '.join(formula_names)}"
-        )
+    if uploaded is not None:
+        text = uploaded.getvalue().decode("utf-8")
+        try:
+            json.loads(text)
+        except json.JSONDecodeError as exc:
+            st.error(f"Constraint profile JSON is invalid: {exc}")
+        else:
+            store.save_constraints(name, text)
+            st.session_state["req-constraints"] = text
+            st.toast("Constraint profile saved — applied to subsequent requests.")
+    saved_constraints = store.load_constraints(name)
+    if saved_constraints and st.button("Clear saved profile", key="req-clear-constraints"):
+        store.clear_constraints(name)
+        st.session_state["req-constraints"] = ""
+        st.toast("Constraint profile cleared.")
+        saved_constraints = None
+    if saved_constraints:
+        st.caption(_constraints_caption(saved_constraints))
+
+    # Sparsity override lives OUTSIDE the form: form batching freezes dependent
+    # widget state until submit, which would strand the budget input disabled.
     sparsity_override = st.checkbox(
         "Override sparsity budget for this batch",
         value=False,
@@ -844,29 +1055,105 @@ def _page_request(summary) -> None:
         disabled=disabled or not sparsity_override,
         help="At most N active predictors per proposed point in this batch.",
     )
-    explore_choice = st.selectbox(
-        "Exploratory sparsity",
-        ["(inherit from study)", "Follow budget", "Dense explore"],
-        key="req-sparsity-explore",
-        disabled=disabled,
-        help="(inherit) uses the study's sparsity_explore setting. Follow budget: "
-        "exploratory picks honor the sparsity budget. Dense explore: exploratory picks "
-        "ignore the budget (cardinality groups are still enforced).",
-    )
-    no_warm = st.checkbox(
-        "Cold start (ignore warm-start theta)",
-        value=False,
-        key="req-no-warm-start",
-        disabled=disabled,
-        help="Force a cold start: ignore the GP hyperparameters (theta) recorded in the last iteration's audit trail.",
-    )
 
-    if st.button("Generate batch", key="req-generate", type="primary", disabled=disabled):
-        _generate(
-            name, n, seed, n_explore, model, target, weights, constraints, rounding, no_warm,
-            sparsity_budget=int(sparsity_budget_override) if sparsity_override else None,
-            sparsity_explore={"(inherit from study)": None, "Follow budget": True, "Dense explore": False}[explore_choice],
+    st.subheader("Batch settings")
+    st.caption("All controls submit together — one click generates one batch.")
+    with st.form("req-form"):
+        n = st.number_input(
+            "Optimal candidates (n)",
+            min_value=1,
+            max_value=200,
+            value=3,
+            key="req-n",
+            disabled=disabled,
+            help="How many optimal (acquisition-driven) candidates to generate this round.",
         )
+        seed = st.number_input(
+            "Seed",
+            min_value=0,
+            value=0,
+            step=1,
+            key="req-seed",
+            disabled=disabled,
+            help="RNG seed for reproducible candidate generation. Same seed + same data = same batch.",
+        )
+        n_explore = st.number_input(
+            "Exploratory candidates",
+            min_value=0,
+            max_value=200,
+            value=0,
+            key="req-n-explore",
+            disabled=disabled,
+            help="Extra uncertainty-driven (exploratory) candidates appended after the optimal batch.",
+        )
+        model = st.selectbox(
+            "Surrogate model",
+            MODELS,
+            key="req-model",
+            disabled=disabled,
+            help=HELP_MODEL,
+        )
+        target_opts = ["(auto)"] + [r.name for r in spec.responses if r.role == "optimize"]
+        target = st.selectbox(
+            "Target response",
+            target_opts,
+            key="req-target",
+            disabled=disabled,
+            help=HELP_TARGET,
+        )
+        weights = st.text_input(
+            "Weight overrides (name=value,name=value)",
+            value="",
+            key="req-weights",
+            disabled=disabled,
+            help=HELP_WEIGHTS,
+        )
+        constraints = st.text_area(
+            "Constraint profile JSON (optional)",
+            value=saved_constraints or "",
+            key="req-constraints",
+            height=96,
+            disabled=disabled,
+            help=HELP_CONSTRAINTS,
+        )
+        rounding = st.text_area(
+            "Rounding increments JSON (optional)",
+            value="",
+            key="req-rounding",
+            height=96,
+            disabled=disabled,
+            help=HELP_ROUNDING,
+        )
+        st.caption(_sparsity_posture(spec))
+        formula_names = [r.name for r in spec.responses if r.formula is not None]
+        if formula_names:
+            st.caption(
+                f"Formula responses (computed exactly, zero uncertainty): "
+                f"{', '.join(formula_names)}"
+            )
+        explore_choice = st.selectbox(
+            "Exploratory sparsity",
+            ["(inherit from study)", "Follow budget", "Dense explore"],
+            key="req-sparsity-explore",
+            disabled=disabled,
+            help="(inherit) uses the study's sparsity_explore setting. Follow budget: "
+            "exploratory picks honor the sparsity budget. Dense explore: exploratory picks "
+            "ignore the budget (cardinality groups are still enforced).",
+        )
+        no_warm = st.checkbox(
+            "Cold start (ignore warm-start theta)",
+            value=False,
+            key="req-no-warm-start",
+            disabled=disabled,
+            help="Force a cold start: ignore the GP hyperparameters (theta) recorded in the last iteration's audit trail.",
+        )
+
+        if st.form_submit_button("Generate batch", key="req-generate", type="primary", disabled=disabled):
+            _generate(
+                name, n, seed, n_explore, model, target, weights, constraints, rounding, no_warm,
+                sparsity_budget=int(sparsity_budget_override) if sparsity_override else None,
+                sparsity_explore={"(inherit from study)": None, "Follow budget": True, "Dense explore": False}[explore_choice],
+            )
 
     batch = st.session_state.get("batch")
     if batch and batch["name"] == name:
@@ -879,6 +1166,18 @@ def _page_request(summary) -> None:
             mime="text/csv",
             key="req-download",
         )
+
+
+def _constraints_caption(text: str) -> str:
+    """One-line status for a study's persisted constraint profile (P4)."""
+    pname = None
+    try:
+        cd = json.loads(text)
+        if isinstance(cd, dict):
+            pname = cd.get("name")
+    except json.JSONDecodeError:
+        pass
+    return f"Saved constraint profile: **{pname or '(unnamed)'}** — sticks until changed or cleared."
 
 
 def _sparsity_posture(spec) -> str:
@@ -911,19 +1210,26 @@ def _generate(
         no_warm_start=no_warm,
         out=out_path,
     )
+    err: Exception | None = None
     try:
-        _cmd_optimize_study(args)
-        df = pd.read_csv(out_path, dtype={"run_id": str})
-        with open(out_path, "rb") as f:
-            csv_bytes = f.read()
-    except (ValueError, KeyError, TypeError, RuntimeError) as exc:
-        st.error(f"Could not generate candidates: {exc}")
-        return
+        with st.status("Generating batch — fitting surrogate…", expanded=True) as status:
+            try:
+                _cmd_optimize_study(args)
+                df = pd.read_csv(out_path, dtype={"run_id": str})
+                with open(out_path, "rb") as f:
+                    csv_bytes = f.read()
+            except (ValueError, KeyError, TypeError, RuntimeError) as exc:
+                err = exc
+                status.update(label=f"Could not generate candidates: {exc}", state="error")
     finally:
         try:
             os.unlink(out_path)
         except OSError:
             pass
+    if err is not None:
+        return
+    status.update(label=f"Batch ready — {len(df)} candidates", state="complete")
+    st.toast(f"Batch ready — {len(df)} candidates.")
 
     iteration = len(store.iterations(name))
     st.session_state["batch"] = {

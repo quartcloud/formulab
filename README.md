@@ -19,12 +19,18 @@ acquisition, opt-in ensembles), the persisted study store (`FORMULAB_HOME`, defa
 `~/.formulab`), the benchmark harness (24 studies: 23 public + 1 synthetic stress),
 the Phase 4.5 search-strategy grid (288 runs across 24 datasets × 4 configs × 3
 seeds) that settled the default flags, and the M5 polish layer (2026-12-10): the
-12-page Streamlit web app, full CSV/JSON study export (NFR-3), and the analysis
+Streamlit web app, full CSV/JSON study export (NFR-3), and the analysis
 views (correlation matrix, response profiles, Pareto front, sensitivity,
-iteration history). See
+iteration history). The UI/UX overhaul (2026-12-17, branch `uiux/overhaul`):
+dense-dashboard theme, grouped edgeless nav (STUDY / LOOP / ANALYSIS), four
+analysis pages consolidated into one tabbed Analyze page, app-wide loop
+progress strip, Overview rebuild (setup + hero insight cards), and a
+persistent constraint-profile upload on Request:
+[docs/plans/2026-12-17-uiux-overhaul.md](docs/plans/2026-12-17-uiux-overhaul.md).
+Milestone history and acceptance verdicts:
 [docs/plans/2026-12-05-next-phases.md](docs/plans/2026-12-05-next-phases.md) and
-[docs/plans/2026-12-08-mo-suite-expansion.md](docs/plans/2026-12-08-mo-suite-expansion.md)
-for milestone history and acceptance verdicts. Requirements live in [PRD.md](PRD.md).
+[docs/plans/2026-12-08-mo-suite-expansion.md](docs/plans/2026-12-08-mo-suite-expansion.md).
+Requirements live in [PRD.md](PRD.md).
 
 ## How it works
 
@@ -139,27 +145,25 @@ Input formats:
 
 ## Web app
 
-A 12-page Streamlit app (`src/formulab/webapp.py`) over the same study store as
-the CLI — the two stay interchangeable:
+A 9-page Streamlit app (`src/formulab/webapp.py`) over the same study store as
+the CLI — the two stay interchangeable. Sidebar nav is grouped into **STUDY /
+LOOP / ANALYSIS** sections (edgeless buttons; the active page is outlined):
 
 ```bash
 pip install -e ".[web]" && streamlit run src/formulab/webapp.py
 ```
 
-| Page | What it does |
+| Page (group) | What it does |
 |------|--------------|
-| Workflow | Splash landing page — the study loop at a glance |
-| Overview | Study status: run counts, convergence signals (best observed, predicted improvement, interval width, stability flag) |
-| New study | Spec builder: predictors, responses, sum groups, cardinality groups, formula responses |
-| Seed data | Upload initial runs CSV (validated, audited) |
-| Data | Browse/inspect the effective run table |
-| Iterations | Per-iteration records table + CV R² trajectory (M5) |
-| Correlations | Pearson correlation matrix of inputs + responses, distribution plots on the diagonal (M5) |
-| Request candidates | Generate the next batch: optimal + exploratory, with predictions ± interval |
-| Response profiles | Candidate × response table (predictor-input columns toggleable) + per-response detail panels (M5) |
-| Pareto front | Response-space scatter with direction-aware dominance rings (M5) |
-| Sensitivity | Input-dependence bars (Spearman ρ / correlation-ratio η) + GP interaction surface with free-pick axes (M5) |
-| Ingest results | Append lab outcomes by run_id |
+| Workflow (STUDY) | Splash landing page — the study loop at a glance |
+| New study (STUDY) | Spec builder: predictors, responses, sum groups, cardinality groups, formula responses |
+| Seed data (STUDY) | Upload initial runs CSV (validated, audited) |
+| Data (LOOP) | Browse/inspect the effective run table |
+| Request candidates (LOOP) | Generate the next batch: optimal + exploratory, with predictions ± interval; persistent constraint-profile JSON upload (sticks until changed or cleared); one-submit form batching |
+| Iterations (LOOP) | Per-iteration records table + CV R² trajectory (M5) |
+| Ingest results (LOOP) | Append lab outcomes by run_id |
+| Overview (ANALYSIS) | Study health at a glance: setup summary cards + hero insight cards (top correlations, top interactions, data insights) + convergence signals |
+| Analyze (ANALYSIS) | Tabs: Correlations (Pearson matrix, hierarchical-clustering toggle, M5) · Response profiles (M5) · Pareto front (M5) · Sensitivity (M5) |
 
 ## CLI reference
 
@@ -199,7 +203,7 @@ formulab/
 │   ├── store.py               # persisted study store (~/.formulab, JSONL append-only) + export
 │   ├── convergence.py         # convergence signals over iteration history
 │   ├── viz.py                 # M5 analysis math: correlation matrix, input dependence, Pareto front, figures
-│   ├── webapp.py              # 12-page Streamlit app over the study store
+│   ├── webapp.py              # 9-page Streamlit app over the study store (grouped nav)
 │   ├── benchmarks.py          # benchmark harness: k-NN oracle, simulated lab loop, MO metrics
 │   ├── cli.py                 # command-line interface
 │   └── __main__.py            # `python -m formulab` entry
@@ -210,10 +214,10 @@ formulab/
 │   ├── specs/                 # 23 study-spec JSONs (one per public benchmark dataset)
 │   ├── data/normalized/       # 23 normalized benchmark CSVs (committed for reproducibility)
 │   └── results/               # committed result CSVs + run logs (grid verdicts)
-├── tests/                     # pytest suite — 464 tests, TDD (tests first, always)
+├── tests/                     # pytest suite — 565 tests, TDD (tests first, always)
 ├── docs/
 │   ├── algorithm.md            # full algorithm reference: pipeline, diagrams, math
-│   ├── mockups/               # approved M5 visualization mockups (PNG)
+│   ├── mockups/               # approved visualization mockups (M5 + UI/UX overhaul, PNG)
 │   └── plans/                 # milestone records and acceptance verdicts
 ├── PRD.md                     # product requirements (goals, FRs, NFRs, risks)
 └── README.md                  # you are here
@@ -245,13 +249,14 @@ degeneracy near zero optima) are documented in
 | [PRD.md](PRD.md) | Product requirements: problem statement, goals G1–G8, functional requirements FR-1…FR-12, non-goals, risks |
 | [docs/plans/2026-12-05-next-phases.md](docs/plans/2026-12-05-next-phases.md) | Milestone history (M0–M4.5), phase plans, known issues / tech debt |
 | [docs/plans/2026-12-08-mo-suite-expansion.md](docs/plans/2026-12-08-mo-suite-expansion.md) | The 288-run multi-objective grid: protocol, verdict, shape-trend addendum |
+| [docs/plans/2026-12-17-uiux-overhaul.md](docs/plans/2026-12-17-uiux-overhaul.md) | UI/UX overhaul: phases P0–P5, approved mockups, scope decisions |
 
 ## Development
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                    # 464 tests
+pytest                    # 565 tests
 ruff check src tests benchmarks
 ```
 
@@ -267,6 +272,12 @@ commit lands.
   splash, seed-data upload, help tooltips) and M5 on 2026-12-10 (Iterations page,
   Correlations matrix, Response profiles, Pareto front, Sensitivity views, CSV/JSON
   export). Launch: `pip install -e ".[web]" && streamlit run src/formulab/webapp.py`.
+- **UI/UX overhaul (branch `uiux/overhaul`, 2026-12-17):** dense-dashboard
+  theme, grouped edgeless sidebar nav (STUDY / LOOP / ANALYSIS), analysis pages
+  consolidated into a tabbed Analyze page, app-wide loop progress strip,
+  Overview rebuilt as setup summary + hero insight cards, and a persistent
+  constraint-profile upload on Request. 565 tests green. See
+  [docs/plans/2026-12-17-uiux-overhaul.md](docs/plans/2026-12-17-uiux-overhaul.md).
 - **Per-study landscape probe (proposed, 2026-12-08):** the MO grid showed no
   problem-*shape* statistic predicts which search strategy wins — the deciding factor
   is internal landscape structure (correlation, ruggedness, GP fit quality). The probe

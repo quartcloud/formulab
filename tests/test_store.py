@@ -245,6 +245,17 @@ def test_ingest_csv_missing_file_raises(tmp_path):
         store.ingest_csv("s1", tmp_path / "nope.csv")
 
 
+def test_ingest_csv_bumps_ingest_counter(tmp_path):
+    """P2 loop strip: StudySummary.n_ingests counts successful ingest_csv calls."""
+    store.create_study("s1", _spec())
+    assert store.list_studies()[0].n_ingests == 0
+    csv = tmp_path / "results.csv"
+    csv.write_text("run_id,x,y\nr1,0.6,2.0\nr2,0.7,3.0\n")
+    store.ingest_csv("s1", csv)
+    store.ingest_csv("s1", csv)
+    assert store.list_studies()[0].n_ingests == 2
+
+
 def test_ingest_summary_counts_superseded(tmp_path):
     store.create_study("s1", _spec())
     store.append_runs("s1", [Run("r1", {"x": 0.5}, {"y": 1.0})])
@@ -468,3 +479,30 @@ def test_delete_archived_study_works():
     store.archive_study("gone")
     store.delete_study("gone")
     assert store.list_studies() == []
+
+
+# --------------------------------------------------------------------------
+# P4: persistent constraint profile (studies/<name>/constraints.json) —
+# "sticks until it's changed" (Chris, 2026-12-17)
+# --------------------------------------------------------------------------
+
+
+def test_constraints_roundtrip():
+    text = '{"name": "tight-x1", "predictor_min": {"x": 0.5}}'
+    store.save_constraints("quad", text)
+    assert store.load_constraints("quad") == text
+    store.clear_constraints("quad")
+    assert store.load_constraints("quad") is None
+
+
+def test_constraints_unsaved_study_is_none():
+    assert store.load_constraints("never_saved") is None
+
+
+def test_constraints_isolated_per_study():
+    store.save_constraints("alpha", '{"name": "a"}')
+    store.save_constraints("beta", '{"name": "b"}')
+    assert store.load_constraints("alpha") == '{"name": "a"}'
+    store.clear_constraints("alpha")
+    assert store.load_constraints("alpha") is None
+    assert store.load_constraints("beta") == '{"name": "b"}'

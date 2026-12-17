@@ -12,6 +12,7 @@ venv/
 htmlcov/
 
 # data & local state
+.qa/
 *.sqlite3
 *.db
 data/
