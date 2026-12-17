@@ -511,8 +511,10 @@ def test_response_profile_chart_target_strip_band_center_point_and_z_order():
     chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
     spec = chart.to_dict()
     strip = spec["vconcat"][1]
-    # Chris 2026-12-16: targets underneath everything; predicted point on top
-    assert _strip_marks(strip) == ["rect", "point", "boxplot", "tick", "rect", "rule", "point"]
+    # Chris 2026-12-16 (round 3): band at the bottom; ALL points are the last
+    # layer (target centre then predicted) so the CI rule can never overlap
+    # them and block their hover tooltips.
+    assert _strip_marks(strip) == ["rect", "boxplot", "tick", "rect", "rule", "point", "point"]
     rect_rows = [
         row
         for layer in strip["layer"]
@@ -737,13 +739,21 @@ def test_response_profile_chart_target_band_is_more_transparent():
 
 
 def test_response_profile_chart_predictions_on_top_every_strip():
-    # Chris 2026-12-16: predicted point is the top layer of every strip.
+    # Chris 2026-12-16 (round 3): ALL points are the last layer of every
+    # strip — the prediction interval must never sit above a point and block
+    # its hover tooltip.
     chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
     spec = chart.to_dict()
     for strip in spec["vconcat"]:
-        assert _strip_marks(strip)[-1] == "point"
-    # ...and the target marks sit at the bottom of the target strip
-    assert _strip_marks(spec["vconcat"][1])[:2] == ["rect", "point"]
+        marks = _strip_marks(strip)
+        assert marks[-1] == "point"
+        # every point mark belongs to the trailing run (nothing point-like
+        # underneath it in the stack)
+        first_point = marks.index("point")
+        assert all(m == "point" for m in marks[first_point:])
+    # ...and the target strip ends with both points (target centre, then
+    # predicted on top)
+    assert _strip_marks(spec["vconcat"][1])[-2:] == ["point", "point"]
 
 
 def test_response_profile_chart_points_are_twice_as_big():

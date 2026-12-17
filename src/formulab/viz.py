@@ -302,10 +302,11 @@ def response_profile_chart(
 
     Each strip gets its own x scale (vconcat + independent resolve), so
     responses with wildly different magnitudes each get room to breathe.
-    Per strip (Chris, 2026-12-16 layer order, bottom -> top): target band +
-    target point underneath everything, a widened training boxplot with whisker
-    caps, then the red predicted point + 95% CI rule on top — the CI rule is
-    skipped when the interval is degenerate (formula responses are exact).
+    Per strip (Chris, 2026-12-16 layer order, bottom -> top): target band,
+    a widened training boxplot with whisker caps, the red 95% CI rule (skipped
+    when the interval is degenerate — formula responses are exact), then ALL
+    points last (target centre point, predicted point on top) so no mark can
+    overlap a point and block its hover tooltip.
     """
     strips = [_profile_strip_chart(rs, profile, training) for rs in spec.responses]
     return alt.vconcat(*strips, spacing=30).resolve_scale(x="independent", y="independent")
@@ -328,14 +329,17 @@ def _profile_strip_chart(
 ) -> alt.Chart:
     """One response's strip.
 
-    Layer order (bottom -> top), per Chris 2026-12-16: target band + target
-    point underneath everything; training boxplot (widened) + whisker caps +
-    invisible hover overlay; prediction interval + predicted point on top so
-    the prediction hover always wins.
+    Layer order (bottom -> top), per Chris 2026-12-16 (round 3): target
+    band; training boxplot (widened) + whisker caps + invisible hover
+    overlay; prediction interval; then ALL points last (target point, then
+    predicted point on top) so no mark can overlap a point and block its
+    hover tooltip.
     """
     label = _response_label(rs)
     layers: list[alt.Chart] = []
-    # --- targets: bottom of the stack ---
+    target_point: alt.Chart | None = None
+    # --- targets: band at the bottom; the target POINT joins the points-last
+    # stack at the end of the layer list ---
     if rs.direction == "target" and rs.target is not None and rs.band is not None:
         layers.append(
             alt.Chart(alt.Data(values=[{
@@ -352,7 +356,7 @@ def _profile_strip_chart(
                 ],
             )
         )
-        layers.append(
+        target_point = (
             alt.Chart(alt.Data(values=[{"g": label, "target": rs.target}]))
             .mark_point(color=_BAND_COLOR, filled=True, size=_POINT_SIZE, opacity=1)
             .encode(
@@ -415,10 +419,10 @@ def _profile_strip_chart(
             )
         )
     ms = profile.predicted.get(rs.name)
+    predicted_point: alt.Chart | None = None
     if ms is not None:
         mean, std = float(ms[0]), float(ms[1])
-        # prediction items on top (Chris 2026-12-16): the CI rule first, then
-        # the predicted point — the point is the primary hover target
+        # prediction interval under the points (Chris 2026-12-16 round 3)
         if std > 0:
             layers.append(
                 alt.Chart(alt.Data(values=[{
@@ -438,7 +442,7 @@ def _profile_strip_chart(
                 )
             )
         rows = [{"g": label, "mean": mean, "std": std, "n": len(tr)}]
-        layers.append(
+        predicted_point = (
             alt.Chart(alt.Data(values=rows))
             .mark_point(color=_PRED_COLOR, filled=True, size=_POINT_SIZE, opacity=1)
             .encode(
@@ -457,6 +461,13 @@ def _profile_strip_chart(
             alt.Chart(alt.Data(values=[])).mark_point()
             .encode(x=alt.X("value:Q"), y=alt.Y("g:N", axis=_Y_LABEL_AXIS))
         ]
+    # --- ALL points are the last layer (Chris 2026-12-16 round 3): target
+    # point, then predicted point on top. Nothing can overlap them and block
+    # their hover tooltips. ---
+    if target_point is not None:
+        layers.append(target_point)
+    if predicted_point is not None:
+        layers.append(predicted_point)
     return alt.layer(*layers).properties(height=_STRIP_HEIGHT)
 
 
