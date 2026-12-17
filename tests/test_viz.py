@@ -18,6 +18,7 @@ import pytest
 
 from formulab.spec import spec_from_dict
 from formulab.viz import (
+    _CHART_WIDTH,
     CandidateProfile,
     _response_label,
     all_candidate_profiles,
@@ -595,6 +596,21 @@ def test_response_profile_chart_spacing_separates_panels():
     # chart below; the stack needs real breathing room.
     chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
     assert chart.to_dict()["spacing"] == 30
+
+
+def test_response_profile_chart_strips_have_bounded_explicit_width():
+    # Chris 2026-12-17 feedback: the response charts made the main area
+    # horizontally scrollable. vconcat-of-layers is a nested composition;
+    # under width="stretch" the frontend forces the plot area to container
+    # width and vega adds axis decorations on top -> total SVG exceeds the
+    # container. Explicit bounded widths keep every strip narrower than the
+    # main area, so no horizontal scroll is ever needed.
+    chart = response_profile_chart(_profile_spec(), _profiles()[0], _training())
+    spec = chart.to_dict()
+    widths = [strip.get("width") for strip in spec["vconcat"]]
+    assert widths and all(w is not None for w in widths), "strips need explicit width"
+    assert all(w == _CHART_WIDTH for w in widths)
+    assert 0 < _CHART_WIDTH <= 900  # bounded: fits any main area
 
 
 def test_response_profile_chart_y_axis_labels_are_large():
@@ -1347,6 +1363,17 @@ def test_influence_facet_chart_one_panel_per_response():
     chart = influence_facet_chart(spec, frame)
     d = chart.to_dict()
     assert len(d["vconcat"]) == len(spec.responses)
+
+
+def test_influence_facet_chart_panels_have_bounded_explicit_width():
+    # Same nested-composition overflow as the response charts (2026-12-17
+    # feedback): every influence panel carries an explicit bounded width so
+    # the chart never exceeds the main area horizontally.
+    chart = influence_facet_chart(spec_from_dict(CORR_V2_SPEC), _corr_v2_frame())
+    d = chart.to_dict()
+    widths = [panel.get("width") for panel in d["vconcat"]]
+    assert widths and all(w is not None for w in widths), "panels need explicit width"
+    assert all(w == _CHART_WIDTH for w in widths)
 
 
 def test_interaction_pairs_ranked_by_dr2():

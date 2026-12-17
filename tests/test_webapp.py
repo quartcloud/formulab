@@ -1510,6 +1510,28 @@ def test_analyze_page_renders_five_tabs(home):
     ]
 
 
+def test_analyze_charts_render_with_content_width(home, monkeypatch):
+    # Chris 2026-12-17 feedback: the response charts made the main area
+    # horizontally scrollable. Under width="stretch" the frontend forces
+    # nested-composition plot areas to container width and vega axis
+    # decorations overflow on top. Every altair chart must render with
+    # width="content" so the bounded explicit widths in viz decide the size.
+    import streamlit
+
+    calls = []
+    monkeypatch.setattr(
+        streamlit, "altair_chart", lambda spec, **kw: calls.append(kw.get("width"))
+    )
+    make_study()
+    seed_runs()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Analyze")
+    no_exception(at)
+    assert calls, "expected altair charts on the Analyze page"
+    assert all(w == "content" for w in calls)
+
+
 # --------------------------------------------------------------------------- #
 # Model performance panel (2026-12-17)
 # --------------------------------------------------------------------------- #

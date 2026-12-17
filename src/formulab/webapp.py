@@ -797,7 +797,9 @@ def _page_correlations(summary) -> None:
     )
 
     st.subheader("Influence on responses")
-    st.altair_chart(influence_facet_chart(spec, frame), width="stretch")
+    # width="content" (2026-12-17 feedback): stretched nested compositions
+    # overflow the main area horizontally; the bounded _CHART_WIDTH decides.
+    st.altair_chart(influence_facet_chart(spec, frame), width="content")
 
     st.subheader("Interaction pairs")
     resp_names = list(spec.response_names)
@@ -877,7 +879,9 @@ def _page_response_profiles(summary) -> None:
     st.dataframe(profile_summary_frame(shown, spec, include_inputs=show_inputs),
                   width="stretch", hide_index=True)
     sel = next(p for p in shown if p.run_id == selected)
-    st.altair_chart(response_profile_chart(spec, sel, training), width="stretch")
+    # width="content" (2026-12-17 feedback): stretched nested compositions
+    # overflow the main area horizontally; the bounded _CHART_WIDTH decides.
+    st.altair_chart(response_profile_chart(spec, sel, training), width="content")
     st.caption(
         "one panel per response, each on its own scale · faint box: training values · "
         "red point: predicted mean · red bar: 95% CI · green band: target range · "

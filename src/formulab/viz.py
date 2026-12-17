@@ -291,6 +291,13 @@ _STRIP_HEIGHT = 80
 _Y_LABEL_AXIS = alt.Axis(labelFontSize=16)
 _BOX_WIDTH = 28  # px thickness of the training box + whisker caps (Chris 2026-12-16)
 _POINT_SIZE = 240  # Altair point area in px^2: diameter 2x the 60 default (Chris 2026-12-16)
+# Explicit chart width for nested compositions (vconcat-of-layers). Chris
+# 2026-12-17: stretched nested compositions overflow the container — the
+# frontend forces the plot area to container width and vega axis decorations
+# add ~50px on top, making the main area horizontally scrollable. A bounded
+# explicit width (rendered with width="content") keeps the chart inside the
+# main area at any reasonable window size.
+_CHART_WIDTH = 700
 _WHISKER_STROKE = 4  # px whisker-line thickness, boxplot `rule` (Chris 2026-12-16)
 _CI_RULE_SIZE = 3  # px prediction-interval bar thickness (Chris 2026-12-16)
 
@@ -468,7 +475,7 @@ def _profile_strip_chart(
         layers.append(target_point)
     if predicted_point is not None:
         layers.append(predicted_point)
-    return alt.layer(*layers).properties(height=_STRIP_HEIGHT)
+    return alt.layer(*layers).properties(width=_CHART_WIDTH, height=_STRIP_HEIGHT)
 
 
 def _objective_utility(value: float, direction: str, target: float | None) -> float:
@@ -1339,11 +1346,11 @@ def influence_facet_chart(spec: StudySpec, frame: pd.DataFrame) -> alt.Chart:
                 )
             )
             chart = alt.layer(bars, labels).properties(
-                title=label, height=max(120, 26 * len(df))
+                width=_CHART_WIDTH, title=label, height=max(120, 26 * len(df))
             )
         else:
             chart = alt.Chart(pd.DataFrame({"v": []})).mark_text().properties(
-                title=label, height=60
+                width=_CHART_WIDTH, title=label, height=60
             )
         panels.append(chart)
     if not panels:
