@@ -28,6 +28,7 @@ from formulab.cli import _cmd_optimize_study
 from formulab.convergence import convergence_report
 from formulab.spec import CategoricalSpec, spec_from_dict
 from formulab.viz import (
+    _TWO_COL_CHART_WIDTH,
     CoherenceMap,
     _tukey_whisker_ends,
     all_candidate_profiles,
@@ -862,25 +863,32 @@ def _page_response_profiles(summary) -> None:
     spec = store.load_spec(summary.name)
     gens = sorted({p.generation for p in profiles})
     kinds = sorted({p.kind for p in profiles})
-    gen_filter = st.multiselect(
-        "Generations", gens, default=gens, key="resp-profile-gen-filter",
-        help="Which optimization generations to include. A generation is one requested "
-             "candidate batch (its iteration number); 0 = legacy records without one.",
-    )
-    kind_filter = st.multiselect(
-        "Candidate kinds", kinds, default=kinds, key="resp-profile-kind-filter",
-        help="optimal = acquisition-driven candidates; exploratory = uncertainty-driven candidates.",
-    )
+    # Chris 2026-12-17: the three select filters share one horizontal row
+    # instead of stacking; the input-columns toggle moves down to sit directly
+    # above the table it controls.
+    col_gen, col_kind, col_candidate = st.columns(3)
+    with col_gen:
+        gen_filter = st.multiselect(
+            "Generations", gens, default=gens, key="resp-profile-gen-filter",
+            help="Which optimization generations to include. A generation is one requested "
+                 "candidate batch (its iteration number); 0 = legacy records without one.",
+        )
+    with col_kind:
+        kind_filter = st.multiselect(
+            "Candidate kinds", kinds, default=kinds, key="resp-profile-kind-filter",
+            help="optimal = acquisition-driven candidates; exploratory = uncertainty-driven candidates.",
+        )
     shown = [p for p in profiles if p.generation in gen_filter and p.kind in kind_filter]
     if not shown:
         st.caption("No candidates match the current generation/kind filters.")
         return
     ids = [p.run_id for p in shown]
-    selected = st.selectbox(
-        "Candidate", ids, key="resp-profile-candidate",
-        help="Which candidate the chart below focuses on. "
-             "The comparison table always shows every candidate matching the filters.",
-    )
+    with col_candidate:
+        selected = st.selectbox(
+            "Candidate", ids, key="resp-profile-candidate",
+            help="Which candidate the chart below focuses on. "
+                 "The comparison table always shows every candidate matching the filters.",
+        )
     show_inputs = st.checkbox(
         "Show input (predictor) columns", value=True, key="resp-profile-show-inputs",
         help="Adds one column per predictor holding the candidate's input value, so "
@@ -890,9 +898,34 @@ def _page_response_profiles(summary) -> None:
     st.dataframe(profile_summary_frame(shown, spec, include_inputs=show_inputs),
                   width="stretch", hide_index=True)
     sel = next(p for p in shown if p.run_id == selected)
-    # width="content" (2026-12-17 feedback): stretched nested compositions
-    # overflow the main area horizontally; the bounded _CHART_WIDTH decides.
-    st.altair_chart(response_profile_chart(spec, sel, training), width="content")
+    # Chris 2026-12-17: 3+ responses split into two side-by-side columns
+    # (first half left, second half right; odd counts give the left the extra)
+    # to halve the vertical scrolling. Each column is its own bounded-width
+    # vconcat; width="content" keeps both inside the main area (see viz.py).
+    resp_specs = spec.responses
+    if len(resp_specs) >= 3:
+        half = (len(resp_specs) + 1) // 2
+        col_left, col_right = st.columns(2)
+        with col_left:
+            st.altair_chart(
+                response_profile_chart(
+                    spec, sel, training,
+                    responses=resp_specs[:half], width=_TWO_COL_CHART_WIDTH,
+                ),
+                width="content",
+            )
+        with col_right:
+            st.altair_chart(
+                response_profile_chart(
+                    spec, sel, training,
+                    responses=resp_specs[half:], width=_TWO_COL_CHART_WIDTH,
+                ),
+                width="content",
+            )
+    else:
+        # width="content": stretched nested compositions overflow the main
+        # area horizontally; the bounded chart width decides.
+        st.altair_chart(response_profile_chart(spec, sel, training), width="content")
     st.caption(
         "one panel per response, each on its own scale · faint box: training values · "
         "red point: predicted mean · red bar: 95% CI · green band: target range · "

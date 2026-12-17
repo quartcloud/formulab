@@ -549,6 +549,45 @@ def test_response_profile_chart_renders_with_no_training_or_predictions():
     assert len(rows) == 1  # NaN dropped
 
 
+def test_response_profile_chart_responses_subset_draws_only_those_strips():
+    # Chris 2026-12-17: two-column layout — the webapp draws the responses in
+    # two halves; each half is its own vconcat composition.
+    spec = _profile_spec()
+    chart = response_profile_chart(
+        spec, _profiles()[0], _training(), responses=spec.responses[1:2]
+    )
+    d = chart.to_dict()
+    assert len(d["vconcat"]) == 1
+    labels = [_strip_rows(d, s, "boxplot")[0]["g"] for s in d["vconcat"]]
+    assert labels == ["purity ◎"]
+
+
+def test_response_profile_chart_responses_subset_follows_given_order():
+    spec = _profile_spec()
+    chart = response_profile_chart(
+        spec, _profiles()[0], _training(),
+        responses=[spec.responses[2], spec.responses[0]],
+    )
+    d = chart.to_dict()
+    assert len(d["vconcat"]) == 2
+    labels = [_strip_rows(d, s, "boxplot")[0]["g"] for s in d["vconcat"]]
+    assert labels == ["cost ↓ ƒ", "yield ↑"]
+
+
+def test_response_profile_chart_width_parameter_bounds_strips():
+    # Two-column charts need a narrower plot width than the full-width default.
+    chart = response_profile_chart(
+        _profile_spec(), _profiles()[0], _training(), width=420
+    )
+    d = chart.to_dict()
+    # properties(width=...) lands on each strip chart (the vconcat child)
+    widths = {s.get("width") for s in d["vconcat"]}
+    assert widths == {420}
+    # ...and the default stays at the bounded full-width value
+    d_default = response_profile_chart(_profile_spec(), _profiles()[0], _training()).to_dict()
+    assert {s.get("width") for s in d_default["vconcat"]} == {700}
+
+
 def _monitor_spec():
     return spec_from_dict(
         {
