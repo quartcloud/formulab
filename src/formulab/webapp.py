@@ -28,7 +28,6 @@ from formulab.cli import _cmd_optimize_study
 from formulab.convergence import convergence_report
 from formulab.spec import CategoricalSpec, spec_from_dict
 from formulab.viz import (
-    _TWO_COL_CHART_WIDTH,
     CoherenceMap,
     _tukey_whisker_ends,
     all_candidate_profiles,
@@ -900,8 +899,9 @@ def _page_response_profiles(summary) -> None:
     sel = next(p for p in shown if p.run_id == selected)
     # Chris 2026-12-17: 3+ responses split into two side-by-side columns
     # (first half left, second half right; odd counts give the left the extra)
-    # to halve the vertical scrolling. Each column is its own bounded-width
-    # vconcat; width="content" keeps both inside the main area (see viz.py).
+    # to halve the vertical scrolling. Each column chart is responsive
+    # (width=None + stretch): its total SVG width fits its column, so the two
+    # side by side sum to the same width as the stretch dataframe above.
     resp_specs = spec.responses
     if len(resp_specs) >= 3:
         half = (len(resp_specs) + 1) // 2
@@ -910,17 +910,17 @@ def _page_response_profiles(summary) -> None:
             st.altair_chart(
                 response_profile_chart(
                     spec, sel, training,
-                    responses=resp_specs[:half], width=_TWO_COL_CHART_WIDTH,
+                    responses=resp_specs[:half], width=None,
                 ),
-                width="content",
+                width="stretch",
             )
         with col_right:
             st.altair_chart(
                 response_profile_chart(
                     spec, sel, training,
-                    responses=resp_specs[half:], width=_TWO_COL_CHART_WIDTH,
+                    responses=resp_specs[half:], width=None,
                 ),
-                width="content",
+                width="stretch",
             )
     else:
         # width="content": stretched nested compositions overflow the main

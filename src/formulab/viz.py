@@ -298,10 +298,6 @@ _POINT_SIZE = 240  # Altair point area in px^2: diameter 2x the 60 default (Chri
 # explicit width (rendered with width="content") keeps the chart inside the
 # main area at any reasonable window size.
 _CHART_WIDTH = 700
-# Two-column response-profile charts (Chris 2026-12-17): when a study has
-# 3+ responses the profile chart splits into two side-by-side columns; each
-# column chart gets a narrower plot width so both fit the main area.
-_TWO_COL_CHART_WIDTH = 280
 _WHISKER_STROKE = 4  # px whisker-line thickness, boxplot `rule` (Chris 2026-12-16)
 _CI_RULE_SIZE = 3  # px prediction-interval bar thickness (Chris 2026-12-16)
 
@@ -311,8 +307,8 @@ def response_profile_chart(
     profile: CandidateProfile,
     training: dict[str, np.ndarray],
     responses: Sequence[ResponseSpec] | None = None,
-    width: int = _CHART_WIDTH,
-) -> alt.Chart:
+    width: int | None = _CHART_WIDTH,
+) -> alt.VConcatChart:
     """Faceted profile chart: one horizontal strip per response, in spec order.
 
     Each strip gets its own x scale (vconcat + independent resolve), so
@@ -326,13 +322,25 @@ def response_profile_chart(
     ``responses`` optionally restricts the drawn strips to a subset (given
     order) — the two-column layout draws the responses in two halves, one
     vconcat per column (Chris 2026-12-17). ``width`` bounds each strip's
-    plot area; narrower for the column charts.
+    plot area; ``None`` switches to responsive mode: no fixed strip width and
+    a top-level ``autosize: fit-x``, so the total SVG width (plot area + axis
+    decorations) matches the container — the two side-by-side column charts
+    then sum to the same width as the stretch dataframe above them (Chris
+    2026-12-17).
     """
     strips = [
         _profile_strip_chart(rs, profile, training, width=width)
         for rs in (spec.responses if responses is None else responses)
     ]
-    return alt.vconcat(*strips, spacing=30).resolve_scale(x="independent", y="independent")
+    # Responsive mode (width=None): top-level autosize fit-x makes the total
+    # SVG width (plot area + axis decorations) match the container.
+    autosize = (
+        None if width is not None
+        else {"type": "fit-x", "contains": "padding"}
+    )
+    return alt.vconcat(
+        *strips, spacing=30, **({} if autosize is None else {"autosize": autosize})
+    ).resolve_scale(x="independent", y="independent")
 
 
 def _tukey_whisker_ends(values: np.ndarray) -> tuple[float, float]:
@@ -351,7 +359,7 @@ def _profile_strip_chart(
     rs: ResponseSpec,
     profile: CandidateProfile,
     training: dict[str, np.ndarray],
-    width: int = _CHART_WIDTH,
+    width: int | None = _CHART_WIDTH,
 ) -> alt.Chart:
     """One response's strip.
 
@@ -494,7 +502,12 @@ def _profile_strip_chart(
         layers.append(target_point)
     if predicted_point is not None:
         layers.append(predicted_point)
-    return alt.layer(*layers).properties(width=width, height=_STRIP_HEIGHT)
+    # width=None (responsive two-column mode, Chris 2026-12-17) must omit the
+    # width property entirely — altair validates None against the schema.
+    props = {"height": _STRIP_HEIGHT}
+    if width is not None:
+        props["width"] = width
+    return alt.layer(*layers).properties(**props)
 
 
 def _objective_utility(value: float, direction: str, target: float | None) -> float:

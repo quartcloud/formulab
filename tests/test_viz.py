@@ -588,6 +588,28 @@ def test_response_profile_chart_width_parameter_bounds_strips():
     assert {s.get("width") for s in d_default["vconcat"]} == {700}
 
 
+def test_response_profile_chart_responsive_mode_uses_fit_x_autosize():
+    # Chris 2026-12-17: the two side-by-side column charts must sum to the
+    # same width as the stretch dataframe above them. width=None switches to
+    # responsive mode: strips carry no fixed width and the composition gets a
+    # top-level autosize fit-x, so the total SVG width matches the container.
+    chart = response_profile_chart(
+        _profile_spec(), _profiles()[0], _training(), width=None
+    )
+    d = chart.to_dict()
+    assert d.get("autosize") == {"type": "fit-x", "contains": "padding"}
+    # strips omit width entirely — passing None would fail altair schema
+    # validation ("None is not of type 'number'")
+    assert all("width" not in strip for strip in d["vconcat"])
+    # the bounded default mode carries no top-level autosize and keeps explicit
+    # strip widths
+    d_default = response_profile_chart(
+        _profile_spec(), _profiles()[0], _training()
+    ).to_dict()
+    assert "autosize" not in d_default
+    assert all("width" in strip for strip in d_default["vconcat"])
+
+
 def _monitor_spec():
     return spec_from_dict(
         {
