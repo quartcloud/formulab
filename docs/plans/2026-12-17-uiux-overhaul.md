@@ -50,12 +50,13 @@
 - Exit: Chris approves; suite green.
 - **Shipped:** RED `0a35ef7` (4 P3-scoped failures) → GREEN `fdc1eda` (559 passed). Setup cards = 4 `st.metric` (Predictors / Responses / Sparsity / Constraints, role+formula breakdowns in help tooltips); hero cards = 3 columns (Top correlations from `correlation_matrix`, Top interactions ΔR² + coherence from `interaction_pairs`/`interaction_coherence`, Data insights = missingness + Tukey outlier counts via `_tukey_whisker_ends`); empty-study placeholder caption; seed-data status covered by loop strip + status row. Suite 559 passed; live pixel-QA verified.
 
-### P4 — Request flow + constraint profile (revised concept 3)
+### P4 — Request flow + constraint profile (revised concept 3) — ✅ IMPLEMENTED (2026-12-17)
 - **Found (P1 live check):** the Request page already has a "Constraint profile JSON (optional)" **textarea** — the persistent file upload builds around/alongside it (upload → same validation path as the textarea; persisted copy makes the textarea state stick).
 - Keep ALL current controls/granularity (n, seed, exploratory, model, target, …).
 - **Constraint profile JSON upload** (`st.file_uploader`): sticks until changed — persist to study dir (`studies/<name>/constraints.json`), applied to every subsequent request; re-upload replaces; explicit clear/reset affordance.
 - Concept-3 mechanics where they preserve granularity: form batching (one submit → one rerun), `st.status` fit narration, `st.toast` confirmation.
 - Exit: round-trip test (upload → constraints applied to request → persists across rerun/restart); suite green.
+- **Shipped:** RED `5417f40` (3 store + 3 webapp P4-scoped failures) → GREEN `968f688` (565 passed). Persistence: `store.constraints_path/save_constraints/load_constraints/clear_constraints` → `studies/<name>/constraints.json`; Request page: batch controls wrapped in `st.form` (Generate → `st.form_submit_button`; sparsity override deliberately OUTSIDE the form — form batching freezes dependent `disabled` state); constraint-profile upload + save/clear + status caption; textarea prefills from saved profile; `_generate`: `st.status` fit narration + completion toast. Suite 565 passed; live browser QA verified (upload → prefill → constrained candidates all ≥ profile min → restart persistence → clear → invalid-JSON error alert).
 
 ### P5 — Polish + closeout
 - Theme tuning (dense-dashboard vs bi-dashboard templates), icon/badge consistency, sentence-case audit, spacing (design.md).
