@@ -159,7 +159,7 @@ pip install -e ".[web]" && streamlit run src/formulab/webapp.py
 | New study (STUDY) | Spec builder: predictors, responses, sum groups, cardinality groups, formula responses |
 | Seed data (STUDY) | Upload initial runs CSV (validated, audited) |
 | Data (LOOP) | Browse/inspect the effective run table |
-| Request candidates (LOOP) | Generate the next batch: optimal + exploratory, with predictions ± interval; persistent constraint-profile JSON upload (sticks until changed or cleared); one-submit form batching |
+| Request candidates (LOOP) | Generate the next batch: optimal + exploratory, with predictions ± interval; persistent constraint-profile JSON upload (sticks until changed or cleared); grouped-card layout (Option B): Batch shape · Model & target · Constraints · Advanced cards + full-width Generate button |
 | Iterations (LOOP) | Per-iteration records table + CV R² trajectory (M5) |
 | Ingest results (LOOP) | Append lab outcomes by run_id |
 | Overview (ANALYSIS) | Study health at a glance: setup summary cards + hero insight cards (top correlations, top interactions, data insights) + convergence signals |
