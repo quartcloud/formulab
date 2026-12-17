@@ -1814,3 +1814,40 @@ def test_request_clear_saved_profile(home):
     no_exception(at)
     assert store.load_constraints("demo") is None
     assert at.get_by_key("req-constraints").value == ""
+
+
+def test_request_page_widget_inventory(home):
+    """Characterization: the Request page exposes every control key + default.
+
+    Safety net for the Option B grouped-card layout refactor (Chris, 2026-12-17:
+    "I don't want to lose the granularity and control that we have so far") —
+    the layout must not drop, re-key, or re-default any control.
+    """
+    make_study()
+    seed_runs()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Request candidates")
+    no_exception(at)
+    keys = set()
+    for coll in (
+        at.text_input, at.text_area, at.number_input, at.selectbox,
+        at.file_uploader, at.checkbox, at.button, at.form_submit_button,
+    ):
+        keys.update(w.key for w in coll)
+    expected = {
+        "req-n", "req-seed", "req-n-explore", "req-model", "req-target",
+        "req-weights", "req-constraints", "req-rounding",
+        "req-sparsity-explore", "req-no-warm-start",
+        "req-sparsity-override", "req-sparsity-budget",
+        "req-constraints-upload", "req-generate",
+    }
+    assert expected <= keys, f"missing Request widgets: {sorted(expected - keys)}"
+    # defaults survive the layout refactor
+    assert at.get_by_key("req-n").value == 3
+    assert at.get_by_key("req-seed").value == 0
+    assert at.get_by_key("req-n-explore").value == 0
+    assert at.get_by_key("req-sparsity-override").value is False
+    assert at.get_by_key("req-no-warm-start").value is False
+    assert at.get_by_key("req-sparsity-explore").value == "(inherit from study)"
+    assert at.get_by_key("req-target").value == "(auto)"
