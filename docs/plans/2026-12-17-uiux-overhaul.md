@@ -85,5 +85,5 @@
 
 ## Deferred (not in this branch)
 
-- Model performance panel (CV R² thresholds, ARD relevance) — enhancement list, 2026-12-17.
+- ~~Model performance panel (CV R² thresholds, ARD relevance)~~ — ✅ shipped 2026-12-17 as the fifth Analyze tab (RED `38fbd2b`, GREEN `590ffcf`, suite 577): latest CV R² per response + Δ vs previous, green ≥0.8 / yellow 0.5–0.8 / red <0.5 bands, ARD length-scale relevance shares + at-bound flags from the persisted theta audit trail.
 - Concepts 4 (URL-bound filter toolbars) and 5 (row drill-down drawer) — not selected by Chris; revisit after the overhaul lands.

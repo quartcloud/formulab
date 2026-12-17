@@ -163,7 +163,7 @@ pip install -e ".[web]" && streamlit run src/formulab/webapp.py
 | Iterations (LOOP) | Per-iteration records table + CV R² trajectory (M5) |
 | Ingest results (LOOP) | Append lab outcomes by run_id |
 | Overview (ANALYSIS) | Study health at a glance: setup summary cards + hero insight cards (top correlations, top interactions, data insights) + convergence signals |
-| Analyze (ANALYSIS) | Tabs: Correlations (Pearson matrix, hierarchical-clustering toggle, M5) · Response profiles (M5) · Pareto front (M5) · Sensitivity (M5) |
+| Analyze (ANALYSIS) | Tabs: Correlations (Pearson matrix, hierarchical-clustering toggle, M5) · Response profiles (M5) · Pareto front (M5) · Sensitivity (M5) · Model performance (latest CV R² bands + ARD length-scale relevance) |
 
 ## CLI reference
 
@@ -214,7 +214,7 @@ formulab/
 │   ├── specs/                 # 23 study-spec JSONs (one per public benchmark dataset)
 │   ├── data/normalized/       # 23 normalized benchmark CSVs (committed for reproducibility)
 │   └── results/               # committed result CSVs + run logs (grid verdicts)
-├── tests/                     # pytest suite — 565 tests, TDD (tests first, always)
+├── tests/                     # pytest suite — 577 tests, TDD (tests first, always)
 ├── docs/
 │   ├── algorithm.md            # full algorithm reference: pipeline, diagrams, math
 │   ├── mockups/               # approved visualization mockups (M5 + UI/UX overhaul, PNG)
@@ -256,7 +256,7 @@ degeneracy near zero optima) are documented in
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                    # 565 tests
+pytest                    # 577 tests
 ruff check src tests benchmarks
 ```
 
@@ -278,6 +278,10 @@ commit lands.
   Overview rebuilt as setup summary + hero insight cards, and a persistent
   constraint-profile upload on Request. 565 tests green. See
   [docs/plans/2026-12-17-uiux-overhaul.md](docs/plans/2026-12-17-uiux-overhaul.md).
+- **Model performance panel (2026-12-17):** fifth Analyze tab — latest CV R²
+  per response with green/yellow/red threshold bands (the correlation-table
+  convention) and an ARD length-scale relevance view turning fitted GP thetas
+  (and their ConvergenceWarnings) into a legible table. 577 tests green.
 - **Per-study landscape probe (proposed, 2026-12-08):** the MO grid showed no
   problem-*shape* statistic predicts which search strategy wins — the deciding factor
   is internal landscape structure (correlation, ruggedness, GP fit quality). The probe
