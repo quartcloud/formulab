@@ -479,3 +479,30 @@ def test_delete_archived_study_works():
     store.archive_study("gone")
     store.delete_study("gone")
     assert store.list_studies() == []
+
+
+# --------------------------------------------------------------------------
+# P4: persistent constraint profile (studies/<name>/constraints.json) —
+# "sticks until it's changed" (Chris, 2026-12-17)
+# --------------------------------------------------------------------------
+
+
+def test_constraints_roundtrip():
+    text = '{"name": "tight-x1", "predictor_min": {"x": 0.5}}'
+    store.save_constraints("quad", text)
+    assert store.load_constraints("quad") == text
+    store.clear_constraints("quad")
+    assert store.load_constraints("quad") is None
+
+
+def test_constraints_unsaved_study_is_none():
+    assert store.load_constraints("never_saved") is None
+
+
+def test_constraints_isolated_per_study():
+    store.save_constraints("alpha", '{"name": "a"}')
+    store.save_constraints("beta", '{"name": "b"}')
+    assert store.load_constraints("alpha") == '{"name": "a"}'
+    store.clear_constraints("alpha")
+    assert store.load_constraints("alpha") is None
+    assert store.load_constraints("beta") == '{"name": "b"}'

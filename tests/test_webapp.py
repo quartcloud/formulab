@@ -1628,3 +1628,64 @@ def test_overview_hero_cards_empty_study(home):
     assert "Top correlations" not in text
     cards = _metrics(at)
     assert cards["Predictors"] == "2"
+
+
+# --------------------------------------------------------------------------
+# P4: Request flow — persistent constraint profile + form batching
+# (Chris 2026-12-17: "add constraint-profile JSON upload that sticks until
+# it's changed"; keep ALL current granularity; one submit -> one rerun)
+# --------------------------------------------------------------------------
+
+CONSTRAINTS_PROFILE = '{"name": "tight-x1", "predictor_min": {"x1": 2.0}}'
+
+
+def test_request_constraints_prefill_from_saved_profile(home):
+    """A saved profile pre-fills the Request page textarea + is named in a caption."""
+    make_study()
+    store.save_constraints("demo", CONSTRAINTS_PROFILE)
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Request candidates")
+    no_exception(at)
+    assert at.get_by_key("req-constraints").value == CONSTRAINTS_PROFILE
+    assert "tight-x1" in all_text(at)
+
+
+def test_request_constraints_stick_across_restart(home):
+    """Round-trip exit criterion: saved profile -> applied to request -> survives restart."""
+    make_study()
+    seed_runs()
+    store.save_constraints("demo", CONSTRAINTS_PROFILE)
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Request candidates")
+    at.get_by_key("req-n").set_value(3)
+    at.get_by_key("req-generate").click()
+    at.run(timeout=300)
+    no_exception(at)
+    # the constraint was applied to the request: every candidate honors x1 >= 2
+    tables = [e.value for e in at.dataframe]
+    cand = next(t for t in tables if isinstance(t, pd.DataFrame) and "x1" in t.columns)
+    assert len(cand) == 3
+    assert float(cand["x1"].min()) >= 2.0 - 1e-9
+    # restart: a fresh session still sees the saved profile
+    at2 = boot()
+    select_study(at2, "demo")
+    goto(at2, "Request candidates")
+    no_exception(at2)
+    assert at2.get_by_key("req-constraints").value == CONSTRAINTS_PROFILE
+
+
+def test_request_clear_saved_profile(home):
+    """Explicit clear affordance removes the saved profile until changed."""
+    make_study()
+    store.save_constraints("demo", CONSTRAINTS_PROFILE)
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Request candidates")
+    no_exception(at)
+    at.get_by_key("req-clear-constraints").click()
+    at.run(timeout=300)
+    no_exception(at)
+    assert store.load_constraints("demo") is None
+    assert at.get_by_key("req-constraints").value == ""
