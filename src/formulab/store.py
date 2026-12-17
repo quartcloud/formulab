@@ -56,6 +56,31 @@ def study_dir(name: str) -> Path:
     return studies_root() / _validate_name(name)
 
 
+def constraints_path(name: str) -> Path:
+    """Path of a study's persisted constraint profile (P4: sticks until changed)."""
+    return study_dir(name) / "constraints.json"
+
+
+def save_constraints(name: str, text: str) -> None:
+    """Persist a constraint profile (raw JSON text) for a study."""
+    p = constraints_path(name)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+def load_constraints(name: str) -> str | None:
+    """Return the persisted constraint profile text, or None if unset."""
+    p = constraints_path(name)
+    if p.exists():
+        return p.read_text(encoding="utf-8")
+    return None
+
+
+def clear_constraints(name: str) -> None:
+    """Remove a study's persisted constraint profile (explicit clear/reset)."""
+    constraints_path(name).unlink(missing_ok=True)
+
+
 def _status_path(name: str) -> Path:
     return study_dir(name) / "status.json"
 

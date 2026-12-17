@@ -1009,78 +1009,36 @@ def _page_request(summary) -> None:
         st.info("No completed runs yet — ingest results first.")
     disabled = no_data
 
-    n = st.number_input(
-        "Optimal candidates (n)",
-        min_value=1,
-        max_value=200,
-        value=3,
-        key="req-n",
-        disabled=disabled,
-        help="How many optimal (acquisition-driven) candidates to generate this round.",
+    # P4: persistent constraint profile — sticks until changed or cleared.
+    # The uploader is handled first so a fresh upload renders its status caption
+    # and clear button in the SAME run (no one-run lag).
+    uploaded = st.file_uploader(
+        "Upload constraint profile JSON",
+        type=["json"],
+        key="req-constraints-upload",
+        help="Saved to the study — sticks until changed or cleared.",
     )
-    seed = st.number_input(
-        "Seed",
-        min_value=0,
-        value=0,
-        step=1,
-        key="req-seed",
-        disabled=disabled,
-        help="RNG seed for reproducible candidate generation. Same seed + same data = same batch.",
-    )
-    n_explore = st.number_input(
-        "Exploratory candidates",
-        min_value=0,
-        max_value=200,
-        value=0,
-        key="req-n-explore",
-        disabled=disabled,
-        help="Extra uncertainty-driven (exploratory) candidates appended after the optimal batch.",
-    )
-    model = st.selectbox(
-        "Surrogate model",
-        MODELS,
-        key="req-model",
-        disabled=disabled,
-        help=HELP_MODEL,
-    )
-    target_opts = ["(auto)"] + [r.name for r in spec.responses if r.role == "optimize"]
-    target = st.selectbox(
-        "Target response",
-        target_opts,
-        key="req-target",
-        disabled=disabled,
-        help=HELP_TARGET,
-    )
-    weights = st.text_input(
-        "Weight overrides (name=value,name=value)",
-        value="",
-        key="req-weights",
-        disabled=disabled,
-        help=HELP_WEIGHTS,
-    )
-    constraints = st.text_area(
-        "Constraint profile JSON (optional)",
-        value="",
-        key="req-constraints",
-        height=96,
-        disabled=disabled,
-        help=HELP_CONSTRAINTS,
-    )
-    rounding = st.text_area(
-        "Rounding increments JSON (optional)",
-        value="",
-        key="req-rounding",
-        height=96,
-        disabled=disabled,
-        help=HELP_ROUNDING,
-    )
-    st.caption(_sparsity_posture(spec))
-    formula_names = [r.name for r in spec.responses if r.formula is not None]
-    if formula_names:
-        st.caption(
-            f"Formula responses (computed exactly, zero uncertainty): "
-            f"{', '.join(formula_names)}"
-        )
+    if uploaded is not None:
+        text = uploaded.getvalue().decode("utf-8")
+        try:
+            json.loads(text)
+        except json.JSONDecodeError as exc:
+            st.error(f"Constraint profile JSON is invalid: {exc}")
+        else:
+            store.save_constraints(name, text)
+            st.session_state["req-constraints"] = text
+            st.toast("Constraint profile saved — applied to subsequent requests.")
+    saved_constraints = store.load_constraints(name)
+    if saved_constraints and st.button("Clear saved profile", key="req-clear-constraints"):
+        store.clear_constraints(name)
+        st.session_state["req-constraints"] = ""
+        st.toast("Constraint profile cleared.")
+        saved_constraints = None
+    if saved_constraints:
+        st.caption(_constraints_caption(saved_constraints))
+
+    # Sparsity override lives OUTSIDE the form: form batching freezes dependent
+    # widget state until submit, which would strand the budget input disabled.
     sparsity_override = st.checkbox(
         "Override sparsity budget for this batch",
         value=False,
@@ -1097,29 +1055,105 @@ def _page_request(summary) -> None:
         disabled=disabled or not sparsity_override,
         help="At most N active predictors per proposed point in this batch.",
     )
-    explore_choice = st.selectbox(
-        "Exploratory sparsity",
-        ["(inherit from study)", "Follow budget", "Dense explore"],
-        key="req-sparsity-explore",
-        disabled=disabled,
-        help="(inherit) uses the study's sparsity_explore setting. Follow budget: "
-        "exploratory picks honor the sparsity budget. Dense explore: exploratory picks "
-        "ignore the budget (cardinality groups are still enforced).",
-    )
-    no_warm = st.checkbox(
-        "Cold start (ignore warm-start theta)",
-        value=False,
-        key="req-no-warm-start",
-        disabled=disabled,
-        help="Force a cold start: ignore the GP hyperparameters (theta) recorded in the last iteration's audit trail.",
-    )
 
-    if st.button("Generate batch", key="req-generate", type="primary", disabled=disabled):
-        _generate(
-            name, n, seed, n_explore, model, target, weights, constraints, rounding, no_warm,
-            sparsity_budget=int(sparsity_budget_override) if sparsity_override else None,
-            sparsity_explore={"(inherit from study)": None, "Follow budget": True, "Dense explore": False}[explore_choice],
+    st.subheader("Batch settings")
+    st.caption("All controls submit together — one click generates one batch.")
+    with st.form("req-form"):
+        n = st.number_input(
+            "Optimal candidates (n)",
+            min_value=1,
+            max_value=200,
+            value=3,
+            key="req-n",
+            disabled=disabled,
+            help="How many optimal (acquisition-driven) candidates to generate this round.",
         )
+        seed = st.number_input(
+            "Seed",
+            min_value=0,
+            value=0,
+            step=1,
+            key="req-seed",
+            disabled=disabled,
+            help="RNG seed for reproducible candidate generation. Same seed + same data = same batch.",
+        )
+        n_explore = st.number_input(
+            "Exploratory candidates",
+            min_value=0,
+            max_value=200,
+            value=0,
+            key="req-n-explore",
+            disabled=disabled,
+            help="Extra uncertainty-driven (exploratory) candidates appended after the optimal batch.",
+        )
+        model = st.selectbox(
+            "Surrogate model",
+            MODELS,
+            key="req-model",
+            disabled=disabled,
+            help=HELP_MODEL,
+        )
+        target_opts = ["(auto)"] + [r.name for r in spec.responses if r.role == "optimize"]
+        target = st.selectbox(
+            "Target response",
+            target_opts,
+            key="req-target",
+            disabled=disabled,
+            help=HELP_TARGET,
+        )
+        weights = st.text_input(
+            "Weight overrides (name=value,name=value)",
+            value="",
+            key="req-weights",
+            disabled=disabled,
+            help=HELP_WEIGHTS,
+        )
+        constraints = st.text_area(
+            "Constraint profile JSON (optional)",
+            value=saved_constraints or "",
+            key="req-constraints",
+            height=96,
+            disabled=disabled,
+            help=HELP_CONSTRAINTS,
+        )
+        rounding = st.text_area(
+            "Rounding increments JSON (optional)",
+            value="",
+            key="req-rounding",
+            height=96,
+            disabled=disabled,
+            help=HELP_ROUNDING,
+        )
+        st.caption(_sparsity_posture(spec))
+        formula_names = [r.name for r in spec.responses if r.formula is not None]
+        if formula_names:
+            st.caption(
+                f"Formula responses (computed exactly, zero uncertainty): "
+                f"{', '.join(formula_names)}"
+            )
+        explore_choice = st.selectbox(
+            "Exploratory sparsity",
+            ["(inherit from study)", "Follow budget", "Dense explore"],
+            key="req-sparsity-explore",
+            disabled=disabled,
+            help="(inherit) uses the study's sparsity_explore setting. Follow budget: "
+            "exploratory picks honor the sparsity budget. Dense explore: exploratory picks "
+            "ignore the budget (cardinality groups are still enforced).",
+        )
+        no_warm = st.checkbox(
+            "Cold start (ignore warm-start theta)",
+            value=False,
+            key="req-no-warm-start",
+            disabled=disabled,
+            help="Force a cold start: ignore the GP hyperparameters (theta) recorded in the last iteration's audit trail.",
+        )
+
+        if st.form_submit_button("Generate batch", key="req-generate", type="primary", disabled=disabled):
+            _generate(
+                name, n, seed, n_explore, model, target, weights, constraints, rounding, no_warm,
+                sparsity_budget=int(sparsity_budget_override) if sparsity_override else None,
+                sparsity_explore={"(inherit from study)": None, "Follow budget": True, "Dense explore": False}[explore_choice],
+            )
 
     batch = st.session_state.get("batch")
     if batch and batch["name"] == name:
@@ -1132,6 +1166,18 @@ def _page_request(summary) -> None:
             mime="text/csv",
             key="req-download",
         )
+
+
+def _constraints_caption(text: str) -> str:
+    """One-line status for a study's persisted constraint profile (P4)."""
+    pname = None
+    try:
+        cd = json.loads(text)
+        if isinstance(cd, dict):
+            pname = cd.get("name")
+    except json.JSONDecodeError:
+        pass
+    return f"Saved constraint profile: **{pname or '(unnamed)'}** — sticks until changed or cleared."
 
 
 def _sparsity_posture(spec) -> str:
@@ -1164,19 +1210,26 @@ def _generate(
         no_warm_start=no_warm,
         out=out_path,
     )
+    err: Exception | None = None
     try:
-        _cmd_optimize_study(args)
-        df = pd.read_csv(out_path, dtype={"run_id": str})
-        with open(out_path, "rb") as f:
-            csv_bytes = f.read()
-    except (ValueError, KeyError, TypeError, RuntimeError) as exc:
-        st.error(f"Could not generate candidates: {exc}")
-        return
+        with st.status("Generating batch — fitting surrogate…", expanded=True) as status:
+            try:
+                _cmd_optimize_study(args)
+                df = pd.read_csv(out_path, dtype={"run_id": str})
+                with open(out_path, "rb") as f:
+                    csv_bytes = f.read()
+            except (ValueError, KeyError, TypeError, RuntimeError) as exc:
+                err = exc
+                status.update(label=f"Could not generate candidates: {exc}", state="error")
     finally:
         try:
             os.unlink(out_path)
         except OSError:
             pass
+    if err is not None:
+        return
+    status.update(label=f"Batch ready — {len(df)} candidates", state="complete")
+    st.toast(f"Batch ready — {len(df)} candidates.")
 
     iteration = len(store.iterations(name))
     st.session_state["batch"] = {
