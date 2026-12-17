@@ -50,6 +50,57 @@ from formulab.viz import (
 )
 
 PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Iterations", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Sensitivity", "Ingest results"]
+
+# UI/UX overhaul P1 (2026-12-17): grouped edgeless-button navigation.
+# Inactive pages render as type="tertiary" buttons (edgeless); the active
+# page renders type="secondary" (outlined) — Chris's nav decision. Groups
+# teach the workflow structure: Study -> Loop -> Analysis.
+NAV_GROUPS = [
+    ("STUDY", [("Workflow", "menu_book"), ("New study", "add_circle"), ("Seed data", "grid_on")]),
+    ("LOOP", [("Data", "table_chart"), ("Request candidates", "target"), ("Iterations", "history"), ("Ingest results", "upload_file")]),
+    ("ANALYSIS", [("Overview", "dashboard"), ("Correlations", "query_stats"), ("Response profiles", "show_chart"), ("Pareto front", "star"), ("Sensitivity", "sensors")]),
+]
+NAV_HELP = {
+    "Workflow": "How FormuLab works: the setup → seed → request → ingest loop.",
+    "New study": "Define a new study: predictors, responses, roles, constraints.",
+    "Seed data": "Bootstrap the loop with initial observations.",
+    "Data": "Browse and inspect the study's observation table.",
+    "Request candidates": "Ask the surrogate for the next batch of experiment points.",
+    "Iterations": "Per-iteration model performance and run records.",
+    "Ingest results": "Record new observations and advance the loop.",
+    "Overview": "Study health at a glance.",
+    "Correlations": "Predictor–response correlation structure.",
+    "Response profiles": "Per-response behavior across the predictor space.",
+    "Pareto front": "Non-dominated candidates across optimize-role responses.",
+    "Sensitivity": "Which predictors actually move the responses.",
+}
+
+
+def _render_nav() -> str:
+    """Render the grouped sidebar nav and return the selected page.
+
+    Variant C (approved 2026-12-17): edgeless buttons grouped into
+    STUDY / LOOP / ANALYSIS sections; the active page is outlined.
+    Navigation state lives in ``session_state["nav-page"]`` (the old
+    radio widget is gone; tests drive nav via that key).
+    """
+    st.session_state.setdefault("nav-page", PAGES[0])
+    current = st.session_state["nav-page"]
+    if current not in PAGES:
+        current = st.session_state["nav-page"] = PAGES[0]
+    for group, pages in NAV_GROUPS:
+        st.sidebar.caption(group)
+        for name, icon in pages:
+            if st.sidebar.button(
+                f":material/{icon}: {name}",
+                key=f"nav-btn-{name}",
+                type="secondary" if name == current else "tertiary",
+                use_container_width=True,
+                help=NAV_HELP[name],
+            ):
+                st.session_state["nav-page"] = name
+                st.rerun()
+    return st.session_state["nav-page"]
 MODELS = ["gp", "ensemble", "ensemble+rf"]
 
 # Syntax/format help copy (pinned by tests/test_webapp.py::test_every_input_widget_has_a_help_tooltip)
@@ -118,7 +169,7 @@ def main() -> None:
         st.success(flash)
 
     st.sidebar.title("FormuLab")
-    page = st.sidebar.radio("Page", PAGES, key="nav-page")
+    page = _render_nav()
 
     studies = store.list_studies()
     selected = None

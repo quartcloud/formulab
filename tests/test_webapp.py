@@ -116,7 +116,9 @@ def no_exception(at: AppTest) -> None:
 
 
 def goto(at: AppTest, page: str) -> AppTest:
-    at.get_by_key("nav-page").set_value(page)
+    # P1 nav shell: navigation state lives in session_state["nav-page"],
+    # driven by grouped edgeless buttons (no radio widget to set_value).
+    at.session_state["nav-page"] = page
     at.run(timeout=300)
     return at
 
@@ -820,7 +822,7 @@ def test_workflow_splash_is_the_landing_page(home):
     at = boot()
     no_exception(at)
     # boot lands on Workflow, not Overview
-    assert at.get_by_key("nav-page").value == "Workflow"
+    assert at.session_state["nav-page"] == "Workflow"
     text = all_text(at)
     for step in ("New study", "Seed data", "Request candidates", "Ingest results"):
         assert step in text
@@ -1431,3 +1433,38 @@ def test_theme_config_dense_dashboard():
     assert theme["dark"]["primaryColor"] == "#2563EB"
     assert len(theme["light"]["chartCategoricalColors"]) >= 8
     assert "chartCategoricalColors" in theme["dark"]
+
+
+# --------------------------------------------------------------------------
+# nav shell — grouped edgeless-button navigation (UI/UX overhaul P1, variant C)
+# --------------------------------------------------------------------------
+
+
+def test_nav_renders_grouped_edgeless_buttons(home):
+    """Chris 2026-12-17: edgeless button nav replacing the sidebar radio,
+    grouped into STUDY / LOOP / ANALYSIS sections; active page outlined.
+
+    Contract pinned here: one button per page keyed ``nav-btn-<page>``,
+    group labels visible, and the old ``nav-page`` radio widget is gone
+    (navigation state moves to plain session_state).
+    """
+    at = boot()
+    no_exception(at)
+    for page in PAGES:
+        assert at.get_by_key(f"nav-btn-{page}") is not None, f"missing nav button for {page!r}"
+    with pytest.raises(KeyError):
+        at.get_by_key("nav-page")  # radio widget removed in P1
+    text = all_text(at)
+    for group in ("STUDY", "LOOP", "ANALYSIS"):
+        assert group in text, f"nav group label {group!r} missing"
+
+
+def test_nav_button_click_navigates(home):
+    make_study()
+    at = boot()
+    no_exception(at)
+    assert at.session_state["nav-page"] == "Workflow"
+    at.get_by_key("nav-btn-Data").click()
+    at.run(timeout=300)
+    assert at.session_state["nav-page"] == "Data"
+    no_exception(at)

@@ -27,7 +27,8 @@
 - Test harness: extend `tests/test_webapp.py` (72 tests) — pin the new nav model and page structure as phases change it; AppTest-based render checks.
 - Exit: suite green on branch; theme applied; no regressions beyond intended density.
 
-### P1 — Navigation shell (edgeless buttons) — mockup round first
+### P1 — Navigation shell (edgeless buttons) — mockup round first ✅ IMPLEMENTED (2026-12-17)
+- Chris picked **variant C** (grouped sidebar). Implemented: `NAV_GROUPS` (STUDY/LOOP/ANALYSIS) + `_render_nav()` in webapp.py — edgeless `type="tertiary"` buttons, active page `type="secondary"` (outlined), Material Symbols icons, per-page help tooltips, nav state in `session_state["nav-page"]`; radio widget removed. Live-verified (landing + click-navigation). Tests: `goto()` drives nav via session_state; `nav-btn-<page>` keys + group labels pinned.
 - Sketch 2–3 nav variants (Correlations-v2 precedent: mockups are the source of record):
   (a) sidebar stack of borderless buttons, active = outlined; (b) top horizontal nav (st.navigation position="top" / pills); (c) hybrid. Chris picks.
 - Implement chosen pattern; active page highlighted with button outline; Material Symbols icon + help per page (multipage-apps.md).
@@ -48,6 +49,7 @@
 - Exit: Chris approves; suite green.
 
 ### P4 — Request flow + constraint profile (revised concept 3)
+- **Found (P1 live check):** the Request page already has a "Constraint profile JSON (optional)" **textarea** — the persistent file upload builds around/alongside it (upload → same validation path as the textarea; persisted copy makes the textarea state stick).
 - Keep ALL current controls/granularity (n, seed, exploratory, model, target, …).
 - **Constraint profile JSON upload** (`st.file_uploader`): sticks until changed — persist to study dir (`studies/<name>/constraints.json`), applied to every subsequent request; re-upload replaces; explicit clear/reset affordance.
 - Concept-3 mechanics where they preserve granularity: form batching (one submit → one rerun), `st.status` fit narration, `st.toast` confirmation.
