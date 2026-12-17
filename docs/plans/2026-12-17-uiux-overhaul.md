@@ -43,11 +43,12 @@
 - Decision item (Chris): fold Workflow explainer page into Overview, or keep? → **DECIDED 2026-12-17: keep Workflow separate.** Theme: **dense-dashboard confirmed by Chris** (blue primary #1D4ED8, Inter font, compact padding, dual-mode).
 - Exit: tabs render with coloration intact; strip visible app-wide; suite green; Chris approves live.
 
-### P3 — Overview rebuild (revised concept 1)
+### P3 — Overview rebuild (revised concept 1) — ✅ IMPLEMENTED (2026-12-17)
 - Study setup summary cards: predictor/response counts, roles, constraint posture, sparsity budget, seed-data status.
 - Hero insight cards: top |ρ| correlation pairs, top ΔR² interaction pairs (+ coherence), data insights (missingness/outliers) — at a glance, NOT a repeat of Analyze tables.
 - Reuse viz.py functions (`predictor_response_table`, `interaction_pairs`, `interaction_coherence`) — no new math.
 - Exit: Chris approves; suite green.
+- **Shipped:** RED `0a35ef7` (4 P3-scoped failures) → GREEN `fdc1eda` (559 passed). Setup cards = 4 `st.metric` (Predictors / Responses / Sparsity / Constraints, role+formula breakdowns in help tooltips); hero cards = 3 columns (Top correlations from `correlation_matrix`, Top interactions ΔR² + coherence from `interaction_pairs`/`interaction_coherence`, Data insights = missingness + Tukey outlier counts via `_tukey_whisker_ends`); empty-study placeholder caption; seed-data status covered by loop strip + status row. Suite 559 passed; live pixel-QA verified.
 
 ### P4 — Request flow + constraint profile (revised concept 3)
 - **Found (P1 live check):** the Request page already has a "Constraint profile JSON (optional)" **textarea** — the persistent file upload builds around/alongside it (upload → same validation path as the textarea; persisted copy makes the textarea state stick).
