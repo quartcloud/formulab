@@ -35,7 +35,8 @@
 - Keep nav state in session_state (`nav-page` key already exists).
 - Exit: Chris approves live nav; nav tests updated; suite green.
 
-### P2 — Analyze consolidation + loop strip (concepts 6 + 2)
+### P2 — Analyze consolidation + loop strip (concepts 6 + 2) ✅ IMPLEMENTED (2026-12-17)
+- **Shipped:** commits `00b3663` (nav tweaks: left-justified button text via injected CSS, study selector + Archive|Delete hoisted to pane top), `7630f74` (RED), `45e9d14` (GREEN, pushed to org). Nav 12 → 9 items. Four analysis pages → one **Analyze** page with `st.tabs` (content verbatim; tab order Correlations | Response profiles | Pareto front | Sensitivity). Loop strip: `_loop_strip_states()` derives Setup/Seed data/Request candidates/Ingest results/Analyze states from study state (n_runs, n_iterations, n_ingests, convergence stability) + `_render_loop_strip()` badge markdown (`:green-badge[✓]` done, `:blue-badge[i]` current, `:gray-badge[i]` upcoming), rendered above page content app-wide. New `store.StudySummary.n_ingests` + `_bump_ingest_counter()`. Suite: 555 passed. Pixel-QA verified (tabs, strip colors, left-justified nav).
 - Correlations + Response profiles + Pareto front + Sensitivity → one **Analyze** page with `st.tabs` (peer views; layouts.md).
 - **Preserve all Styler coloration**: correlation cells (cluster palette, significance stars), convergence/status coloration — pixel-verified QA (canvas-grid constraint: body-cell background-color only).
 - Loop progress strip (concept 2): Setup → Seed → Request → Ingest → Analyze stepper drawn above page content on every page, driven by study state (n_runs, iterations, stability flag).
