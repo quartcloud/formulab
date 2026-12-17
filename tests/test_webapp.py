@@ -22,6 +22,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from formulab import store
+from formulab import webapp
 from formulab.dataset import Run
 from formulab.spec import spec_from_dict
 
@@ -46,7 +47,7 @@ RUNS_CSV = (
     "r6,6.0,3.5,6.0\n"
 )
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Iterations", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Sensitivity", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Iterations", "Analyze", "Request candidates", "Ingest results"]
 
 SPARSE_SPEC = {
     "name": "sparse_demo",
@@ -78,10 +79,10 @@ HELPED_WIDGETS = {
         "req-no-warm-start", "req-sparsity-override", "req-sparsity-budget",
         "req-sparsity-explore",
     ],
-    "Correlations": ["corr-cluster", "corr-interaction-response"],
-    "Response profiles": ["resp-profile-candidate", "resp-profile-show-inputs",
-                          "resp-profile-gen-filter", "resp-profile-kind-filter"],
-    "Sensitivity": ["sens-response", "sens-x", "sens-y"],
+    "Analyze": ["corr-cluster", "corr-interaction-response",
+                "resp-profile-candidate", "resp-profile-show-inputs",
+                "resp-profile-gen-filter", "resp-profile-kind-filter",
+                "sens-response", "sens-x", "sens-y"],
     "Ingest results": ["ingest-file", "ingest-csv"],
 }
 
@@ -332,16 +333,16 @@ def test_correlations_page_renders_from_runs(home):
     seed_runs()
     at = boot()
     select_study(at, "demo")
-    goto(at, "Correlations")
+    goto(at, "Analyze")
     no_exception(at)
     text = all_text(at).lower()
-    assert "correlations" in text
+    assert "Correlations" in [t.label for t in at.tabs]  # P2: tab label is the title
     assert "pearson" in text  # legend caption explains the encoding
 
 
 def test_correlations_page_shows_onboarding_when_no_studies(home):
     at = boot()
-    goto(at, "Correlations")
+    goto(at, "Analyze")
     no_exception(at)
     assert "no studies yet" in all_text(at).lower()
 
@@ -354,7 +355,7 @@ def test_correlations_page_is_readonly_for_archived_study(home):
     at.get_by_key("show-archived-studies").check()
     at.run(timeout=300)
     select_study(at, "demo")
-    goto(at, "Correlations")
+    goto(at, "Analyze")
     no_exception(at)
     assert "archived" in all_text(at).lower()
 
@@ -389,13 +390,26 @@ def _boot_corr_web(home) -> AppTest:
     )
     at = boot()
     select_study(at, "corr_web")
-    goto(at, "Correlations")
+    goto(at, "Analyze")
     no_exception(at)
     return at
 
 
 def _dfs(at: AppTest) -> list[pd.DataFrame]:
     return [e.value for e in at.dataframe if isinstance(e.value, pd.DataFrame)]
+
+
+def _profile_summary(at: AppTest) -> pd.DataFrame:
+    """Content-based lookup for the Response profiles summary table.
+
+    After the P2 tab consolidation every tab's dataframes are in the AppTest
+    tree at once, so index access (at.dataframe[0]) is ambiguous.
+    """
+    matches = [e.value for e in at.dataframe
+               if isinstance(e.value, pd.DataFrame)
+               and {"generation", "run_id"} <= set(e.value.columns)]
+    assert len(matches) == 1, f"expected exactly 1 profile summary table, got {len(matches)}"
+    return matches[0]
 
 
 def test_correlations_v2_covariance_table_has_significance_cells(home):
@@ -558,7 +572,7 @@ def test_correlations_v2_single_predictor_study_degrades_gracefully(home):
     )
     at = boot()
     select_study(at, "solo")
-    goto(at, "Correlations")
+    goto(at, "Analyze")
     no_exception(at)
     # no pairs exist -> no leaderboard table, but the page still renders
     assert not any("pair" in t.columns for t in _dfs(at))
@@ -591,14 +605,13 @@ def test_response_profiles_page_renders_latest_batch(home):
     ))
     at = boot()
     select_study(at, "demo")
-    goto(at, "Response profiles")
+    goto(at, "Analyze")
     no_exception(at)
-    assert "response profiles" in all_text(at).lower()
+    assert "Response profiles" in [t.label for t in at.tabs]  # P2: tab label is the title
     assert "resp-profile-candidate" in widget_help(at)
     # summary table + faceted chart replace the old tables+strip (Chris, 2026-12-11);
     # input (predictor) columns shown by default since 2026-12-15 (Chris)
-    assert len(at.dataframe) == 1
-    summary_df = at.dataframe[0].value
+    summary_df = _profile_summary(at)
     assert list(summary_df.columns) == ["generation", "run_id", "kind", "score", "x1", "x2", "y ↑"]
     assert summary_df["generation"].tolist() == [1, 1]
     assert summary_df["run_id"].tolist() == ["c1", "c2"]
@@ -614,21 +627,20 @@ def test_response_profiles_selecting_candidate_reruns_cleanly(home):
     ))
     at = boot()
     select_study(at, "demo")
-    goto(at, "Response profiles")
+    goto(at, "Analyze")
     no_exception(at)
     at.get_by_key("resp-profile-candidate").set_value("c2")
     at.run(timeout=300)
     no_exception(at)
     # the faceted chart is not an AppTest-visible element (probed); the summary
     # table stays intact across candidate switches
-    assert len(at.dataframe) == 1
-    summary_df = at.dataframe[0].value
+    summary_df = _profile_summary(at)
     assert summary_df["y ↑"].tolist() == [50.0, 30.0]
 
 
 def test_response_profiles_page_onboarding_when_no_studies(home):
     at = boot()
-    goto(at, "Response profiles")
+    goto(at, "Analyze")
     no_exception(at)
     assert "no studies yet" in all_text(at).lower()
 
@@ -637,7 +649,7 @@ def test_response_profiles_page_empty_without_iterations(home):
     make_study()
     at = boot()
     select_study(at, "demo")
-    goto(at, "Response profiles")
+    goto(at, "Analyze")
     no_exception(at)
     assert "no candidates yet" in all_text(at).lower()
 
@@ -656,17 +668,17 @@ def test_response_profiles_generation_filter_narrows_table(home):
     ))
     at = boot()
     select_study(at, "demo")
-    goto(at, "Response profiles")
+    goto(at, "Analyze")
     no_exception(at)
     # default: every generation visible, oldest first
-    summary_df = at.dataframe[0].value
+    summary_df = _profile_summary(at)
     assert summary_df["generation"].tolist() == [1, 1, 2]
     assert summary_df["run_id"].tolist() == ["c1", "c2", "c3"]
     # narrow to generation 2 only
     at.get_by_key("resp-profile-gen-filter").set_value([2])
     at.run(timeout=300)
     no_exception(at)
-    summary_df = at.dataframe[0].value
+    summary_df = _profile_summary(at)
     assert summary_df["generation"].tolist() == [2]
     assert summary_df["run_id"].tolist() == ["c3"]
 
@@ -680,12 +692,12 @@ def test_response_profiles_kind_filter_narrows_table(home):
     ))
     at = boot()
     select_study(at, "demo")
-    goto(at, "Response profiles")
+    goto(at, "Analyze")
     no_exception(at)
     at.get_by_key("resp-profile-kind-filter").set_value(["optimal"])
     at.run(timeout=300)
     no_exception(at)
-    summary_df = at.dataframe[0].value
+    summary_df = _profile_summary(at)
     assert summary_df["run_id"].tolist() == ["c1"]
     assert summary_df["kind"].tolist() == ["optimal"]
 
@@ -698,7 +710,7 @@ def test_response_profiles_filters_empty_result_shows_caption(home):
     ))
     at = boot()
     select_study(at, "demo")
-    goto(at, "Response profiles")
+    goto(at, "Analyze")
     no_exception(at)
     at.get_by_key("resp-profile-gen-filter").set_value([])
     at.run(timeout=300)
@@ -715,7 +727,7 @@ def test_response_profiles_page_is_readonly_for_archived_study(home):
     at.get_by_key("show-archived-studies").check()
     at.run(timeout=300)
     select_study(at, "demo")
-    goto(at, "Response profiles")
+    goto(at, "Analyze")
     no_exception(at)
     assert "archived" in all_text(at).lower()
 
@@ -746,14 +758,14 @@ def test_pareto_front_page_renders_for_two_objectives(home):
     )
     at = boot()
     select_study(at, "paredemo")
-    goto(at, "Pareto front")
+    goto(at, "Analyze")
     no_exception(at)
-    assert "pareto" in all_text(at).lower()
+    assert "Pareto front" in [t.label for t in at.tabs]  # P2: tab label is the title
 
 
 def test_pareto_front_page_onboarding_when_no_studies(home):
     at = boot()
-    goto(at, "Pareto front")
+    goto(at, "Analyze")
     no_exception(at)
     assert "no studies yet" in all_text(at).lower()
 
@@ -763,7 +775,7 @@ def test_pareto_front_page_needs_two_objectives(home):
     seed_runs()
     at = boot()
     select_study(at, "demo")
-    goto(at, "Pareto front")
+    goto(at, "Analyze")
     no_exception(at)
     assert "needs 2+" in all_text(at).lower()
 
@@ -772,7 +784,7 @@ def test_pareto_front_page_empty_without_data(home):
     store.create_study("paredemo", spec_from_dict(PARETO_SPEC))
     at = boot()
     select_study(at, "paredemo")
-    goto(at, "Pareto front")
+    goto(at, "Analyze")
     no_exception(at)
     assert "no data yet" in all_text(at).lower()
 
@@ -784,7 +796,7 @@ def test_pareto_front_page_is_readonly_for_archived_study(home):
     at.get_by_key("show-archived-studies").check()
     at.run(timeout=300)
     select_study(at, "paredemo")
-    goto(at, "Pareto front")
+    goto(at, "Analyze")
     no_exception(at)
     assert "archived" in all_text(at).lower()
 
@@ -911,7 +923,7 @@ def test_seed_page_shows_onboarding_when_no_studies(home):
 
 def test_every_input_widget_has_a_help_tooltip(home):
     make_study()
-    # The Response profiles page only renders its candidate selectbox once a
+    # The Response profiles tab only renders its candidate selectbox once a
     # batch exists; seed one so the contract covers it (the empty state is
     # pinned by test_response_profiles_page_empty_without_iterations).
     store.append_iteration("demo", _batch_record(
@@ -1154,7 +1166,7 @@ def _sens_runs():
 
 def test_sensitivity_page_onboarding_when_no_studies(home):
     at = boot()
-    goto(at, "Sensitivity")
+    goto(at, "Analyze")
     no_exception(at)
     assert "no studies yet" in all_text(at).lower()
 
@@ -1163,7 +1175,7 @@ def test_sensitivity_page_empty_without_runs(home):
     store.create_study("sensdemo", spec_from_dict(SENS_SPEC))
     at = boot()
     select_study(at, "sensdemo")
-    goto(at, "Sensitivity")
+    goto(at, "Analyze")
     no_exception(at)
     assert "no runs yet" in all_text(at).lower()
 
@@ -1175,7 +1187,7 @@ def test_sensitivity_page_is_readonly_for_archived_study(home):
     at.get_by_key("show-archived-studies").check()
     at.run(timeout=300)
     select_study(at, "sensdemo")
-    goto(at, "Sensitivity")
+    goto(at, "Analyze")
     no_exception(at)
     assert "archived" in all_text(at).lower()
 
@@ -1186,7 +1198,7 @@ def test_sensitivity_page_selector_lists_every_response(home):
     store.append_runs("sensdemo", _sens_runs())
     at = boot()
     select_study(at, "sensdemo")
-    goto(at, "Sensitivity")
+    goto(at, "Analyze")
     no_exception(at)
     options = list(at.get_by_key("sens-response").proto.options)
     assert set(options) >= {"y", "loss"}
@@ -1197,7 +1209,7 @@ def test_sensitivity_page_monitor_response_selectable(home):
     store.append_runs("sensdemo", _sens_runs())
     at = boot()
     select_study(at, "sensdemo")
-    goto(at, "Sensitivity")
+    goto(at, "Analyze")
     at.get_by_key("sens-response").set_value("loss")
     at.run(timeout=300)
     no_exception(at)
@@ -1213,7 +1225,7 @@ def test_sensitivity_page_interaction_needs_two_continuous(home):
     ])
     at = boot()
     select_study(at, "sensone")
-    goto(at, "Sensitivity")
+    goto(at, "Analyze")
     no_exception(at)
     assert "needs 2+ continuous" in all_text(at).lower()
     assert "sens-x" not in widget_help(at)
@@ -1318,9 +1330,9 @@ def test_response_profiles_table_shows_input_columns_by_default(home):
     ))
     at = boot()
     select_study(at, "demo")
-    goto(at, "Response profiles")
+    goto(at, "Analyze")
     no_exception(at)
-    summary_df = at.dataframe[0].value
+    summary_df = _profile_summary(at)
     assert list(summary_df.columns) == ["generation", "run_id", "kind", "score", "x1", "x2", "y ↑"]
     assert summary_df["x1"].tolist() == [1.0, 2.0]
     assert summary_df["x2"].tolist() == [0.0, 0.5]
@@ -1333,11 +1345,11 @@ def test_response_profiles_input_columns_toggle_hides_them(home):
         ("c1", "optimal", 0.9, {"y": (50.0, 2.0)})))
     at = boot()
     select_study(at, "demo")
-    goto(at, "Response profiles")
+    goto(at, "Analyze")
     at.get_by_key("resp-profile-show-inputs").uncheck()
     at.run(timeout=300)
     no_exception(at)
-    summary_df = at.dataframe[0].value
+    summary_df = _profile_summary(at)
     assert list(summary_df.columns) == ["generation", "run_id", "kind", "score", "y ↑"]
 
 
@@ -1468,3 +1480,82 @@ def test_nav_button_click_navigates(home):
     at.run(timeout=300)
     assert at.session_state["nav-page"] == "Data"
     no_exception(at)
+
+
+# --------------------------------------------------------------------------- #
+# P2 (2026-12-17): Analyze tab consolidation + loop progress strip
+# --------------------------------------------------------------------------- #
+
+def _summary(**kw) -> store.StudySummary:
+    defaults = dict(name="demo", archived=False, n_runs=0, n_failed=0,
+                    n_pending=0, n_iterations=0, n_ingests=0)
+    defaults.update(kw)
+    return store.StudySummary(**defaults)
+
+
+def test_analyze_page_renders_four_tabs(home):
+    """P2 (concept 6): the four analysis pages become tabs of one page."""
+    make_study()
+    seed_runs()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Analyze")
+    no_exception(at)
+    assert [t.label for t in at.tabs] == [
+        "Correlations", "Response profiles", "Pareto front", "Sensitivity",
+    ]
+
+
+def test_loop_strip_states_new_study():
+    assert webapp._loop_strip_states(_summary()) == [
+        ("Setup", "done"),
+        ("Seed data", "current"),
+        ("Request candidates", "upcoming"),
+        ("Ingest results", "upcoming"),
+        ("Analyze", "upcoming"),
+    ]
+
+
+def test_loop_strip_states_after_seed():
+    states = webapp._loop_strip_states(_summary(n_runs=3))
+    assert states[0] == ("Setup", "done")
+    assert states[1] == ("Seed data", "done")
+    assert states[2] == ("Request candidates", "current")
+    assert all(s == "upcoming" for _, s in states[3:])
+
+
+def test_loop_strip_states_after_request():
+    states = webapp._loop_strip_states(_summary(n_runs=3, n_iterations=1))
+    assert states[2] == ("Request candidates", "done")
+    assert states[3] == ("Ingest results", "current")
+    assert states[4] == ("Analyze", "upcoming")
+
+
+def test_loop_strip_states_after_ingest():
+    states = webapp._loop_strip_states(
+        _summary(n_runs=3, n_iterations=1, n_ingests=1))
+    assert states[3] == ("Ingest results", "done")
+    assert states[4] == ("Analyze", "current")
+    assert not any(s == "upcoming" for _, s in states)
+
+
+def test_loop_strip_states_converged_marks_all_done():
+    # identical iterations -> stable convergence streak (patience=3 default)
+    iters = [_batch_record() for _ in range(4)]
+    states = webapp._loop_strip_states(
+        _summary(n_runs=3, n_iterations=4, n_ingests=1), iters)
+    assert all(s == "done" for _, s in states)
+
+
+def test_loop_strip_renders_only_with_a_study(home):
+    at = boot()
+    assert ":green-badge[" not in all_text(at)  # no study -> no strip
+    make_study()
+    seed_runs()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Data")
+    text = all_text(at)
+    assert ":green-badge[✓]" in text   # Setup done
+    assert ":blue-badge[2]" in text    # Seed data current
+    assert ":gray-badge[3]" in text    # Request candidates upcoming

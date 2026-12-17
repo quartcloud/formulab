@@ -245,6 +245,17 @@ def test_ingest_csv_missing_file_raises(tmp_path):
         store.ingest_csv("s1", tmp_path / "nope.csv")
 
 
+def test_ingest_csv_bumps_ingest_counter(tmp_path):
+    """P2 loop strip: StudySummary.n_ingests counts successful ingest_csv calls."""
+    store.create_study("s1", _spec())
+    assert store.list_studies()[0].n_ingests == 0
+    csv = tmp_path / "results.csv"
+    csv.write_text("run_id,x,y\nr1,0.6,2.0\nr2,0.7,3.0\n")
+    store.ingest_csv("s1", csv)
+    store.ingest_csv("s1", csv)
+    assert store.list_studies()[0].n_ingests == 2
+
+
 def test_ingest_summary_counts_superseded(tmp_path):
     store.create_study("s1", _spec())
     store.append_runs("s1", [Run("r1", {"x": 0.5}, {"y": 1.0})])
