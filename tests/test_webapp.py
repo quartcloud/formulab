@@ -21,8 +21,7 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from formulab import store
-from formulab import webapp
+from formulab import store, webapp
 from formulab.dataset import Run
 from formulab.spec import spec_from_dict
 
@@ -1368,9 +1367,9 @@ def test_predicted_summary_survives_leaving_the_app(home):
     # leave: a brand-new AppTest has empty session state
     at2 = boot()
     select_study(at2, "demo")
-    goto(at2, "Response profiles")
+    goto(at2, "Analyze")
     no_exception(at2)
-    summary_df = at2.dataframe[0].value
+    summary_df = _profile_summary(at2)
     assert len(summary_df) == 3  # default req-n = 3
     assert "x1" in summary_df.columns
 
@@ -1487,8 +1486,8 @@ def test_nav_button_click_navigates(home):
 # --------------------------------------------------------------------------- #
 
 def _summary(**kw) -> store.StudySummary:
-    defaults = dict(name="demo", archived=False, n_runs=0, n_failed=0,
-                    n_pending=0, n_iterations=0, n_ingests=0)
+    defaults = {"name": "demo", "archived": False, "n_runs": 0, "n_failed": 0,
+                "n_pending": 0, "n_iterations": 0, "n_ingests": 0}
     defaults.update(kw)
     return store.StudySummary(**defaults)
 
@@ -1556,6 +1555,6 @@ def test_loop_strip_renders_only_with_a_study(home):
     select_study(at, "demo")
     goto(at, "Data")
     text = all_text(at)
-    assert ":green-badge[✓]" in text   # Setup done
-    assert ":blue-badge[2]" in text    # Seed data current
-    assert ":gray-badge[3]" in text    # Request candidates upcoming
+    assert ":green-badge[✓]" in text   # Setup + Seed data done (seed_runs seeds runs)
+    assert ":blue-badge[3]" in text    # Request candidates current
+    assert ":gray-badge[4]" in text    # Ingest results upcoming

@@ -151,6 +151,7 @@ class StudySummary:
     n_failed: int  # effective runs without response data, status=failed
     n_pending: int  # effective runs without response data, status=pending
     n_iterations: int
+    n_ingests: int = 0  # successful ingest_csv calls (P2 loop strip)
 
 
 def list_studies() -> list[StudySummary]:
@@ -178,6 +179,7 @@ def list_studies() -> list[StudySummary]:
                     1 for r in eff if not r.has_response_data() and r.status == "pending"
                 ),
                 n_iterations=len(iterations(name)),
+                n_ingests=int(st.get("ingests", 0)),
             )
         )
     return out
@@ -250,6 +252,13 @@ class IngestSummary:
     n_failed: int  # appended runs without response data
 
 
+def _bump_ingest_counter(name: str) -> None:
+    """P2 loop strip: count successful ingest_csv calls in status.json."""
+    st = _read_status(name)  # raises ValueError if missing
+    st["ingests"] = int(st.get("ingests", 0)) + 1
+    (study_dir(name) / "status.json").write_text(json.dumps(st) + "\n")
+
+
 def ingest_csv(name: str, path) -> IngestSummary:
     """Match a results CSV against the study by run id (FR-10).
 
@@ -304,6 +313,7 @@ def ingest_csv(name: str, path) -> IngestSummary:
     with open(study_dir(name) / "runs.jsonl", "a") as f:
         for run in runs:
             f.write(_run_line(run, f"ingest:{p.name}") + "\n")
+    _bump_ingest_counter(name)
     return IngestSummary(
         n_appended=len(runs),
         n_superseded=sum(1 for run in runs if run.run_id in before),

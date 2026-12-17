@@ -49,7 +49,7 @@ from formulab.viz import (
     training_by_response,
 )
 
-PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Iterations", "Correlations", "Request candidates", "Response profiles", "Pareto front", "Sensitivity", "Ingest results"]
+PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Iterations", "Analyze", "Request candidates", "Ingest results"]
 
 # UI/UX overhaul P1 (2026-12-17): grouped edgeless-button navigation.
 # Inactive pages render as type="tertiary" buttons (edgeless); the active
@@ -58,7 +58,7 @@ PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Iterations",
 NAV_GROUPS = [
     ("STUDY", [("Workflow", "menu_book"), ("New study", "add_circle"), ("Seed data", "grid_on")]),
     ("LOOP", [("Data", "table_chart"), ("Request candidates", "target"), ("Iterations", "history"), ("Ingest results", "upload_file")]),
-    ("ANALYSIS", [("Overview", "dashboard"), ("Correlations", "query_stats"), ("Response profiles", "show_chart"), ("Pareto front", "star"), ("Sensitivity", "sensors")]),
+    ("ANALYSIS", [("Overview", "dashboard"), ("Analyze", "query_stats")]),
 ]
 NAV_HELP = {
     "Workflow": "How FormuLab works: the setup → seed → request → ingest loop.",
@@ -69,10 +69,7 @@ NAV_HELP = {
     "Iterations": "Per-iteration model performance and run records.",
     "Ingest results": "Record new observations and advance the loop.",
     "Overview": "Study health at a glance.",
-    "Correlations": "Predictor–response correlation structure.",
-    "Response profiles": "Per-response behavior across the predictor space.",
-    "Pareto front": "Non-dominated candidates across optimize-role responses.",
-    "Sensitivity": "Which predictors actually move the responses.",
+    "Analyze": "Correlation structure, response profiles, Pareto front, sensitivity — tabbed.",
 }
 
 
@@ -101,6 +98,70 @@ def _render_nav() -> str:
                 st.session_state["nav-page"] = name
                 st.rerun()
     return st.session_state["nav-page"]
+
+
+def _loop_strip_states(summary, iterations=None) -> list[tuple[str, str]]:
+    """Loop progress derived from study state (P2, concept 2).
+
+    Setup: done as soon as a study exists. Seed data: done once runs exist.
+    Request candidates: done once an iteration record exists. Ingest results:
+    done once an ingest has been recorded. Analyze: done once the surrogate
+    has converged (stable streak). Before convergence exactly one step is
+    "current"; once converged every step is done.
+    """
+    converged = bool(convergence_report(iterations or []).stable)
+    flags = {
+        "Setup": True,
+        "Seed data": summary.n_runs > 0,
+        "Request candidates": summary.n_iterations > 0,
+        "Ingest results": summary.n_ingests > 0,
+        "Analyze": converged,
+    }
+    states: list[tuple[str, str]] = []
+    current_assigned = False
+    for step in ("Setup", "Seed data", "Request candidates", "Ingest results", "Analyze"):
+        if flags[step]:
+            states.append((step, "done"))
+        elif not current_assigned and not converged:
+            states.append((step, "current"))
+            current_assigned = True
+        else:
+            states.append((step, "upcoming"))
+    return states
+
+
+def _render_loop_strip(states: list[tuple[str, str]]) -> None:
+    """Render the loop progress strip; badge directives render as colored pills."""
+    parts = []
+    for i, (label, state) in enumerate(states, 1):
+        if state == "done":
+            badge = ":green-badge[✓]"
+        elif state == "current":
+            badge = f":blue-badge[{i}]"
+        else:
+            badge = f":gray-badge[{i}]"
+        parts.append(f"**{label}** {badge}")
+    st.markdown(" → ".join(parts))
+
+
+def _page_analyze(summary) -> None:
+    """P2 (concept 6): the four analysis pages are tabs of one page.
+
+    Tab content is unchanged — this is purely a navigation consolidation.
+    """
+    t_corr, t_profiles, t_pareto, t_sens = st.tabs(
+        ["Correlations", "Response profiles", "Pareto front", "Sensitivity"]
+    )
+    with t_corr:
+        _page_correlations(summary)
+    with t_profiles:
+        _page_response_profiles(summary)
+    with t_pareto:
+        _page_pareto(summary)
+    with t_sens:
+        _page_sensitivity(summary)
+
+
 MODELS = ["gp", "ensemble", "ensemble+rf"]
 
 # Syntax/format help copy (pinned by tests/test_webapp.py::test_every_input_widget_has_a_help_tooltip)
@@ -173,6 +234,11 @@ def main() -> None:
     selected = _render_study_controls()
     page = _render_nav()
 
+    # P2 (concept 2): the loop progress strip sits above every page's content
+    # whenever a study is selected; its states derive from the study's store data.
+    if selected is not None:
+        _render_loop_strip(_loop_strip_states(selected, store.iterations(selected.name)))
+
     if page == "Workflow":
         _page_workflow()
     elif page == "New study":
@@ -185,16 +251,10 @@ def main() -> None:
         _page_data(selected)
     elif page == "Iterations":
         _page_iterations(selected)
-    elif page == "Correlations":
-        _page_correlations(selected)
+    elif page == "Analyze":
+        _page_analyze(selected)
     elif page == "Request candidates":
         _page_request(selected)
-    elif page == "Response profiles":
-        _page_response_profiles(selected)
-    elif page == "Pareto front":
-        _page_pareto(selected)
-    elif page == "Sensitivity":
-        _page_sensitivity(selected)
     elif page == "Ingest results":
         _page_ingest(selected)
 
@@ -514,7 +574,6 @@ def _leaderboard_styler(lb: pd.DataFrame, n_responses: int):
 
 
 def _page_correlations(summary) -> None:
-    st.header("Correlations")
     if summary is None:
         _no_studies()
         return
@@ -613,7 +672,6 @@ def _page_correlations(summary) -> None:
 
 
 def _page_response_profiles(summary) -> None:
-    st.header("Response profiles")
     if summary is None:
         _no_studies()
         return
@@ -664,7 +722,6 @@ def _page_response_profiles(summary) -> None:
 
 
 def _page_pareto(summary) -> None:
-    st.header("Pareto front")
     if summary is None:
         _no_studies()
         return
@@ -715,7 +772,6 @@ def _page_pareto(summary) -> None:
 
 
 def _page_sensitivity(summary) -> None:
-    st.header("Sensitivity")
     if summary is None:
         _no_studies()
         return
