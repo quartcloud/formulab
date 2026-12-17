@@ -1604,7 +1604,8 @@ def test_model_performance_tab_ard_uses_latest_nonempty_theta(home):
     ard = _mp_ard_dfs(at)
     assert len(ard) == 1
     a = ard[0]
-    assert (a["Relevance"] == pytest.approx(0.5)).all()  # uniform ls -> even shares
+    # uniform ls -> even shares (0.5 each for the 2 demo predictors)
+    assert all(v == pytest.approx(0.5) for v in a["Relevance"])
 
 
 def test_loop_strip_states_new_study():

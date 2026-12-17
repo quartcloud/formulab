@@ -947,6 +947,105 @@ def coherence_cell_css(value: float, n_responses: int) -> str:
     return _COHERENCE_BAND_CSS.get(coherence_band(value, n_responses), "")
 
 
+# --------------------------------------------------------------------------- #
+# Model performance panel (2026-12-17): latest CV R² + ARD length-scale
+# relevance. Shaping is headless here; webapp.py renders + colors only.
+# --------------------------------------------------------------------------- #
+
+#: CV R² band thresholds — the correlation-table convention (Chris, 2026-12-17):
+#: green >= 0.8, yellow 0.5-0.8, red < 0.5.
+_BAND_RGB = {
+    "green": (44, 160, 44),
+    "yellow": (255, 200, 0),
+    "red": (200, 36, 35),
+}
+
+#: GP length-scale bounds mirrored from model._make_kernel's (1e-2, 1e2).
+_LS_LOWER = 1e-2
+_LS_UPPER = 1e2
+
+
+def band_cell_css(band: str) -> str:
+    """pandas Styler background for a CV R² band label (corr_cell_css convention)."""
+    rgb = _BAND_RGB.get(band)
+    if rgb is None:
+        return ""
+    return f"background-color: rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.400)"
+
+
+def _cv_r2_band(value: float) -> str:
+    """Threshold band for a CV R² value: green >= 0.8, yellow >= 0.5, else red."""
+    if value >= 0.8:
+        return "green"
+    if value >= 0.5:
+        return "yellow"
+    return "red"
+
+
+def model_performance_frame(iters: list[dict]) -> pd.DataFrame:
+    """Latest CV R² per response across the iteration audit trail.
+
+    One row per response carrying at least one recorded CV R²: the value from
+    the most recent record that has it, the change vs the previous record that
+    had it (NaN when there is only one observation), and the threshold band.
+    Ordered by latest value descending. Empty (but columned) frame when no
+    record carries cv_r2.
+    """
+    cols = ["Response", "Latest CV R²", "Δ vs previous", "Band"]
+    history: dict[str, list[float]] = {}
+    for rec in iters:  # chronological
+        for name, value in (rec.get("cv_r2") or {}).items():
+            history.setdefault(name, []).append(float(value))
+    if not history:
+        return pd.DataFrame(columns=cols)
+    rows = []
+    for name, values in history.items():
+        latest = values[-1]
+        delta = values[-1] - values[-2] if len(values) > 1 else float("nan")
+        rows.append({"Response": name, "Latest CV R²": latest,
+                     "Δ vs previous": delta, "Band": _cv_r2_band(latest)})
+    frame = pd.DataFrame(rows, columns=cols)
+    return frame.sort_values("Latest CV R²", ascending=False).reset_index(drop=True)
+
+
+def ard_relevance_frame(theta_map: dict[str, list[float]],
+                        predictor_names: list[str]) -> pd.DataFrame:
+    """ARD length-scale relevance per response from recorded GP thetas.
+
+    Theta layout (composite kernel ConstantKernel * base + WhiteKernel):
+    [log(constant), log(ls_1..d), log(noise)] — d+2 entries. Length scales
+    are exponentiated back to linear space; Relevance is the share of inverse
+    length scales within a response (sums to 1 per response — a short length
+    scale means that dimension matters more); At bound flags scales pinned at
+    the (1e-2, 1e2) kernel bounds. Raises ValueError on a layout mismatch.
+    """
+    cols = ["Response", "Predictor", "Length scale", "Relevance", "At bound"]
+    if not theta_map:
+        return pd.DataFrame(columns=cols)
+    d = len(predictor_names)
+    rows = []
+    for response, theta in theta_map.items():
+        if len(theta) != d + 2:
+            raise ValueError(
+                f"theta layout mismatch for {response!r}: expected {d + 2} "
+                f"entries (constant + {d} length scales + noise), got {len(theta)}"
+            )
+        lengths = [math.exp(t) for t in theta[1:1 + d]]
+        inverses = [1.0 / ls for ls in lengths]
+        total = sum(inverses)
+        for name, ls, inv in zip(predictor_names, lengths, inverses):
+            if ls <= _LS_LOWER * (1 + 1e-6):
+                at_bound = "lower"
+            elif ls >= _LS_UPPER * (1 - 1e-6):
+                at_bound = "upper"
+            else:
+                at_bound = ""
+            rows.append({"Response": response, "Predictor": name,
+                         "Length scale": ls, "Relevance": inv / total,
+                         "At bound": at_bound})
+    return pd.DataFrame(rows, columns=cols)
+
+
 def eta_significance_p(groups, values) -> float:
     """One-way ANOVA F-test p-value for separation across ``groups``.
 

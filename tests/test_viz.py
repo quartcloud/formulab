@@ -37,6 +37,7 @@ from formulab.viz import (
     interaction_coherence,
     interaction_figure,
     interaction_pairs,
+    model_performance_frame,
     pareto_connects_front,
     pareto_figure,
     pareto_front_indices,
@@ -1609,7 +1610,7 @@ def test_ard_relevance_frame_shares_bounds_and_layout():
     assert y1["Relevance"].sum() == pytest.approx(1.0)
     y2 = frame[frame["Response"] == "y2"]
     assert y2["Relevance"].sum() == pytest.approx(1.0)
-    assert (y2["Relevance"] == pytest.approx(1 / 3)).all()
+    assert all(v == pytest.approx(1 / 3) for v in y2["Relevance"])
 
 
 def test_ard_relevance_frame_rejects_theta_layout_mismatch():

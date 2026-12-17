@@ -31,6 +31,8 @@ from formulab.viz import (
     CoherenceMap,
     _tukey_whisker_ends,
     all_candidate_profiles,
+    ard_relevance_frame,
+    band_cell_css,
     candidate_profiles,
     cluster_labels,
     coherence_cell_css,
@@ -41,6 +43,7 @@ from formulab.viz import (
     interaction_coherence,
     interaction_figure,
     interaction_pairs,
+    model_performance_frame,
     pareto_figure,
     predictor_covariance_table,
     predictor_response_table,
@@ -147,12 +150,14 @@ def _render_loop_strip(states: list[tuple[str, str]]) -> None:
 
 
 def _page_analyze(summary) -> None:
-    """P2 (concept 6): the four analysis pages are tabs of one page.
+    """P2 (concept 6): the analysis pages are tabs of one page.
 
     Tab content is unchanged — this is purely a navigation consolidation.
+    Model performance (2026-12-17) joined as the fifth tab.
     """
-    t_corr, t_profiles, t_pareto, t_sens = st.tabs(
-        ["Correlations", "Response profiles", "Pareto front", "Sensitivity"]
+    t_corr, t_profiles, t_pareto, t_sens, t_mp = st.tabs(
+        ["Correlations", "Response profiles", "Pareto front", "Sensitivity",
+         "Model performance"]
     )
     with t_corr:
         _page_correlations(summary)
@@ -162,6 +167,58 @@ def _page_analyze(summary) -> None:
         _page_pareto(summary)
     with t_sens:
         _page_sensitivity(summary)
+    with t_mp:
+        _tab_model_performance(summary)
+
+
+def _tab_model_performance(summary) -> None:
+    """Model performance panel (2026-12-17).
+
+    Latest CV R² per response from the iteration audit trail (threshold bands
+    green/yellow/red, the correlation-table convention) plus an ARD length-scale
+    relevance view turning the fitted GP thetas — and their ConvergenceWarnings
+    — into a legible table.
+    """
+    if summary is None:
+        _no_studies()
+        return
+    iters = store.iterations(summary.name)
+    if not iters:
+        st.caption("No iterations recorded yet — run the loop to populate model performance.")
+        return
+    frame = model_performance_frame(iters)
+    if frame.empty:
+        st.caption("No CV R² recorded yet for this study's responses.")
+    else:
+        counts = frame["Band"].value_counts()
+        st.caption(
+            f"Band counts: {int(counts.get('green', 0))} green (≥ 0.8) · "
+            f"{int(counts.get('yellow', 0))} yellow (0.5–0.8) · "
+            f"{int(counts.get('red', 0))} red (< 0.5) · "
+            "Δ = latest − previous iteration"
+        )
+        st.dataframe(frame.style.map(band_cell_css, subset=["Band"]),
+                     width="stretch", hide_index=True)
+    theta_map = _latest_theta_map(iters)
+    if not theta_map:
+        st.caption("No GP length scales recorded for this study — the ARD relevance view needs at least one GP fit.")
+        return
+    spec = store.load_spec(summary.name)
+    st.dataframe(ard_relevance_frame(theta_map, list(spec.predictor_names)),
+                 width="stretch", hide_index=True)
+    st.caption(
+        "ARD relevance = share of inverse length scales per response — a short length scale means that dimension matters more. "
+        "'At bound' flags scales pinned at the (1e-2, 1e2) kernel bounds: the ConvergenceWarning made legible."
+    )
+
+
+def _latest_theta_map(iters: list[dict]) -> dict:
+    """The most recent non-empty recorded theta map (newest-first scan)."""
+    for rec in reversed(iters):
+        theta = rec.get("theta") or {}
+        if theta:
+            return theta
+    return {}
 
 
 MODELS = ["gp", "ensemble", "ensemble+rf"]
