@@ -1851,3 +1851,32 @@ def test_request_page_widget_inventory(home):
     assert at.get_by_key("req-no-warm-start").value is False
     assert at.get_by_key("req-sparsity-explore").value == "(inherit from study)"
     assert at.get_by_key("req-target").value == "(auto)"
+
+
+# --------------------------------------------------------------------------- #
+# Post-v1.0.0 feedback round (Chris 2026-12-17): nav grouping + Overview
+# constraint legibility
+# --------------------------------------------------------------------------- #
+
+
+def test_nav_groups_place_overview_under_study():
+    """Chris: "Let's move the overview to the study section, it's not really
+    analysis, it's really about the study." — Overview joins STUDY; the
+    ANALYSIS group becomes Analyze-only."""
+    groups = {name: [p for p, _ in pages] for name, pages in webapp.NAV_GROUPS}
+    assert "Overview" in groups["STUDY"], f"Overview missing from STUDY group: {groups}"
+    assert "Overview" not in groups["ANALYSIS"]
+    assert groups["ANALYSIS"] == ["Analyze"]
+
+
+def test_overview_shows_saved_constraint_profile(home):
+    """Chris: constraint profiles must be legible on Overview once uploaded
+    and remembered for the study."""
+    make_study()
+    store.save_constraints("demo", CONSTRAINTS_PROFILE)
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Overview")
+    no_exception(at)
+    text = all_text(at)
+    assert "tight-x1" in text, f"profile name not visible on Overview: {text[:300]}"

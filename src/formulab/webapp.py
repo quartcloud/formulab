@@ -61,9 +61,9 @@ PAGES = ["Workflow", "Overview", "New study", "Seed data", "Data", "Iterations",
 # page renders type="secondary" (outlined) — Chris's nav decision. Groups
 # teach the workflow structure: Study -> Loop -> Analysis.
 NAV_GROUPS = [
-    ("STUDY", [("Workflow", "menu_book"), ("New study", "add_circle"), ("Seed data", "grid_on")]),
+    ("STUDY", [("Workflow", "menu_book"), ("New study", "add_circle"), ("Seed data", "grid_on"), ("Overview", "dashboard")]),
     ("LOOP", [("Data", "table_chart"), ("Request candidates", "target"), ("Iterations", "history"), ("Ingest results", "upload_file")]),
-    ("ANALYSIS", [("Overview", "dashboard"), ("Analyze", "query_stats")]),
+    ("ANALYSIS", [("Analyze", "query_stats")]),
 ]
 NAV_HELP = {
     "Workflow": "How FormuLab works: the setup → seed → request → ingest loop.",
@@ -653,6 +653,17 @@ def _page_overview(summary) -> None:
         )
     )
     st.caption(_sparsity_posture(spec))
+
+    # Chris 2026-12-17: constraint profiles must be legible here once uploaded
+    # and remembered for the study (same source of truth as the Request page).
+    saved_constraints = store.load_constraints(name)
+    st.subheader("Constraints")
+    if saved_constraints:
+        st.caption(_constraints_caption(saved_constraints))
+        with st.expander("View profile JSON"):
+            st.code(saved_constraints, language="json")
+    else:
+        st.caption("No constraint profile saved — upload one on Request candidates.")
 
     iters = store.iterations(name)
     st.subheader("Convergence")

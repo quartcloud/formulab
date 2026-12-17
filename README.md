@@ -158,11 +158,11 @@ pip install -e ".[web]" && streamlit run src/formulab/webapp.py
 | Workflow (STUDY) | Splash landing page — the study loop at a glance |
 | New study (STUDY) | Spec builder: predictors, responses, sum groups, cardinality groups, formula responses |
 | Seed data (STUDY) | Upload initial runs CSV (validated, audited) |
+| Overview (STUDY) | Study health at a glance: setup summary cards + hero insight cards (top correlations, top interactions, data insights) + saved constraint profile + convergence signals |
 | Data (LOOP) | Browse/inspect the effective run table |
 | Request candidates (LOOP) | Generate the next batch: optimal + exploratory, with predictions ± interval; persistent constraint-profile JSON upload (sticks until changed or cleared); grouped-card layout (Option B): Batch shape · Model & target · Constraints · Advanced cards + full-width Generate button |
 | Iterations (LOOP) | Per-iteration records table + CV R² trajectory (M5) |
 | Ingest results (LOOP) | Append lab outcomes by run_id |
-| Overview (ANALYSIS) | Study health at a glance: setup summary cards + hero insight cards (top correlations, top interactions, data insights) + convergence signals |
 | Analyze (ANALYSIS) | Tabs: Correlations (Pearson matrix, hierarchical-clustering toggle, M5) · Response profiles (M5) · Pareto front (M5) · Sensitivity (M5) · Model performance (latest CV R² bands + ARD length-scale relevance) |
 
 ## CLI reference
