@@ -169,32 +169,9 @@ def main() -> None:
         st.success(flash)
 
     st.sidebar.title("FormuLab")
+    _inject_nav_css()
+    selected = _render_study_controls()
     page = _render_nav()
-
-    studies = store.list_studies()
-    selected = None
-    if studies:
-        # archived studies leave the dropdown by default (Chris, 2026-12-15):
-        # the list was getting long and messy; the checkbox reveals them again
-        show_archived = st.sidebar.checkbox(
-            "Show archived",
-            value=False,
-            key="show-archived-studies",
-            help="Archived studies are hidden from the Study dropdown by default; "
-                 "check this to reveal them (they stay read-only).",
-        )
-        visible = [s for s in studies if show_archived or not s.archived]
-        if visible:
-            names = [s.name for s in visible]
-            chosen = st.sidebar.selectbox("Study", names, key="study-select")
-            selected = next(s for s in visible if s.name == chosen)
-            if selected.archived:
-                st.sidebar.warning(f"Study {selected.name!r} is archived — read-only.")
-            elif st.sidebar.button("Archive study", key="archive-study"):
-                store.archive_study(selected.name)
-                st.session_state["flash"] = f"Archived study {selected.name!r}"
-                st.rerun()
-            _delete_study_controls(selected)
 
     if page == "Workflow":
         _page_workflow()
@@ -222,13 +199,63 @@ def main() -> None:
         _page_ingest(selected)
 
 
-def _delete_study_controls(selected) -> None:
-    """Two-step permanent delete for the selected study (Chris, 2026-12-15).
+def _inject_nav_css() -> None:
+    """Left-justify the nav-pane button text (Chris, 2026-12-17).
 
-    The first click only arms the confirmation; nothing is removed until the
-    confirm button is clicked. Deleting also clears the study-select widget
-    state so the dropdown re-initializes from the remaining studies.
+    Streamlit centers button labels and offers no theme-config option for
+    alignment, so this is a narrowly scoped CSS exception to the config-only
+    theming rule — sidebar buttons only, nothing else touched.
     """
+    st.markdown(
+        """<style>
+        [data-testid="stSidebar"] button[kind="tertiary"],
+        [data-testid="stSidebar"] button[kind="tertiary"] *,
+        [data-testid="stSidebar"] button[kind="secondary"],
+        [data-testid="stSidebar"] button[kind="secondary"] * {
+            justify-content: flex-start !important;
+            text-align: left !important;
+        }
+        </style>""",
+        unsafe_allow_html=True,
+    )
+
+
+def _render_study_controls():
+    """Study selector + archive/delete actions pinned to the TOP of the pane
+    (Chris, 2026-12-17: above the nav; archive and delete side by side).
+    Returns the selected study, or None when nothing is selectable.
+    """
+    studies = store.list_studies()
+    if not studies:
+        return None
+    # archived studies leave the dropdown by default (Chris, 2026-12-15):
+    # the list was getting long and messy; the checkbox reveals them again
+    show_archived = st.sidebar.checkbox(
+        "Show archived",
+        value=False,
+        key="show-archived-studies",
+        help="Archived studies are hidden from the Study dropdown by default; "
+        "check this to reveal them (they stay read-only).",
+    )
+    visible = [s for s in studies if show_archived or not s.archived]
+    if not visible:
+        return None
+    names = [s.name for s in visible]
+    chosen = st.sidebar.selectbox("Study", names, key="study-select")
+    selected = next(s for s in visible if s.name == chosen)
+    if selected.archived:
+        st.sidebar.warning(f"Study {selected.name!r} is archived — read-only.")
+    _render_study_actions(selected)
+    return selected
+
+
+def _render_study_actions(selected) -> None:
+    """Archive / Delete actions for the selected study (Chris, 2026-12-17:
+    side by side at the top of the pane). Delete stays two-step
+    (Chris, 2026-12-15): the first click only arms the confirmation; nothing
+    is removed until Confirm. Deleting clears the study-select widget state
+    so the dropdown re-initializes from the remaining studies. Widget keys
+    are unchanged so existing tests and session state keep working."""
     pending = st.session_state.get("pending-delete-study")
     if pending == selected.name:
         st.sidebar.warning(
@@ -244,7 +271,19 @@ def _delete_study_controls(selected) -> None:
         if c2.button("Cancel", key="cancel-delete-study"):
             st.session_state.pop("pending-delete-study", None)
             st.rerun()
-    elif st.sidebar.button("Delete study", key="delete-study"):
+        return
+    if selected.archived:
+        # archived studies are read-only: no Archive button; Delete still allowed
+        if st.sidebar.button("Delete study", key="delete-study"):
+            st.session_state["pending-delete-study"] = selected.name
+            st.rerun()
+        return
+    c1, c2 = st.sidebar.columns(2)
+    if c1.button("Archive study", key="archive-study"):
+        store.archive_study(selected.name)
+        st.session_state["flash"] = f"Archived study {selected.name!r}"
+        st.rerun()
+    if c2.button("Delete study", key="delete-study"):
         st.session_state["pending-delete-study"] = selected.name
         st.rerun()
 
