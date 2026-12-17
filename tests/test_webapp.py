@@ -1558,3 +1558,73 @@ def test_loop_strip_renders_only_with_a_study(home):
     assert ":green-badge[✓]" in text   # Setup + Seed data done (seed_runs seeds runs)
     assert ":blue-badge[3]" in text    # Request candidates current
     assert ":gray-badge[4]" in text    # Ingest results upcoming
+
+
+# --------------------------------------------------------------------------
+# P3: Overview rebuild — setup summary cards + hero insight cards
+# (Chris 2026-12-17: "the overview being a summary of the setup of the study
+# … what we could have here in cards are hero correlations, interactions, or
+# data related insights that might be helpful at a glance")
+# --------------------------------------------------------------------------
+
+def _metrics(at) -> dict[str, str]:
+    """st.metric cards keyed by label."""
+    return {m.proto.label: m.value for m in at.metric}
+
+
+def test_overview_setup_cards_counts(home):
+    """Setup summary cards: predictor/response counts + sparsity/constraint posture."""
+    make_study()  # demo: 2 continuous predictors, 1 response, no groups, no budget
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Overview")
+    no_exception(at)
+    cards = _metrics(at)
+    assert cards["Predictors"] == "2"
+    assert cards["Responses"] == "1"
+    assert cards["Sparsity"] == "off"      # no budget -> off
+    assert cards["Constraints"] == "0"     # no sum/cardinality groups
+
+
+def test_overview_setup_cards_sparse_posture(home):
+    """Sparsity card reflects the study's budget; constraints card counts groups."""
+    store.create_study("sparse_demo", spec_from_dict(SPARSE_SPEC))
+    at = boot()
+    select_study(at, "sparse_demo")
+    goto(at, "Overview")
+    no_exception(at)
+    cards = _metrics(at)
+    assert cards["Sparsity"] == "1"
+    assert cards["Constraints"] == "0"
+
+
+def test_overview_hero_cards_with_runs(home):
+    """Hero insight cards light up when runs exist: top correlations,
+    top interactions (+ coherence), data insights."""
+    make_study()
+    seed_runs()  # 6 runs, x1/x2 continuous, y maximize
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Overview")
+    no_exception(at)
+    text = all_text(at)
+    assert "Top correlations" in text
+    assert "Top interactions" in text
+    assert "Data insights" in text
+    assert "x1 · x2" in text          # the only correlatable pair is listed
+    assert "ΔR²" in text              # interaction leaderboard rows
+    assert "no missing values" in text  # seeded runs are complete
+
+
+def test_overview_hero_cards_empty_study(home):
+    """No runs -> hero cards collapse to a placeholder; setup cards still render."""
+    make_study()
+    at = boot()
+    select_study(at, "demo")
+    goto(at, "Overview")
+    no_exception(at)
+    text = all_text(at)
+    assert "No data yet" in text
+    assert "Top correlations" not in text
+    cards = _metrics(at)
+    assert cards["Predictors"] == "2"
