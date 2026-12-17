@@ -1674,6 +1674,35 @@ def test_model_performance_frame_empty_without_cv_r2():
     assert list(frame.columns) == ["Response", "Latest CV R²", "Δ vs previous", "Band"]
 
 
+def test_model_performance_frame_skips_none_cv_r2_values():
+    # The CLI writes None into cv_r2 for responses whose CV R² is NaN
+    # (fewer than 4 training rows) — see the cv_map in cli.py. The frame
+    # builder must skip those entries instead of float(None) (Chris hit this
+    # on the analyze page with real study data, 2026-12-17).
+    iters = [
+        {"iteration": 1, "cv_r2": {"y": None, "z": 0.40}},
+        {"iteration": 2, "cv_r2": {"y": 0.85, "z": None}},
+    ]
+    frame = model_performance_frame(iters)
+    # each response has exactly one usable observation -> delta NaN
+    assert list(frame["Response"]) == ["y", "z"]  # latest-descending
+    y = frame[frame["Response"] == "y"].iloc[0]
+    assert y["Latest CV R²"] == pytest.approx(0.85)
+    assert pd.isna(y["Δ vs previous"])
+    assert y["Band"] == "green"
+    z = frame[frame["Response"] == "z"].iloc[0]
+    assert z["Latest CV R²"] == pytest.approx(0.40)
+    assert pd.isna(z["Δ vs previous"])
+    assert z["Band"] == "red"
+
+
+def test_model_performance_frame_all_none_cv_r2_is_empty():
+    # records whose cv_r2 values are all None contribute no rows
+    frame = model_performance_frame([{"iteration": 1, "cv_r2": {"y": None}}])
+    assert frame.empty
+    assert list(frame.columns) == ["Response", "Latest CV R²", "Δ vs previous", "Band"]
+
+
 def test_ard_relevance_frame_shares_bounds_and_layout():
     # Composite-kernel theta layout (ConstantKernel * Matern + WhiteKernel):
     # [log(constant), log(ls_1..d), log(noise)] — d+2 entries.

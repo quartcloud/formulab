@@ -1034,6 +1034,10 @@ def model_performance_frame(iters: list[dict]) -> pd.DataFrame:
     history: dict[str, list[float]] = {}
     for rec in iters:  # chronological
         for name, value in (rec.get("cv_r2") or {}).items():
+            # The CLI stores None where CV R² was NaN (fewer than 4 training
+            # rows) — skip those entries instead of float(None).
+            if value is None:
+                continue
             history.setdefault(name, []).append(float(value))
     if not history:
         return pd.DataFrame(columns=cols)
